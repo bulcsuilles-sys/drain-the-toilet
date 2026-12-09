@@ -102,17 +102,19 @@ Style.Colors = {
 
 	-- Stage 4, Underground Caverns: dark blue-violet rock lit by glowing
 	-- crystals and mushrooms, deep teal water.
-	CaveRock = Color3.fromRGB(70, 76, 96),
-	CaveRockAlt = Color3.fromRGB(58, 64, 84),
-	CaveRockLight = Color3.fromRGB(96, 102, 122),
-	CaveFloor = Color3.fromRGB(64, 70, 82),
+	-- Rock is a soft violet-grey (the lighting adds the blue), so the
+	-- glowing crystals are what pop.
+	CaveRock = Color3.fromRGB(106, 101, 110),
+	CaveRockAlt = Color3.fromRGB(94, 89, 97),
+	CaveRockLight = Color3.fromRGB(135, 129, 140),
+	CaveFloor = Color3.fromRGB(92, 87, 94),
 	CrystalCyan = Color3.fromRGB(90, 236, 255),
 	CrystalViolet = Color3.fromRGB(196, 120, 255),
 	CrystalPink = Color3.fromRGB(255, 120, 200),
 	MushroomStem = Color3.fromRGB(214, 220, 200),
 	MushroomCap = Color3.fromRGB(80, 255, 200),
-	CaveWater = Color3.fromRGB(34, 110, 128),
-	CaveWaterDeep = Color3.fromRGB(14, 48, 66),
+	CaveWater = Color3.fromRGB(30, 120, 130),
+	CaveWaterDeep = Color3.fromRGB(12, 50, 64),
 	CaveFoam = Color3.fromRGB(170, 236, 240),
 	Waterfall = Color3.fromRGB(150, 220, 236),
 

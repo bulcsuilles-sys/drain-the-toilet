@@ -38,6 +38,12 @@ if Config.Debug.RemoveDefaultBaseplate then
 	end
 end
 
+-- The deep levels go far below the default -500 "parts fall out of the
+-- world" height. Scripts can't change it, so it's saved in the place.
+if workspace.FallenPartsDestroyHeight > Config.World.VoidY - 50 then
+	warn(`[{Config.GameName}] Workspace.FallenPartsDestroyHeight is {workspace.FallenPartsDestroyHeight}. Set it to -1500 in Studio (select Workspace, Properties), or players die in the deepest levels.`)
+end
+
 LightingSetup.Apply()
 BathroomBuilder.Build()
 local spawnCFrame = ToiletBuilder.Build()

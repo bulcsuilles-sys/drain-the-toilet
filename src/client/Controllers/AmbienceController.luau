@@ -36,17 +36,17 @@ end
 
 -- What the air looks like in each area, deepest last. The camera's height
 -- picks one, and the look blends smoothly towards it.
-type Look = { Exposure: number, Density: number, Haze: number, Offset: number, Color: Color3, Decay: Color3, Tint: Color3, Saturation: number }
+type Look = { Ambient: Color3, Exposure: number, Density: number, Haze: number, Offset: number, Color: Color3, Decay: Color3, Tint: Color3, Saturation: number }
 local U = Config.Underground
 local LOOKS: { { BelowY: number, Look: Look } } = {
 	-- Pipe Junction and Sewer: cool blue-teal haze.
-	{ BelowY = UNDERGROUND_BELOW_Y, Look = { Exposure = 0, Density = 0.3, Haze = 1.6, Offset = 0, Color = Color3.fromRGB(150, 176, 176), Decay = Color3.fromRGB(90, 110, 112), Tint = Color3.fromRGB(236, 242, 240), Saturation = 0.05 } },
+	{ BelowY = UNDERGROUND_BELOW_Y, Look = { Ambient = Color3.fromRGB(60, 64, 86), Exposure = 0, Density = 0.3, Haze = 1.6, Offset = 0, Color = Color3.fromRGB(150, 176, 176), Decay = Color3.fromRGB(90, 110, 112), Tint = Color3.fromRGB(236, 242, 240), Saturation = 0.05 } },
 	-- Caverns: deep blue-violet, a little more colour for the crystals.
-	{ BelowY = U.Caverns.CeilingY + 6, Look = { Exposure = 0.1, Density = 0.36, Haze = 1.8, Offset = 0, Color = Color3.fromRGB(96, 104, 160), Decay = Color3.fromRGB(46, 50, 96), Tint = Color3.fromRGB(226, 234, 255), Saturation = 0.18 } },
+	{ BelowY = U.Caverns.CeilingY + 6, Look = { Ambient = Color3.fromRGB(90, 88, 100), Exposure = 0, Density = 0.3, Haze = 1, Offset = 0, Color = Color3.fromRGB(120, 130, 150), Decay = Color3.fromRGB(70, 66, 100), Tint = Color3.fromRGB(240, 238, 255), Saturation = 0.25 } },
 	-- Deep Drainage: cold steel green-grey.
-	{ BelowY = U.Deep.CeilingY + 6, Look = { Exposure = 0, Density = 0.4, Haze = 2, Offset = 0, Color = Color3.fromRGB(120, 144, 140), Decay = Color3.fromRGB(60, 76, 74), Tint = Color3.fromRGB(230, 240, 238), Saturation = -0.05 } },
+	{ BelowY = U.Deep.CeilingY + 6, Look = { Ambient = Color3.fromRGB(84, 90, 92), Exposure = 0, Density = 0.4, Haze = 2, Offset = 0, Color = Color3.fromRGB(120, 144, 140), Decay = Color3.fromRGB(60, 76, 74), Tint = Color3.fromRGB(230, 240, 238), Saturation = -0.05 } },
 	-- The Bottom: warm, golden and mysterious.
-	{ BelowY = U.Bottom.CeilingY + 6, Look = { Exposure = 0.1, Density = 0.32, Haze = 1.6, Offset = 0, Color = Color3.fromRGB(196, 168, 120), Decay = Color3.fromRGB(110, 80, 50), Tint = Color3.fromRGB(255, 242, 222), Saturation = 0.12 } },
+	{ BelowY = U.Bottom.CeilingY + 6, Look = { Ambient = Color3.fromRGB(110, 98, 84), Exposure = 0.1, Density = 0.32, Haze = 1.6, Offset = 0, Color = Color3.fromRGB(196, 168, 120), Decay = Color3.fromRGB(110, 80, 50), Tint = Color3.fromRGB(255, 242, 222), Saturation = 0.12 } },
 }
 
 local function lookFor(y: number, base: Look): Look
@@ -75,6 +75,7 @@ function AmbienceController.Start()
 	local atmosphere = Lighting:WaitForChild("DTT_Atmosphere", 10) :: Atmosphere?
 	local color = Lighting:WaitForChild("DTT_Color", 10) :: ColorCorrectionEffect?
 	local base: Look = {
+		Ambient = Lighting.Ambient,
 		Exposure = Lighting.ExposureCompensation,
 		Density = if atmosphere then atmosphere.Density else 0,
 		Haze = if atmosphere then atmosphere.Haze else 0,
@@ -115,6 +116,8 @@ function AmbienceController.Start()
 		end
 		local target = lookFor(if camera then camera.CFrame.Position.Y else 0, base)
 		local k = 1 - math.exp(-2.5 * dt)
+		now.Ambient = now.Ambient:Lerp(target.Ambient, k)
+		Lighting.Ambient = now.Ambient
 		now.Exposure += (target.Exposure - now.Exposure) * k
 		now.Density += (target.Density - now.Density) * k
 		now.Haze += (target.Haze - now.Haze) * k
