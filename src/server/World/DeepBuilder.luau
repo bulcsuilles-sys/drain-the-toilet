@@ -42,7 +42,7 @@ local CX, CZ = DC.X, DC.Z
 local SHAFT_R = U.ShaftRadius
 
 local ROCK = Enum.Material.Slate
-local STONE = Enum.Material.Marble
+local STONE = Enum.Material.Sandstone -- The Bottom's warm vault stone
 
 local function folder(name: string, parent: Instance): Model
 	local m = Instance.new("Model")
@@ -1190,6 +1190,13 @@ local function buildDeep(parent: Instance): Model
 	end
 
 	dressDeep(model, R, top, bottom)
+	-- Plain rusty materials read better here than the generated textures,
+	-- which turned the dark pipes black.
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d:SetAttribute("NoDress", true)
+		end
+	end
 	return model
 end
 
@@ -1663,6 +1670,11 @@ local function buildBottom(parent: Instance): Model
 	end
 
 	dressBottom(model, R, top, bottom)
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d:SetAttribute("NoDress", true)
+		end
+	end
 	return model
 end
 

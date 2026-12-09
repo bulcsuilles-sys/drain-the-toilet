@@ -46,9 +46,9 @@ local LOOKS: { { BelowY: number, Look: Look } } = {
 	-- Caverns: deep blue-violet, a little more colour for the crystals.
 	{ BelowY = U.Caverns.CeilingY + 6, Look = { Ambient = Color3.fromRGB(90, 88, 100), Exposure = 0, Density = 0.3, Haze = 1, Offset = 0, Color = Color3.fromRGB(120, 130, 150), Decay = Color3.fromRGB(70, 66, 100), Tint = Color3.fromRGB(240, 238, 255), Saturation = 0.25 } },
 	-- Deep Drainage: grim, rusty, smoky.
-	{ BelowY = U.Deep.CeilingY + 6, Look = { Ambient = Color3.fromRGB(70, 66, 62), Exposure = 0, Density = 0.38, Haze = 1.8, Offset = 0, Color = Color3.fromRGB(116, 108, 98), Decay = Color3.fromRGB(70, 50, 38), Tint = Color3.fromRGB(242, 228, 214), Saturation = -0.12 } },
+	{ BelowY = U.Deep.CeilingY + 6, Look = { Ambient = Color3.fromRGB(100, 92, 84), Exposure = 0.3, Density = 0.3, Haze = 1.2, Offset = 0, Color = Color3.fromRGB(116, 108, 98), Decay = Color3.fromRGB(70, 50, 38), Tint = Color3.fromRGB(242, 228, 214), Saturation = -0.12 } },
 	-- The Bottom: warm, golden and mysterious.
-	{ BelowY = U.Bottom.CeilingY + 6, Look = { Ambient = Color3.fromRGB(120, 100, 72), Exposure = 0.1, Density = 0.3, Haze = 1.4, Offset = 0, Color = Color3.fromRGB(222, 182, 112), Decay = Color3.fromRGB(140, 92, 40), Tint = Color3.fromRGB(255, 238, 206), Saturation = 0.15 } },
+	{ BelowY = U.Bottom.CeilingY + 6, Look = { Ambient = Color3.fromRGB(140, 116, 84), Exposure = 0.2, Density = 0.3, Haze = 1.4, Offset = 0, Color = Color3.fromRGB(222, 182, 112), Decay = Color3.fromRGB(140, 92, 40), Tint = Color3.fromRGB(255, 238, 206), Saturation = 0.15 } },
 }
 
 local function lookFor(y: number, base: Look): Look
