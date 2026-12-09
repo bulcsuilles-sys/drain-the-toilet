@@ -38,6 +38,43 @@ Style.Colors = {
 	DuckBeak = Color3.fromRGB(255, 118, 30),
 	DuckCheek = Color3.fromRGB(255, 150, 120),
 	Eye = Color3.fromRGB(20, 22, 30),
+
+	-- Underground: still bright and toy-like, never grim. Candy pipes,
+	-- clean tiles, warm lamps. The water gets a little greener each stage.
+	PipeInside = Color3.fromRGB(64, 78, 102),
+	PipeInsideAlt = Color3.fromRGB(78, 94, 120),
+	PipeOrange = Color3.fromRGB(255, 142, 58),
+	PipeTeal = Color3.fromRGB(38, 192, 178),
+	PipeYellow = Color3.fromRGB(255, 204, 64),
+	PipePurple = Color3.fromRGB(150, 104, 236),
+	PipeRed = Color3.fromRGB(240, 64, 76),
+	Bolt = Color3.fromRGB(210, 216, 228),
+	JunctionTile = Color3.fromRGB(236, 232, 214),
+	JunctionTileAlt = Color3.fromRGB(86, 190, 186),
+	JunctionStripe = Color3.fromRGB(255, 176, 64),
+	JunctionFloor = Color3.fromRGB(60, 120, 132),
+	JunctionFloorAlt = Color3.fromRGB(78, 146, 156),
+	Concrete = Color3.fromRGB(146, 154, 170),
+	Catwalk = Color3.fromRGB(255, 196, 52),
+	Brick = Color3.fromRGB(198, 112, 86),
+	BrickAlt = Color3.fromRGB(176, 94, 72),
+	BrickArch = Color3.fromRGB(212, 132, 102),
+	Walkway = Color3.fromRGB(196, 190, 176),
+	SafetyStripe = Color3.fromRGB(255, 210, 40),
+	Moss = Color3.fromRGB(96, 170, 70),
+	ChannelBed = Color3.fromRGB(70, 110, 84),
+	LampGlow = Color3.fromRGB(255, 220, 150),
+	LampCage = Color3.fromRGB(44, 50, 64),
+	Vault = Color3.fromRGB(150, 160, 176),
+	Hazard = Color3.fromRGB(255, 196, 30),
+	SignBack = Color3.fromRGB(30, 110, 90),
+	SignText = Color3.fromRGB(255, 255, 255),
+
+	-- Water colours per area: surface, deep.
+	PipeWater = Color3.fromRGB(36, 170, 172),
+	PipeWaterDeep = Color3.fromRGB(16, 84, 104),
+	SewerWater = Color3.fromRGB(88, 170, 96),
+	SewerWaterDeep = Color3.fromRGB(34, 86, 60),
 	EyeShine = Color3.fromRGB(255, 255, 255),
 }
 
@@ -47,6 +84,10 @@ Style.Materials = {
 	Floor = Enum.Material.SmoothPlastic,
 	Wall = Enum.Material.SmoothPlastic,
 	Fabric = Enum.Material.Fabric,
+	Pipe = Enum.Material.SmoothPlastic,
+	Brick = Enum.Material.Brick,
+	Concrete = Enum.Material.Concrete,
+	Grate = Enum.Material.DiamondPlate,
 }
 
 Style.PorcelainReflectance = 0.1

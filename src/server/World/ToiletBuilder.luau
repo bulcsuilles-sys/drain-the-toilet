@@ -6,8 +6,8 @@
 -- water itself (see Client > Controllers > WaterController) so it can move
 -- smoothly every frame.
 --
--- Phase 2 hook: the drain at the bottom (Drain/Grate) is where the drainage
--- system starts. Remove the grate when the drain opens.
+-- The drain at the bottom (Drain/BowlGrate) is stage 1's gate: it bursts
+-- open when the bowl is drained and the water drops into the pipes below.
 
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 local Style = require(game:GetService("ReplicatedStorage").Shared.Style)
@@ -176,7 +176,7 @@ local function buildBowlDetails(parent: Instance)
 	end
 
 	-- Waterline stains: a strong one where the water starts, fainter ones lower.
-	wallBand(details, "WaterlineStain", Config.Water.StartDepth + 1.2, 3, C.PorcelainStain, 0.15)
+	wallBand(details, "WaterlineStain", W.BowlCenter.Y - Config.Stages[1].TopY + 1.2, 3, C.PorcelainStain, 0.15)
 	wallBand(details, "OldStainA", 34, 2, C.PorcelainStain, 0.55)
 	wallBand(details, "OldStainB", 58, 2.5, C.PorcelainStain, 0.45)
 	details.Parent = parent
@@ -322,11 +322,39 @@ local function buildPedestal(parent: Instance)
 	local model = Instance.new("Model")
 	model.Name = "Pedestal"
 	local floor = W.FloorY
-	local bowlBottom = W.BowlCenter.Y - W.BowlRadius - W.BowlThickness
-	local top = bowlBottom + 20
+	-- Stops just under the inside of the bowl, so it never pokes through.
+	local top = W.BowlCenter.Y - W.BowlRadius - 0.5
 	local height = top - floor
-	Build.UprightCylinder("Column", Vector3.new(W.BowlCenter.X, floor + height / 2, W.BowlCenter.Z), 50, height, C.Porcelain, model, M.Porcelain)
-	Build.UprightCylinder("Flare", Vector3.new(W.BowlCenter.X, floor + 5, W.BowlCenter.Z), 62, 10, C.Porcelain, model, M.Porcelain)
+	local column = Build.UprightCylinder("Column", Vector3.new(W.BowlCenter.X, floor + height / 2, W.BowlCenter.Z), 50, height, C.Porcelain, model, M.Porcelain)
+	local flare = Build.UprightCylinder("Flare", Vector3.new(W.BowlCenter.X, floor + 5, W.BowlCenter.Z), 62, 10, C.Porcelain, model, M.Porcelain)
+	-- Bore the drain pipe's hole through both, so looking down the drain
+	-- shows the pipe and not the top of the pedestal.
+	for _, solid in { column, flare } do
+		local bore = Build.Part({
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(solid.Size.X + 4, (W.DrainRadius + 2) * 2, (W.DrainRadius + 2) * 2),
+			CFrame = solid.CFrame,
+			Color = C.Porcelain,
+			Parent = workspace,
+		})
+		local ok, result = pcall(function()
+			return solid:SubtractAsync({ bore }, Enum.CollisionFidelity.Box, Enum.RenderFidelity.Precise)
+		end)
+		bore:Destroy()
+		if ok and result then
+			local union = result :: UnionOperation
+			union.Name = solid.Name
+			union.Anchored = true
+			union.UsePartColor = true
+			union.Color = C.Porcelain
+			union.Material = M.Porcelain
+			union.Parent = model
+			solid:Destroy()
+		else
+			warn("[ToiletBuilder] Could not bore the pedestal, hiding its top instead:", result)
+			solid.Transparency = 1
+		end
+	end
 	Build.Torus("FlareLip", Vector3.new(W.BowlCenter.X, floor + 10, W.BowlCenter.Z), 58, 4, 48, C.Porcelain, model, M.Porcelain)
 	-- Bolt caps on the base.
 	for _, sx in { -1, 1 } do
@@ -340,6 +368,15 @@ local function buildPedestal(parent: Instance)
 			Parent = model,
 		})
 	end
+	-- The drain pipe runs down through the middle of the pedestal, so the
+	-- pedestal must not block players falling down it. Nobody can reach its
+	-- outside anyway (the bathroom floor sends you back to the seat).
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.CanCollide = false
+			part.CanQuery = false
+		end
+	end
 	model.Parent = parent
 end
 
@@ -347,27 +384,10 @@ local function buildDrain(parent: Instance)
 	local model = Instance.new("Model")
 	model.Name = "Drain"
 	local bottomY = W.BowlCenter.Y - W.BowlRadius
-	-- Dark pipe under the hole, so looking down shows a deep throat.
-	Build.UprightCylinder("Throat", Vector3.new(W.BowlCenter.X, bottomY - 14, W.BowlCenter.Z), W.DrainRadius + 2, 20, C.DrainDark, model)
-	-- A chrome grate keeps the drain sealed in Phase 1.
-	local grate = Instance.new("Model")
-	grate.Name = "Grate"
-	local gy = bottomY + 1.5
-	Build.Torus("Ring", Vector3.new(W.BowlCenter.X, gy, W.BowlCenter.Z), W.DrainRadius + 1, 1.6, 28, C.Chrome, grate, M.Chrome, 0.35)
-	for i = -2, 2 do
-		local offset = i * (W.DrainRadius / 2.6)
-		local half = math.sqrt(math.max(W.DrainRadius ^ 2 - offset ^ 2, 1))
-		Build.Part({
-			Name = "Bar",
-			Size = Vector3.new(1.6, 1.6, half * 2 + 1),
-			CFrame = CFrame.new(W.BowlCenter.X + offset, gy, W.BowlCenter.Z),
-			Color = C.Chrome,
-			Material = M.Chrome,
-			Reflectance = 0.35,
-			Parent = grate,
-		})
-	end
-	grate.Parent = model
+	-- The chrome grate keeps the drain sealed until the bowl is drained.
+	-- GateService bursts it open; the drain pipe below is built by
+	-- UndergroundBuilder.
+	Build.Grate("BowlGrate", Vector3.new(W.BowlCenter.X, bottomY + 1.5, W.BowlCenter.Z), W.DrainRadius, C.Chrome, model)
 	model.Parent = parent
 end
 

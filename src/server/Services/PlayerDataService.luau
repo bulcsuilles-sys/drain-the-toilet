@@ -15,6 +15,7 @@ export type PlayerData = {
 	Coins: number,
 	Plunges: number,
 	EquippedPlunger: string,
+	Treasures: { [string]: boolean }, -- ids of lost treasures found
 }
 
 local PlayerDataService = {}
@@ -22,7 +23,7 @@ local PlayerDataService = {}
 local data: { [Player]: PlayerData } = {}
 
 local function defaultData(): PlayerData
-	return { Coins = 0, Plunges = 0, EquippedPlunger = Config.DefaultPlunger }
+	return { Coins = 0, Plunges = 0, EquippedPlunger = Config.DefaultPlunger, Treasures = {} }
 end
 
 local function sync(player: Player)
@@ -33,6 +34,14 @@ local function sync(player: Player)
 	player:SetAttribute("Coins", d.Coins)
 	player:SetAttribute("Plunges", d.Plunges)
 	player:SetAttribute("EquippedPlunger", d.EquippedPlunger)
+	-- Found treasures as "Ring,Sock,..." so the client can read them.
+	local found = {}
+	for id in d.Treasures do
+		table.insert(found, id)
+	end
+	table.sort(found)
+	player:SetAttribute("Treasures", table.concat(found, ","))
+	player:SetAttribute("TreasureCount", #found)
 	local stats = player:FindFirstChild("leaderstats")
 	if stats then
 		local coins = stats:FindFirstChild("Coins") :: IntValue?
@@ -96,6 +105,17 @@ function PlayerDataService.AddPlunge(player: Player)
 	end
 	d.Plunges += 1
 	sync(player)
+end
+
+-- Marks a treasure as found. Returns false if they already had it.
+function PlayerDataService.AddTreasure(player: Player, id: string): boolean
+	local d = data[player]
+	if not d or d.Treasures[id] then
+		return false
+	end
+	d.Treasures[id] = true
+	sync(player)
+	return true
 end
 
 return PlayerDataService

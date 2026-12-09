@@ -16,8 +16,11 @@ local Remotes = {}
 --   PlungeFx(player, position)   someone else plunged here
 --   Reward(amount, reason, pos)  you earned coins
 --   Milestone(progress, bonus)   a clog chunk broke loose
---   Drained(bonus, refillIn)     the toilet is fully drained
-local NAMES = { "Plunge", "SetGrip", "ClimbOut", "PlungeFx", "Reward", "Milestone", "Drained" }
+--   StageCleared(stage, bonus, gatePos, nextName?)
+--                                a stage is drained; its gate is about to burst
+--   Drained(bonus, refillIn)     the last stage is drained
+--   TreasureFound(id, coins)     you picked up a lost treasure
+local NAMES = { "Plunge", "SetGrip", "ClimbOut", "PlungeFx", "Reward", "Milestone", "StageCleared", "Drained", "TreasureFound" }
 
 local FOLDER_NAME = "Remotes"
 
@@ -57,7 +60,11 @@ function Remotes.CreateAll()
 end
 
 -- The lobby's shared state, replicated through attributes on this folder:
---   Work, WorkRequired, Round, Phase ("Draining" | "Drained" | "Refilling")
+--   Stage        which stage is draining (index into Config.Stages)
+--   Work, WorkRequired   progress through that stage
+--   Round        how many times the whole thing has been drained
+--   Phase        "Draining" | "Cleared" (gate about to open) |
+--                "Drained" (last stage done) | "Refilling"
 function Remotes.GetStateFolder(): Folder
 	if RunService:IsServer() then
 		local folder = ReplicatedStorage:FindFirstChild("LobbyState")

@@ -224,13 +224,49 @@ function EffectsController.Start(hud: any, water: any)
 		EffectsController.Splash(Vector3.new(center.X, Water.GetWaterY(), center.Z), 3)
 	end)
 
+	Remotes.Get("StageCleared").OnClientEvent:Connect(function(stage: number, bonus: number, gatePos: Vector3, nextName: string?)
+		local name = Config.Stages[stage] and Config.Stages[stage].Name or "Stage"
+		if nextName then
+			HUD.Banner(`{string.upper(name)} CLEARED!`, `+{bonus} coins   The drain is giving way...`)
+		end
+		EffectsController.PlaySound("Milestone")
+		EffectsController.PlaySound("MilestoneWhoosh")
+		Water.Boost(Config.Water.SwirlMax)
+		EffectsController.Shake(1.2, 0.5)
+		if not nextName then
+			return
+		end
+		-- The gate bursts, then the water rushes down to the next stage.
+		task.delay(Config.Drain.GateOpenDelay, function()
+			EffectsController.PlaySound("GateBurst", gatePos)
+			EffectsController.PlaySound("Rush")
+			EffectsController.Splash(gatePos + Vector3.new(0, 1, 0), 4)
+			EffectsController.Shake(1.4, 0.7)
+			HUD.Banner("THE DRAIN BURST!", `Follow the water down to {nextName}!`)
+		end)
+	end)
+
 	Remotes.Get("Drained").OnClientEvent:Connect(function(bonus: number, refillIn: number)
-		HUD.Banner("TOILET DRAINED!", `+{bonus} coins   Something rumbles below...`)
+		HUD.Banner("ALL DRAINED!", `+{bonus} coins   The deeper sewers are sealed... for now`)
 		HUD.SetRefillTime(os.clock() + refillIn)
 		EffectsController.PlaySound("Milestone")
 		EffectsController.PlaySound("MilestoneWhoosh")
 		Water.Boost(Config.Water.SwirlMax)
 		EffectsController.Shake(1.6, 0.6)
+	end)
+
+	Remotes.Get("TreasureFound").OnClientEvent:Connect(function(id: string, coins: number)
+		local name = id
+		for _, def in Config.Treasures do
+			if def.Id == id then
+				name = def.Name
+				break
+			end
+		end
+		HUD.Banner("TREASURE FOUND!", `{name}   +{coins} coins`)
+		HUD.BumpTreasures()
+		EffectsController.PlaySound("Treasure")
+		EffectsController.PlaySound("Coin", nil, 0.1)
 	end)
 end
 
