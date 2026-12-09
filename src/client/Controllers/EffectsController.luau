@@ -13,6 +13,7 @@ local Debris = game:GetService("Debris")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Style = require(ReplicatedStorage.Shared.Style)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Economy = require(ReplicatedStorage.Shared.Economy)
 
 local EffectsController = {}
 
@@ -123,7 +124,7 @@ function EffectsController.Splash(position: Vector3, strength: number)
 end
 
 -- Floating "+1" that rises from the water.
-function EffectsController.CoinPopup(amount: number, position: Vector3)
+function EffectsController.CoinPopup(amount: number, position: Vector3, mega: boolean?)
 	local holder = anchoredPart(Vector3.one, CFrame.new(position + Vector3.new(math.random(-10, 10) / 10, 2.5, 0)), Color3.new(1, 1, 1), 1)
 	local billboard = Instance.new("BillboardGui")
 	billboard.Size = UDim2.fromOffset(120, 50)
@@ -135,9 +136,12 @@ function EffectsController.CoinPopup(amount: number, position: Vector3)
 	label.BackgroundTransparency = 1
 	label.Size = UDim2.fromScale(1, 1)
 	label.Font = Style.Font
-	label.Text = `+{amount}`
+	label.Text = if mega then `MEGA! +{Economy.Short(amount)}` else `+{Economy.Short(amount)}`
 	label.TextScaled = true
-	label.TextColor3 = Style.UI.Gold
+	label.TextColor3 = if mega then Color3.fromRGB(255, 110, 200) else Style.UI.Gold
+	if mega then
+		billboard.Size = UDim2.fromOffset(200, 70)
+	end
 	label.Parent = billboard
 	local stroke = Instance.new("UIStroke")
 	stroke.Thickness = 2.5
@@ -270,6 +274,28 @@ function EffectsController.Shake(duration: number, magnitude: number)
 	end)
 end
 
+-- A burst of confetti (lobby entrance).
+function EffectsController.Confetti(position: Vector3)
+	local holder = anchoredPart(Vector3.one, CFrame.new(position), Color3.new(1, 1, 1), 1)
+	local attachment = Instance.new("Attachment")
+	attachment.Parent = holder
+	local colors = { Color3.fromRGB(255, 90, 120), Color3.fromRGB(255, 220, 70), Color3.fromRGB(90, 200, 255), Color3.fromRGB(120, 255, 140) }
+	for _, color in colors do
+		local e = Instance.new("ParticleEmitter")
+		e.Color = ColorSequence.new(color)
+		e.Size = NumberSequence.new(0.5)
+		e.Shape = Enum.ParticleEmitterShape.Sphere
+		e.Speed = NumberRange.new(20, 35)
+		e.Acceleration = Vector3.new(0, -30, 0)
+		e.Lifetime = NumberRange.new(1.5, 2.5)
+		e.RotSpeed = NumberRange.new(-200, 200)
+		e.Rate = 0
+		e.Parent = attachment
+		e:Emit(30)
+	end
+	Debris:AddItem(holder, 3)
+end
+
 -- Called by the PlungerController the moment you plunge (before the server answers).
 function EffectsController.LocalPlunge(position: Vector3)
 	EffectsController.PlaySound("Plunge", nil, 0.15)
@@ -281,11 +307,59 @@ function EffectsController.Start(hud: any, water: any)
 	HUD = hud
 	Water = water
 
-	Remotes.Get("Reward").OnClientEvent:Connect(function(amount: number, _reason: string, position: Vector3)
-		EffectsController.CoinPopup(amount, position)
-		EffectsController.PlaySound("Coin", nil, 0.1)
+	Remotes.Get("Reward").OnClientEvent:Connect(function(amount: number, reason: string, position: Vector3?)
+		if position and reason ~= "Auto" then
+			EffectsController.CoinPopup(amount, position, reason == "Mega")
+		end
+		if reason == "Mega" then
+			EffectsController.PlaySound("Milestone", nil, 0.1)
+			EffectsController.Shake(0.3, 0.25)
+		end
+		if reason ~= "Auto" then
+			EffectsController.PlaySound("Coin", nil, 0.1)
+		end
+		if reason == "Sell" then
+			HUD.Banner("SOLD!", `+{Economy.Short(amount)} coins`)
+			EffectsController.PlaySound("Treasure")
+		end
 		HUD.BumpCoins()
 	end)
+
+	-- A Super Plunge / Emergency Drain: giant golden splash for everyone.
+	Remotes.Get("SuperPlungeFx").OnClientEvent:Connect(function(who: Player, position: Vector3, key: string)
+		EffectsController.Splash(position, 4)
+		EffectsController.DrainBurst(position + Vector3.new(0, 1, 0), 10)
+		EffectsController.PlaySound("GateBurst", position)
+		EffectsController.PlaySound("MilestoneWhoosh")
+		EffectsController.Shake(0.8, 0.5)
+		Water.Boost(Config.Water.SwirlMilestone)
+		local name = if key == "EmergencyDrain" then "EMERGENCY DRAIN!" else "SUPER PLUNGE!"
+		HUD.Banner(name, `{who.DisplayName} used it!`)
+	end)
+
+	-- Entrance effect for players arriving in a lobby that has one.
+	local function onArrive(other: Player)
+		other.CharacterAdded:Once(function(character)
+			local style = Remotes.GetStateFolder():GetAttribute("Entrance")
+			if style ~= "EntranceFlush" and style ~= "EntranceConfetti" then
+				return
+			end
+			local root = character:WaitForChild("HumanoidRootPart", 10) :: BasePart?
+			if not root then
+				return
+			end
+			task.wait(0.3)
+			if style == "EntranceFlush" then
+				EffectsController.Splash(root.Position, 2)
+				EffectsController.DrainBurst(root.Position - Vector3.new(0, 2, 0), 6)
+				EffectsController.PlaySound("Flush", root.Position)
+			else
+				EffectsController.Confetti(root.Position)
+				EffectsController.PlaySound("Milestone", root.Position)
+			end
+		end)
+	end
+	Players.PlayerAdded:Connect(onArrive)
 
 	Remotes.Get("PlungeFx").OnClientEvent:Connect(function(_player: Player, position: Vector3)
 		EffectsController.Splash(position, 0.8)
@@ -300,7 +374,7 @@ function EffectsController.Start(hud: any, water: any)
 		EffectsController.PlaySound("MilestoneWhoosh")
 		Water.Boost(Config.Water.SwirlMilestone)
 		EffectsController.Shake(0.8, 0.35)
-		local center = Config.World.BowlCenter
+		local center = Water.GetCenter()
 		EffectsController.Splash(Vector3.new(center.X, Water.GetWaterY(), center.Z), 3)
 	end)
 
@@ -326,13 +400,22 @@ function EffectsController.Start(hud: any, water: any)
 		end)
 	end)
 
-	Remotes.Get("Drained").OnClientEvent:Connect(function(bonus: number, refillIn: number)
-		HUD.Banner("ALL DRAINED!", `+{bonus} coins   The deeper sewers are sealed... for now`)
-		HUD.SetRefillTime(os.clock() + refillIn)
+	Remotes.Get("Drained").OnClientEvent:Connect(function(bonus: number)
+		HUD.Banner("THE TOILET IS DRAINED!", `+{bonus} coins   The Throne Vault is opening...`)
+		EffectsController.PlaySound("Flush")
+		EffectsController.PlaySound("MetalCrash")
 		EffectsController.PlaySound("Milestone")
 		EffectsController.PlaySound("MilestoneWhoosh")
 		Water.Boost(Config.Water.SwirlMax)
 		EffectsController.Shake(1.6, 0.6)
+	end)
+
+	Remotes.Get("FinalReward").OnClientEvent:Connect(function(coins: number, plunger: string)
+		local def = Config.Plungers[plunger]
+		HUD.Banner("YOU CLAIMED THE THRONE!", `{if def then def.DisplayName else plunger} unlocked   +{coins} coins`)
+		EffectsController.PlaySound("Treasure")
+		EffectsController.PlaySound("Milestone")
+		EffectsController.Shake(1, 0.6)
 	end)
 
 	Remotes.Get("TreasureFound").OnClientEvent:Connect(function(id: string, coins: number)

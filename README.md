@@ -77,7 +77,7 @@ While Rojo is connected, saving a file in `src/` updates Studio right away.
 Edit scripts in the files, not in Studio, because Rojo overwrites synced
 scripts with the file contents.
 
-## What's in the game so far (Phase 1)
+## Phase 1: the giant toilet
 
 - One giant toilet in a giant bathroom, with warm sunny lighting.
 - Every player gets a plunger. Jump off the seat into the water and click
@@ -101,9 +101,75 @@ scripts with the file contents.
   sealed vault door to the deeper sewers (a later phase).
 - **7 lost treasures** show up as the water drops. 2 of them are hidden.
   Touch one to keep it (+coins). The count is on the left.
-- When the last stage is drained, everything floods again after 45 seconds
-  and everyone is flushed back up to the seat. (In Phase 3 progress is saved
-  instead.)
+- When the last stage is drained, it stays drained (see "The Bottom" below).
+
+## Stages 4-6: the deep levels
+
+- **Underground Caverns:** a huge cave with crystals, glowing mushrooms,
+  glow-worms and a waterfall that hides a secret grotto.
+- **Deep Drainage:** a giant industrial chamber with a catwalk, crossing
+  pipes and steam vents that launch you into the air. One pipe is a secret.
+- **The Bottom:** an ancient marble hall. The **Great Clog** shrinks as you
+  drain it; when the toilet is fully drained the **Throne Vault** opens and
+  the first player to touch the **Royal Plunger** on the throne keeps it.
+- 15 lost treasures in total, some hidden.
+
+## Lobbies (Phase 3)
+
+- Every player has **their own toilet** on a private server, for 1-4
+  players, with its own saved progress (stage, water, round).
+- Public servers are a short stop: after a few seconds you're sent to your
+  own toilet, or to a friend's if you came from their invite or followed
+  them.
+- The **LOBBY** menu shows who's here and how much they've drained, has an
+  **Invite friends** button, **Join** buttons for friends who are playing,
+  and lets the owner send someone home.
+- Your coins, plungers, upgrades and purchases follow you to every lobby.
+- In Studio there are no teleports: you play a solo lobby.
+
+## Upgrades, quests and rewards (Phase 4)
+
+- **UPGRADES** menu: 6 plungers to buy with coins (plus 2 special ones you
+  earn), 5 upgrades (Power, Speed, Coins, Luck, Bag) and 5 pieces of gear.
+- **Finds:** plunging sometimes dredges up junk and treasures (15 kinds,
+  5 rarities). They go in your bag; sell them at a **Scrap Bin** (one in
+  every area, press E).
+- **QUESTS** menu: 3 quests at a time, a 7-day daily reward streak,
+  20 achievements, and titles you can show over your head.
+- Deeper stages pay more coins, and draining the toilet again (a new round)
+  pays 25% more each time.
+- How it adds up to 7-10 hours solo: [docs/pacing.md](docs/pacing.md).
+
+## Robux shop (Phase 5)
+
+- **SHOP** menu with 6 tabs: Passes, Boosts, Coins, Plungers (skins),
+  Cosmetics and Lobby. Everything is listed in `src/shared/Shop.luau`.
+- Bottom right: **Dive** (jump straight to the water), **Auto Plunge**,
+  **Super Plunge** and **Emergency Drain**, with boost timers above.
+- VIPs get a lounge on top of the tank (gold pad on the seat).
+- Purchases are only granted by Roblox's receipt (`ShopService.luau`), each
+  receipt once, and saved straight away.
+
+### Putting the shop on sale
+
+Until you do this, items show their price but buying says "Coming soon".
+In Studio every item can be bought for free so you can test it.
+
+1. Publish the game, then open it on the
+   [Creator Dashboard](https://create.roblox.com/dashboard/creations).
+2. **Monetization > Passes:** create one pass per `Kind = "Pass"` item in
+   `Shop.luau` (VIP, 2x Power, ...). **Monetization > Developer Products:**
+   create one product for every other item.
+3. Paste each one's ID into its `Id = 0` in `Shop.luau`, commit and publish.
+4. For lobby music, paste audio IDs into `Shop.Music`.
+
+### Before publishing (one-time settings)
+
+- **Game Settings > Security:** turn on *Enable Studio Access to API
+  Services* so saving works while testing in Studio.
+- **Game Settings > Places > Max Players: 4.**
+- **Workspace > FallenPartsDestroyHeight: -1500** (already saved in the
+  place; the Output warns if it changes back).
 
 ### Testing shortcuts (Studio only)
 
@@ -129,6 +195,12 @@ scripts with the file contents.
 | Plunging feel and animation | `src/client/Controllers/PlungerController.luau` |
 | Splashes, sounds, coin pop-ups | `src/client/Controllers/EffectsController.luau` |
 | The on-screen UI | `src/client/UI/HUD.luau` |
+| Menus (shop, upgrades, quests, lobby) | `src/client/UI/Menus.luau` |
+| Upgrades, gear, finds, quests, achievements, daily rewards | `src/shared/Economy.luau` |
+| Robux items, prices, IDs, skins | `src/shared/Shop.luau` |
+| Plungers and stage lengths | `src/shared/Config.luau` (`Config.Plungers`, `Config.Stages`) |
+| The deep levels (4-6) | `src/server/World/DeepBuilder.luau` |
+| Scrap Bins and the VIP lounge | `src/server/World/ExtrasBuilder.luau` |
 
 ## How changes get in
 

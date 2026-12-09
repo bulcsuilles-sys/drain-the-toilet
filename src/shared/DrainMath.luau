@@ -19,17 +19,33 @@ export type ZoneKind = "Bowl" | "Circle" | "Box"
 export type Zone = {
 	Name: string,
 	Kind: ZoneKind,
+	Center: Vector3, -- Bowl / Circle: the middle (only X and Z matter)
 	Radius: number, -- Circle only
 	MinX: number, -- Box only
 	MaxX: number, -- Box only
 }
 
+-- Where everything below the Sewer is centred (straight under its drain).
+local DEEP_CENTER = Vector3.new(Sewer.DrainX, 0, W.BowlCenter.Z)
+DrainMath.DeepCenter = DEEP_CENTER
+
+local function circle(name: string, center: Vector3, radius: number): Zone
+	return { Name = name, Kind = "Circle", Center = center, Radius = radius, MinX = 0, MaxX = 0 }
+end
+
+local BOWL_CENTER = Vector3.new(W.BowlCenter.X, 0, W.BowlCenter.Z)
 local ZONES = {
-	Bowl = { Name = "Bowl", Kind = "Bowl", Radius = 0, MinX = 0, MaxX = 0 } :: Zone,
-	DrainPipe = { Name = "DrainPipe", Kind = "Circle", Radius = U.DrainPipeRadius, MinX = 0, MaxX = 0 } :: Zone,
-	Junction = { Name = "Junction", Kind = "Circle", Radius = U.Junction.Radius, MinX = 0, MaxX = 0 } :: Zone,
-	Shaft = { Name = "Shaft", Kind = "Circle", Radius = U.ShaftRadius, MinX = 0, MaxX = 0 } :: Zone,
-	Sewer = { Name = "Sewer", Kind = "Box", Radius = 0, MinX = Sewer.MinX, MaxX = Sewer.MaxX } :: Zone,
+	Bowl = { Name = "Bowl", Kind = "Bowl", Center = BOWL_CENTER, Radius = 0, MinX = 0, MaxX = 0 } :: Zone,
+	DrainPipe = circle("DrainPipe", BOWL_CENTER, U.DrainPipeRadius),
+	Junction = circle("Junction", BOWL_CENTER, U.Junction.Radius),
+	Shaft = circle("Shaft", BOWL_CENTER, U.ShaftRadius),
+	Sewer = { Name = "Sewer", Kind = "Box", Center = BOWL_CENTER, Radius = 0, MinX = Sewer.MinX, MaxX = Sewer.MaxX } :: Zone,
+	Shaft2 = circle("Shaft2", DEEP_CENTER, U.ShaftRadius),
+	Caverns = circle("Caverns", DEEP_CENTER, U.Caverns.Radius),
+	Shaft3 = circle("Shaft3", DEEP_CENTER, U.ShaftRadius),
+	Deep = circle("Deep", DEEP_CENTER, U.Deep.Radius),
+	Shaft4 = circle("Shaft4", DEEP_CENTER, U.ShaftRadius),
+	Bottom = circle("Bottom", DEEP_CENTER, U.Bottom.Radius),
 }
 DrainMath.Zones = ZONES
 
@@ -45,8 +61,20 @@ function DrainMath.ZoneAt(y: number): Zone
 		return ZONES.Junction
 	elseif y >= SEWER_ROOF_Y then
 		return ZONES.Shaft
+	elseif y >= Sewer.FloorY - 3 then
+		return ZONES.Sewer
+	elseif y >= U.Caverns.CeilingY then
+		return ZONES.Shaft2
+	elseif y >= U.Caverns.FloorY - 3 then
+		return ZONES.Caverns
+	elseif y >= U.Deep.CeilingY then
+		return ZONES.Shaft3
+	elseif y >= U.Deep.FloorY - 3 then
+		return ZONES.Deep
+	elseif y >= U.Bottom.CeilingY then
+		return ZONES.Shaft4
 	end
-	return ZONES.Sewer
+	return ZONES.Bottom
 end
 
 -- Radius of the bowl's inside at a given height (hemisphere).
@@ -88,7 +116,7 @@ function DrainMath.IsOverWater(position: Vector3, y: number, slack: number): boo
 			and position.X <= zone.MaxX + slack
 			and math.abs(position.Z - W.BowlCenter.Z) <= DrainMath.SewerHalfWidthAtY(y) + slack
 	end
-	local flat = Vector3.new(position.X - W.BowlCenter.X, 0, position.Z - W.BowlCenter.Z)
+	local flat = Vector3.new(position.X - zone.Center.X, 0, position.Z - zone.Center.Z)
 	return flat.Magnitude <= DrainMath.RadiusAt(zone, y) + slack
 end
 
@@ -101,6 +129,10 @@ end
 
 -- Water height from the lobby state attributes (see Remotes.GetStateFolder).
 function DrainMath.WaterYFromState(state: Instance): number
+	-- Fully drained: the water is gone, down the last drain.
+	if state:GetAttribute("Phase") == "Drained" and state:GetAttribute("Stage") == #Config.Stages then
+		return U.Bottom.FloorY - 8
+	end
 	local stage = (state:GetAttribute("Stage") :: number?) or 1
 	local work = (state:GetAttribute("Work") :: number?) or 0
 	local required = (state:GetAttribute("WorkRequired") :: number?) or Config.Stages[1].Work

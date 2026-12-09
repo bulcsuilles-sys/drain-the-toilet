@@ -172,6 +172,121 @@ BUILDERS.Chest = function(add)
 	return 1.6
 end
 
+-- Stage 4: a cracked-open geode full of purple crystals.
+BUILDERS.Geode = function(add)
+	local rock = Color3.fromRGB(110, 100, 92)
+	add("Shell", Vector3.new(6, 4, 6), CFrame.new(0, 2, 0), rock, { Rounded = true, Material = Enum.Material.Slate })
+	add("Hollow", Vector3.new(4.6, 0.6, 4.6), CFrame.new(0, 3.6, 0), Color3.fromRGB(60, 30, 90), { Shape = Enum.PartType.Cylinder })
+	for i = 0, 6 do
+		local a = i / 7 * math.pi * 2
+		add("Crystal", Vector3.new(0.8, 2.2 + (i % 3) * 0.6, 0.8), CFrame.new(math.cos(a) * 1.4, 4.2, math.sin(a) * 1.4) * CFrame.Angles(math.sin(a) * 0.5, a, -math.cos(a) * 0.5), Color3.fromRGB(196, 120, 255), { Material = Enum.Material.Neon })
+	end
+	add("Core", Vector3.new(1.2, 3, 1.2), CFrame.new(0, 4.6, 0), Color3.fromRGB(230, 190, 255), { Material = Enum.Material.Neon })
+	return 1.6
+end
+
+-- Stage 4: an old hiker's lantern, still glowing.
+BUILDERS.Lantern = function(add)
+	local metal = { Material = Enum.Material.Metal }
+	local green = Color3.fromRGB(60, 120, 80)
+	add("Base", Vector3.new(3.6, 0.8, 3.6), CFrame.new(0, 0.4, 0), green, metal)
+	add("Glass", Vector3.new(2.8, 3.6, 2.8), CFrame.new(0, 2.6, 0), Color3.fromRGB(255, 220, 140), { Material = Enum.Material.Neon, Transparency = 0.2 })
+	for _, x in { -1.4, 1.4 } do
+		for _, z in { -1.4, 1.4 } do
+			add("Post", Vector3.new(0.35, 3.8, 0.35), CFrame.new(x, 2.6, z), green, metal)
+		end
+	end
+	add("Top", Vector3.new(3.6, 0.8, 3.6), CFrame.new(0, 4.8, 0), green, metal)
+	add("Cap", Vector3.new(2, 1, 2), CFrame.new(0, 5.6, 0), green, metal)
+	add("Handle", Vector3.new(0.3, 2.2, 0.3), CFrame.new(-1, 6.6, 0), C.Eye, metal)
+	add("Handle", Vector3.new(0.3, 2.2, 0.3), CFrame.new(1, 6.6, 0), C.Eye, metal)
+	add("Handle", Vector3.new(2.3, 0.3, 0.3), CFrame.new(0, 7.6, 0), C.Eye, metal)
+	return 1.4
+end
+
+-- Stage 4 secret: a glowing crystal skull.
+BUILDERS.CrystalSkull = function(add)
+	local glass = { Material = Enum.Material.Glass, Transparency = 0.15, Reflectance = 0.3 }
+	local tint = Color3.fromRGB(150, 230, 255)
+	add("Head", Vector3.new(4.4, 4.2, 4.8), CFrame.new(0, 3.4, 0), tint, { Material = glass.Material, Transparency = glass.Transparency, Reflectance = glass.Reflectance, Rounded = true })
+	add("Jaw", Vector3.new(3, 1.6, 3), CFrame.new(0, 1.2, -0.8), tint, glass)
+	for _, x in { -1, 1 } do
+		add("Eye", Vector3.new(1.2, 1.2, 0.4), CFrame.new(x, 3.4, -2.3), Color3.fromRGB(90, 236, 255), { Material = Enum.Material.Neon })
+	end
+	add("Nose", Vector3.new(0.6, 0.8, 0.3), CFrame.new(0, 2.4, -2.4), C.Eye)
+	return 1.5
+end
+
+-- Stage 5: an old brass diving helmet.
+BUILDERS.DiverHelmet = function(add)
+	local brass = { Material = Enum.Material.Metal, Reflectance = 0.3 }
+	local tone = Color3.fromRGB(214, 160, 70)
+	add("Collar", Vector3.new(1, 6, 6), CFrame.new(0, 0.5, 0) * CFrame.Angles(0, 0, math.pi / 2), tone, { Shape = Enum.PartType.Cylinder, Material = brass.Material, Reflectance = brass.Reflectance })
+	add("Dome", Vector3.new(5.4, 5.4, 5.4), CFrame.new(0, 3.6, 0), tone, { Shape = Enum.PartType.Ball, Material = brass.Material, Reflectance = brass.Reflectance })
+	add("Window", Vector3.new(0.6, 2.8, 2.8), CFrame.new(0, 3.6, -2.6) * CFrame.Angles(0, math.pi / 2, 0), Color3.fromRGB(60, 90, 110), { Shape = Enum.PartType.Cylinder, Material = Enum.Material.Glass, Reflectance = 0.4 })
+	add("WindowRim", Vector3.new(0.4, 3.4, 3.4), CFrame.new(0, 3.6, -2.45) * CFrame.Angles(0, math.pi / 2, 0), GOLD_DARK, { Shape = Enum.PartType.Cylinder, Material = Enum.Material.Metal })
+	for _, x in { -2.6, 2.6 } do
+		add("Port", Vector3.new(0.6, 1.6, 1.6), CFrame.new(x, 3.6, 0), Color3.fromRGB(60, 90, 110), { Shape = Enum.PartType.Cylinder, Material = Enum.Material.Glass })
+	end
+	return 1.4
+end
+
+-- Stage 5: a golden valve wheel.
+BUILDERS.GoldenValve = function(add)
+	local metal = { Material = Enum.Material.Metal, Reflectance = 0.35 }
+	add("Stem", Vector3.new(2.4, 1, 1), CFrame.new(0, 1.2, 0) * CFrame.Angles(0, 0, math.pi / 2), GOLD_DARK, { Shape = Enum.PartType.Cylinder, Material = metal.Material })
+	uprightRing(add, CFrame.new(0, 3, 0) * CFrame.Angles(math.pi / 2, 0, 0), 3, 0.45, 18, GOLD, metal)
+	for k = 0, 2 do
+		add("Spoke", Vector3.new(6, 0.5, 0.5), CFrame.new(0, 3, 0) * CFrame.Angles(0, k * math.pi / 3, 0), GOLD, metal)
+	end
+	add("Hub", Vector3.one * 1.4, CFrame.new(0, 3, 0), GOLD_DARK, { Shape = Enum.PartType.Ball, Material = metal.Material })
+	return 1.5
+end
+
+-- Stage 5 secret: a lost wind-up robot toy.
+BUILDERS.RobotToy = function(add)
+	local tin = Color3.fromRGB(120, 170, 210)
+	local red = Color3.fromRGB(240, 70, 70)
+	add("Body", Vector3.new(3.4, 3.6, 2.6), CFrame.new(0, 3.2, 0), tin, { Reflectance = 0.2 })
+	add("Head", Vector3.new(2.6, 2.2, 2.2), CFrame.new(0, 6.1, 0), tin, { Reflectance = 0.2 })
+	for _, x in { -0.6, 0.6 } do
+		add("Eye", Vector3.new(0.6, 0.6, 0.3), CFrame.new(x, 6.3, -1.15), Color3.fromRGB(255, 220, 80), { Material = Enum.Material.Neon })
+		add("Leg", Vector3.new(1, 1.4, 1.2), CFrame.new(x * 1.6, 0.7, 0), red)
+	end
+	add("Antenna", Vector3.new(0.2, 1.4, 0.2), CFrame.new(0, 7.9, 0), C.Eye)
+	add("Ball", Vector3.one * 0.6, CFrame.new(0, 8.7, 0), red, { Shape = Enum.PartType.Ball })
+	for _, x in { -2.1, 2.1 } do
+		add("Arm", Vector3.new(0.8, 2.8, 0.8), CFrame.new(x, 3.4, 0) * CFrame.Angles(0, 0, x * 0.1), red)
+	end
+	add("Key", Vector3.new(0.3, 1.6, 2.2), CFrame.new(0, 3.4, 1.8), GOLD, { Material = Enum.Material.Metal })
+	add("Panel", Vector3.new(2, 1.4, 0.2), CFrame.new(0, 3.4, -1.35), C.Eye)
+	return 1.4
+end
+
+-- Stage 6: an ancient stone plunger, older than any toilet.
+BUILDERS.AncientPlunger = function(add)
+	local stone = Color3.fromRGB(190, 176, 150)
+	add("Cup", Vector3.new(5, 2.6, 5), CFrame.new(0, 1.3, 0), stone, { Rounded = true, Material = Enum.Material.Slate })
+	add("Stick", Vector3.new(9, 0.9, 0.9), CFrame.new(0, 6.6, 0) * CFrame.Angles(0, 0, math.pi / 2), stone, { Shape = Enum.PartType.Cylinder, Material = Enum.Material.Slate })
+	for _, y in { 4, 7, 10 } do
+		add("Rune", Vector3.new(0.3, 1.1, 1.1), CFrame.new(0, y, 0) * CFrame.Angles(0, 0, math.pi / 2), Color3.fromRGB(255, 200, 90), { Shape = Enum.PartType.Cylinder, Material = Enum.Material.Neon })
+	end
+	return 1.3
+end
+
+-- Stage 6 secret: the Sewer King's crown.
+BUILDERS.KingsCrown = function(add)
+	local metal = { Material = Enum.Material.Metal, Reflectance = 0.35 }
+	uprightRing(add, CFrame.new(0, 1, 0) * CFrame.Angles(math.pi / 2, 0, 0), 2.6, 0.7, 18, GOLD, metal)
+	for k = 0, 5 do
+		local a = k / 6 * math.pi * 2
+		add("Point", Vector3.new(0.9, 2.4, 0.9), CFrame.new(math.cos(a) * 2.6, 2.6, math.sin(a) * 2.6) * CFrame.Angles(0, -a, 0), GOLD, metal)
+		add("Gem", Vector3.one * 0.8, CFrame.new(math.cos(a) * 2.6, 4, math.sin(a) * 2.6) * CFrame.Angles(0.6, a, 0.6), if k % 2 == 0 then Color3.fromRGB(255, 60, 90) else Color3.fromRGB(80, 200, 255), { Material = Enum.Material.Neon })
+	end
+	add("Velvet", Vector3.new(4.4, 1.6, 4.4), CFrame.new(0, 1.4, 0), Color3.fromRGB(150, 30, 60), { Rounded = true, Material = Enum.Material.Fabric })
+	return 1.7
+end
+
 local function decorate(model: Model, def: Config.TreasureDef, size: Vector3)
 	local glowPart = Build.Part({
 		Name = "Glow",

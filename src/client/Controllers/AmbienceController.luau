@@ -34,17 +34,30 @@ local function loop(name: string): Sound?
 	return sound
 end
 
--- What the air looks like underground.
-local UNDER = {
-	Exposure = 0,
-	Density = 0.3,
-	Haze = 1.6,
-	Offset = 0,
-	Color = Color3.fromRGB(150, 176, 176),
-	Decay = Color3.fromRGB(90, 110, 112),
-	Tint = Color3.fromRGB(236, 242, 240),
-	Saturation = 0.05,
+-- What the air looks like in each area, deepest last. The camera's height
+-- picks one, and the look blends smoothly towards it.
+type Look = { Ambient: Color3, Exposure: number, Density: number, Haze: number, Offset: number, Color: Color3, Decay: Color3, Tint: Color3, Saturation: number }
+local U = Config.Underground
+local LOOKS: { { BelowY: number, Look: Look } } = {
+	-- Pipe Junction and Sewer: cool blue-teal haze.
+	{ BelowY = UNDERGROUND_BELOW_Y, Look = { Ambient = Color3.fromRGB(60, 64, 86), Exposure = 0, Density = 0.3, Haze = 1.6, Offset = 0, Color = Color3.fromRGB(150, 176, 176), Decay = Color3.fromRGB(90, 110, 112), Tint = Color3.fromRGB(236, 242, 240), Saturation = 0.05 } },
+	-- Caverns: deep blue-violet, a little more colour for the crystals.
+	{ BelowY = U.Caverns.CeilingY + 6, Look = { Ambient = Color3.fromRGB(90, 88, 100), Exposure = 0, Density = 0.3, Haze = 1, Offset = 0, Color = Color3.fromRGB(120, 130, 150), Decay = Color3.fromRGB(70, 66, 100), Tint = Color3.fromRGB(240, 238, 255), Saturation = 0.25 } },
+	-- Deep Drainage: cold steel green-grey.
+	{ BelowY = U.Deep.CeilingY + 6, Look = { Ambient = Color3.fromRGB(84, 90, 92), Exposure = 0, Density = 0.4, Haze = 2, Offset = 0, Color = Color3.fromRGB(120, 144, 140), Decay = Color3.fromRGB(60, 76, 74), Tint = Color3.fromRGB(230, 240, 238), Saturation = -0.05 } },
+	-- The Bottom: warm, golden and mysterious.
+	{ BelowY = U.Bottom.CeilingY + 6, Look = { Ambient = Color3.fromRGB(110, 98, 84), Exposure = 0.1, Density = 0.32, Haze = 1.6, Offset = 0, Color = Color3.fromRGB(196, 168, 120), Decay = Color3.fromRGB(110, 80, 50), Tint = Color3.fromRGB(255, 242, 222), Saturation = 0.12 } },
 }
+
+local function lookFor(y: number, base: Look): Look
+	local pick = base
+	for _, entry in LOOKS do
+		if y < entry.BelowY then
+			pick = entry.Look
+		end
+	end
+	return pick
+end
 
 local scrollers: { [Texture]: number } = {}
 local blend = 0
@@ -61,16 +74,18 @@ function AmbienceController.Start()
 	-- Wait for the server's lighting to arrive, then remember it.
 	local atmosphere = Lighting:WaitForChild("DTT_Atmosphere", 10) :: Atmosphere?
 	local color = Lighting:WaitForChild("DTT_Color", 10) :: ColorCorrectionEffect?
-	local base = {
+	local base: Look = {
+		Ambient = Lighting.Ambient,
 		Exposure = Lighting.ExposureCompensation,
 		Density = if atmosphere then atmosphere.Density else 0,
 		Haze = if atmosphere then atmosphere.Haze else 0,
 		Offset = if atmosphere then atmosphere.Offset else 0,
-		Color = if atmosphere then atmosphere.Color else UNDER.Color,
-		Decay = if atmosphere then atmosphere.Decay else UNDER.Decay,
+		Color = if atmosphere then atmosphere.Color else Color3.new(1, 1, 1),
+		Decay = if atmosphere then atmosphere.Decay else Color3.new(1, 1, 1),
 		Tint = if color then color.TintColor else Color3.new(1, 1, 1),
 		Saturation = if color then color.Saturation else 0,
 	}
+	local now: Look = table.clone(base)
 
 	task.delay(2, findScrollers)
 	workspace.DescendantAdded:Connect(function(d)
@@ -87,7 +102,6 @@ function AmbienceController.Start()
 	local flow = loop("Flow")
 	local sewerBlend = 0
 
-	local lastBlend = -1
 	RunService.RenderStepped:Connect(function(dt)
 		local camera = workspace.CurrentCamera
 		local under = camera and camera.CFrame.Position.Y < UNDERGROUND_BELOW_Y
@@ -100,21 +114,29 @@ function AmbienceController.Start()
 		if flow then
 			flow.Volume = Config.Ambience.Flow.Volume * blend * (0.3 + 0.7 * sewerBlend)
 		end
-		if math.abs(blend - lastBlend) > 0.002 then
-			lastBlend = blend
-			local t = blend
-			Lighting.ExposureCompensation = base.Exposure + (UNDER.Exposure - base.Exposure) * t
-			if atmosphere then
-				atmosphere.Density = base.Density + (UNDER.Density - base.Density) * t
-				atmosphere.Haze = base.Haze + (UNDER.Haze - base.Haze) * t
-				atmosphere.Offset = base.Offset + (UNDER.Offset - base.Offset) * t
-				atmosphere.Color = base.Color:Lerp(UNDER.Color, t)
-				atmosphere.Decay = base.Decay:Lerp(UNDER.Decay, t)
-			end
-			if color then
-				color.TintColor = base.Tint:Lerp(UNDER.Tint, t)
-				color.Saturation = base.Saturation + (UNDER.Saturation - base.Saturation) * t
-			end
+		local target = lookFor(if camera then camera.CFrame.Position.Y else 0, base)
+		local k = 1 - math.exp(-2.5 * dt)
+		now.Ambient = now.Ambient:Lerp(target.Ambient, k)
+		Lighting.Ambient = now.Ambient
+		now.Exposure += (target.Exposure - now.Exposure) * k
+		now.Density += (target.Density - now.Density) * k
+		now.Haze += (target.Haze - now.Haze) * k
+		now.Offset += (target.Offset - now.Offset) * k
+		now.Color = now.Color:Lerp(target.Color, k)
+		now.Decay = now.Decay:Lerp(target.Decay, k)
+		now.Tint = now.Tint:Lerp(target.Tint, k)
+		now.Saturation += (target.Saturation - now.Saturation) * k
+		Lighting.ExposureCompensation = now.Exposure
+		if atmosphere then
+			atmosphere.Density = now.Density
+			atmosphere.Haze = now.Haze
+			atmosphere.Offset = now.Offset
+			atmosphere.Color = now.Color
+			atmosphere.Decay = now.Decay
+		end
+		if color then
+			color.TintColor = now.Tint
+			color.Saturation = now.Saturation
 		end
 		for texture, speed in scrollers do
 			if texture.Parent then

@@ -1,0 +1,240 @@
+--!strict
+-- Robux purchases, done the safe way:
+--   * gamepasses: ownership is checked with Roblox when you join, and
+--     granted when Roblox says a purchase finished
+--   * developer products: granted only inside ProcessReceipt (Roblox's
+--     confirmation), each receipt id at most once, and saved straight away;
+--     if the save fails Roblox is told "not yet" and asks again later
+--   * nothing is ever granted on the client's say-so
+--
+-- Items with Id = 0 (not set up on the dashboard yet) can't be bought.
+-- In Studio they can be "test bought" for free so every item can be tried.
+
+local MarketplaceService = game:GetService("MarketplaceService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Economy = require(ReplicatedStorage.Shared.Economy)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Shop = require(ReplicatedStorage.Shared.Shop)
+local PlayerDataService = require(script.Parent.PlayerDataService)
+local EconomyService = require(script.Parent.EconomyService)
+
+local ShopService = {}
+
+local grantListeners: { (player: Player, item: Shop.ItemDef) -> () } = {}
+
+local function notify(player: Player, title: string, text: string)
+	Remotes.Get("Notify"):FireClient(player, "Purchase", title, text)
+end
+
+-- Gives a player what an item contains. Returns false if it couldn't.
+local function grant(player: Player, item: Shop.ItemDef): boolean
+	local d = PlayerDataService.Get(player)
+	if not d then
+		return false
+	end
+	if item.Kind == "Pass" then
+		d.Passes[item.Key] = true
+		if item.Key == "VIP" then
+			-- VIP comes with a skin and a trail; put them on if nothing is.
+			d.Equipped.Skin = d.Equipped.Skin or "SkinVIP"
+			d.Equipped.Trail = d.Equipped.Trail or "TrailVIP"
+		end
+	elseif item.Kind == "Unlock" then
+		d.Unlocks[item.Key] = true
+		if item.Slot and not d.Equipped[item.Slot] then
+			d.Equipped[item.Slot] = item.Key
+		end
+	elseif item.Duration then
+		PlayerDataService.AddBoost(player, item.Key, item.Duration)
+	elseif item.Key == "SuperPlunge" or item.Key == "EmergencyDrain" then
+		d.Charges[item.Key] = (d.Charges[item.Key] or 0) + 1
+	elseif Shop.CoinPacks[item.Key] then
+		local coins = Shop.CoinPacks[item.Key] * EconomyService.StageScale(player)
+		PlayerDataService.AddCoins(player, coins)
+	else
+		warn(`[ShopService] Don't know how to grant {item.Key}`)
+		return false
+	end
+	PlayerDataService.Changed(player)
+	for _, callback in grantListeners do
+		task.spawn(callback, player, item)
+	end
+	return true
+end
+
+local function thanks(player: Player, item: Shop.ItemDef)
+	local text = item.Description
+	if Shop.CoinPacks[item.Key] then
+		text = `+{Economy.Short(Shop.CoinPacks[item.Key] * EconomyService.StageScale(player))} coins`
+	elseif item.Key == "SuperPlunge" or item.Key == "EmergencyDrain" then
+		text = "Use it from the boosts bar while you're in the water."
+	end
+	notify(player, `Thank you! {item.Name}`, text)
+end
+
+-- Roblox calls this for every developer product purchase (and again later
+-- if we answer NotProcessedYet).
+local function processReceipt(receipt: any): Enum.ProductPurchaseDecision
+	local player = Players:GetPlayerByUserId(receipt.PlayerId)
+	if not player then
+		return Enum.ProductPurchaseDecision.NotProcessedYet -- they left; Roblox retries next time they join
+	end
+	local d = PlayerDataService.WaitFor(player, 20)
+	if not d then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	local purchaseId = tostring(receipt.PurchaseId)
+	if PlayerDataService.HasPurchase(player, purchaseId) then
+		return Enum.ProductPurchaseDecision.PurchaseGranted -- already given
+	end
+	local item = Shop.FindById("Product", receipt.ProductId)
+	if not item then
+		warn(`[ShopService] Receipt for unknown product {receipt.ProductId}`)
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	if not grant(player, item) then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	PlayerDataService.RecordPurchase(player, purchaseId)
+	if not PlayerDataService.SaveNow(player) then
+		-- Keep it in memory (so this server won't give it twice) but let
+		-- Roblox ask again: if the save never lands, the next server sees
+		-- neither the item nor the receipt and grants it then.
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	thanks(player, item)
+	return Enum.ProductPurchaseDecision.PurchaseGranted
+end
+
+-- Checks every gamepass the player might own.
+local function refreshPasses(player: Player)
+	local d = PlayerDataService.Get(player)
+	if not d then
+		return
+	end
+	local changed = false
+	for _, item in Shop.Items do
+		if item.Kind == "Pass" and item.Id ~= 0 and not d.Passes[item.Key] then
+			local ok, owns = pcall(MarketplaceService.UserOwnsGamePassAsync, MarketplaceService, player.UserId, item.Id)
+			if ok and owns then
+				d.Passes[item.Key] = true
+				changed = true
+			end
+		end
+	end
+	if changed then
+		PlayerDataService.Changed(player)
+	end
+	player:SetAttribute("IsVIP", d.Passes.VIP == true)
+end
+
+function ShopService.OnGranted(callback: (player: Player, item: Shop.ItemDef) -> ())
+	table.insert(grantListeners, callback)
+end
+
+-- Opens Roblox's purchase prompt for an item (or explains why not).
+function ShopService.Prompt(player: Player, key: string): (boolean, string?)
+	local item = Shop.Get(key)
+	if not item then
+		return false, "Unknown item"
+	end
+	local d = PlayerDataService.Get(player)
+	if not d then
+		return false, "Still loading..."
+	end
+	if item.Kind == "Pass" and d.Passes[key] then
+		return false, "You already own this!"
+	end
+	if item.Kind == "Unlock" and d.Unlocks[key] then
+		return false, "You already own this!"
+	end
+	if item.Id == 0 then
+		if RunService:IsStudio() then
+			-- Studio only: pretend Roblox said yes, so everything can be tested.
+			grant(player, item)
+			if item.Kind == "Pass" then
+				player:SetAttribute("IsVIP", d.Passes.VIP == true)
+			end
+			thanks(player, item)
+			return true, "(Studio test purchase, free)"
+		end
+		return false, "Coming soon!"
+	end
+	if item.Kind == "Pass" then
+		MarketplaceService:PromptGamePassPurchase(player, item.Id)
+	else
+		MarketplaceService:PromptProductPurchase(player, item.Id)
+	end
+	return true, nil
+end
+
+-- Which cosmetics a player may wear: bought ones, plus the ones a pass
+-- they own comes with.
+function ShopService.Owns(player: Player, key: string): boolean
+	local d = PlayerDataService.Get(player)
+	if not d then
+		return false
+	end
+	if d.Unlocks[key] then
+		return true
+	end
+	for _, b in Shop.Bonus do
+		if b.Key == key and d.Passes[b.Source] then
+			return true
+		end
+	end
+	return false
+end
+
+function ShopService.Init()
+	MarketplaceService.ProcessReceipt = processReceipt
+
+	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player: Player, passId: number, purchased: boolean)
+		if not purchased then
+			return
+		end
+		local item = Shop.FindById("Pass", passId)
+		if item and grant(player, item) then
+			player:SetAttribute("IsVIP", PlayerDataService.HasPass(player, "VIP"))
+			PlayerDataService.SaveNow(player)
+			thanks(player, item)
+		end
+	end)
+
+	PlayerDataService.OnLoaded(function(player)
+		refreshPasses(player)
+	end)
+
+	EconomyService.RegisterAction("Buy", function(player, key)
+		if typeof(key) ~= "string" then
+			return false, "Bad request"
+		end
+		return ShopService.Prompt(player, key)
+	end)
+
+	-- Wear a cosmetic or pick a lobby style (key "" takes it off).
+	EconomyService.RegisterAction("Equip", function(player, slot, key)
+		local d = PlayerDataService.Get(player)
+		if not d or typeof(slot) ~= "string" or typeof(key) ~= "string" then
+			return false, "Bad request"
+		end
+		if key == "" then
+			d.Equipped[slot] = nil
+		else
+			if Shop.SlotOf(key) ~= slot then
+				return false, "That doesn't go there"
+			end
+			if not ShopService.Owns(player, key) then
+				return false, "You don't own that yet"
+			end
+			d.Equipped[slot] = key
+		end
+		PlayerDataService.Changed(player)
+		return true, nil
+	end)
+end
+
+return ShopService

@@ -6,7 +6,8 @@
 --                  a catwalk and a walk-in pipe (secret!)
 --   Shaft          from the Junction's floor grate into the Sewer roof
 --   Sewer          a long brick tunnel with an arched roof, walkways on
---                  both sides, lamps, ladders, and a sealed vault door
+--                  both sides, lamps, ladders, and a drain down to the
+--                  deep areas (see DeepBuilder)
 --
 -- Every size comes from Config.Underground, so the water maths in
 -- DrainMath and the walls here always line up.
@@ -17,6 +18,8 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Style = require(ReplicatedStorage.Shared.Style)
 local Build = require(script.Parent.Build)
 local Dress = require(script.Parent.Dress)
+local Fx = require(script.Parent.Fx)
+local DeepBuilder = require(script.Parent.DeepBuilder)
 
 local UndergroundBuilder = {}
 
@@ -55,91 +58,10 @@ local function axisCFrame(position: Vector3, dir: Vector3): CFrame
 	return CFrame.lookAt(position, position + dir) * CFrame.Angles(-math.pi / 2, 0, 0)
 end
 
--- A dripping water effect (falling drops) from a part's bottom face.
-local function addDrips(part: BasePart, rate: number)
-	local attachment = Instance.new("Attachment")
-	attachment.Position = Vector3.new(0, -part.Size.Y / 2, 0)
-	attachment.Parent = part
-	local drips = Instance.new("ParticleEmitter")
-	drips.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-	drips.Color = ColorSequence.new(Color3.fromRGB(190, 240, 255))
-	drips.LightEmission = 0.3
-	drips.Size = NumberSequence.new(0.6)
-	drips.Transparency = NumberSequence.new(0.2)
-	drips.Lifetime = NumberRange.new(1.4, 2)
-	drips.Rate = rate
-	drips.Speed = NumberRange.new(0)
-	drips.Acceleration = Vector3.new(0, -60, 0)
-	drips.EmissionDirection = Enum.NormalId.Bottom
-	drips.SpreadAngle = Vector2.new(10, 10)
-	drips.Parent = attachment
-end
-
--- Soft steam drifting up from a part (a leaky flange, a hot pipe).
-local function addSteam(part: BasePart, rate: number, size: number?)
-	local steam = Instance.new("ParticleEmitter")
-	steam.Name = "Steam"
-	steam.Texture = "rbxasset://textures/particles/smoke_main.dds"
-	steam.Color = ColorSequence.new(Color3.fromRGB(220, 232, 232))
-	steam.LightInfluence = 0.8
-	steam.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, (size or 3) * 0.4), NumberSequenceKeypoint.new(1, (size or 3) * 2.2) })
-	steam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.2, 0.75), NumberSequenceKeypoint.new(1, 1) })
-	steam.Lifetime = NumberRange.new(3, 5)
-	steam.Rate = rate
-	steam.Speed = NumberRange.new(2, 4)
-	steam.SpreadAngle = Vector2.new(25, 25)
-	steam.Acceleration = Vector3.new(0, 1.5, 0)
-	steam.RotSpeed = NumberRange.new(-20, 20)
-	steam.Rotation = NumberRange.new(0, 360)
-	steam.EmissionDirection = Enum.NormalId.Top
-	steam.Parent = part
-end
-
--- Floating dust caught in light, filling a box of space.
-local function addDust(part: BasePart, color: Color3, rate: number)
-	local dust = Instance.new("ParticleEmitter")
-	dust.Name = "Dust"
-	dust.Shape = Enum.ParticleEmitterShape.Box
-	dust.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
-	dust.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-	dust.Color = ColorSequence.new(color)
-	dust.LightEmission = 0.8
-	dust.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.3, 0.35), NumberSequenceKeypoint.new(1, 0) })
-	dust.Transparency = NumberSequence.new(0.2)
-	dust.Lifetime = NumberRange.new(5, 8)
-	dust.Rate = rate
-	dust.Speed = NumberRange.new(0.2, 0.8)
-	dust.SpreadAngle = Vector2.new(180, 180)
-	dust.Parent = part
-end
-
--- A soft shaft of light: camera-facing beams from `from` to `to`.
-local function lightShaft(parent: Instance, from: Vector3, to: Vector3, width0: number, width1: number, color: Color3, strength: number)
-	local holder = Build.Part({ Name = "LightShaft", Size = Vector3.one, CFrame = CFrame.new(from), Color = color, Transparency = 1, CanCollide = false, CastShadow = false, Parent = parent })
-	holder.CanQuery = false
-	holder.CanTouch = false
-	local a0 = Instance.new("Attachment")
-	a0.Parent = holder
-	local a1 = Instance.new("Attachment")
-	a1.Parent = holder
-	a1.WorldPosition = to
-	-- Two layers: a wide faint glow and a tighter brighter core.
-	for _, layer in { { 1, 0.86 }, { 0.55, 0.78 } } do
-		local beam = Instance.new("Beam")
-		beam.Attachment0 = a0
-		beam.Attachment1 = a1
-		beam.FaceCamera = true
-		beam.Width0 = width0 * layer[1]
-		beam.Width1 = width1 * layer[1]
-		beam.Color = ColorSequence.new(color)
-		beam.LightEmission = 1
-		beam.LightInfluence = 0
-		local t = 1 - (1 - layer[2]) * strength
-		beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, t), NumberSequenceKeypoint.new(0.6, t + (1 - t) * 0.5), NumberSequenceKeypoint.new(1, 1) })
-		beam.Segments = 1
-		beam.Parent = holder
-	end
-end
+local addDrips = Fx.Drips
+local addSteam = Fx.Steam
+local addDust = Fx.Dust
+local lightShaft = Fx.LightShaft
 
 ---------------------------------------------------------------------------
 -- Drain pipe: bowl -> Junction ceiling
@@ -245,6 +167,7 @@ local function buildWallPipe(parent: Instance, spec: PipeSpec)
 		splash.CanTouch = false
 		splash:SetAttribute("FollowWater", true)
 		splash:SetAttribute("FloorY", J.FloorY)
+		splash:SetAttribute("TopY", lip.Y)
 		local spray = Instance.new("ParticleEmitter")
 		spray.Texture = "rbxasset://textures/particles/smoke_main.dds"
 		spray.Color = ColorSequence.new(Color3.fromRGB(226, 220, 200))
@@ -728,7 +651,22 @@ local function buildSewer(parent: Instance): Model
 		Build.Part({ Name = "Stripe", Size = Vector3.new(length, 0.3, 1.6), CFrame = CFrame.new(midX, S.WalkwayY + 0.1, CZ + side * (S.ChannelHalfWidth + 0.8)), Color = C.SafetyStripe, CanCollide = false, CastShadow = false, Parent = floor })
 		Build.Part({ Name = "Moss", Size = Vector3.new(length, 5, 0.4), CFrame = CFrame.new(midX, S.FloorY + 2.5, CZ + side * (S.ChannelHalfWidth - 0.15)), Color = C.Moss, Material = Enum.Material.Grass, CanCollide = false, CastShadow = false, Parent = floor })
 	end
-	Build.Part({ Name = "Channel", Size = Vector3.new(length, 4, S.ChannelHalfWidth * 2), CFrame = CFrame.new(midX, S.FloorY - 2, CZ), Color = C.ChannelBed, Material = Enum.Material.Slate, Parent = floor })
+	-- The channel bed, with a square hole near the east end: the drain down
+	-- to the Caverns, covered by a grate until the Sewer is cleared.
+	do
+		local half = U.ShaftRadius
+		local x0, x1 = S.DrainX - half, S.DrainX + half
+		local function bed(fromX: number, toX: number, z: number, width: number)
+			Build.Part({ Name = "Channel", Size = Vector3.new(toX - fromX, 4, width), CFrame = CFrame.new((fromX + toX) / 2, S.FloorY - 2, z), Color = C.ChannelBed, Material = Enum.Material.Slate, Parent = floor })
+		end
+		bed(S.MinX, x0, CZ, S.ChannelHalfWidth * 2)
+		bed(x1, S.MaxX, CZ, S.ChannelHalfWidth * 2)
+		local side = S.ChannelHalfWidth - half
+		bed(x0, x1, CZ + half + side / 2, side)
+		bed(x0, x1, CZ - half - side / 2, side)
+		Build.SquareGrate("SewerGrate", Vector3.new(S.DrainX, S.FloorY + 0.9, CZ), half, C.Rail:Lerp(C.Bolt, 0.4), floor)
+		Build.Sign("DEEP SYSTEM \u{25BC}", CFrame.lookAt(Vector3.new(S.DrainX, S.WallTopY - 2, CZ + S.HalfWidth - 0.6), Vector3.new(S.DrainX, S.WallTopY - 2, CZ)), Vector2.new(24, 5), C.PipeRed, C.SignText, floor)
+	end
 
 	-- Ladders from the channel up to the walkways.
 	for i, x in { 40, 152, 264 } do
@@ -760,7 +698,7 @@ local function buildSewer(parent: Instance): Model
 		Build.Part({ Name = "Darkness", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, r * 2, r * 2), CFrame = CFrame.new(S.MinX + 0.6, mouth.Y, CZ), Color = C.DrainDark, CastShadow = false, Parent = ends })
 	end
 
-	-- East: the sealed vault door to the deeper sewers (a later update).
+	-- East: a sealed vault door (the way down is the drain in the channel).
 	do
 		local doorR = 17
 		local center = Vector3.new(S.MaxX - 1, S.FloorY + doorR + 3, CZ)
@@ -772,7 +710,7 @@ local function buildSewer(parent: Instance): Model
 			Build.Part({ Name = "Spoke", Size = Vector3.new(1, 18, 1.2), CFrame = CFrame.new(hub) * CFrame.Angles(k * math.pi / 3, 0, 0), Color = C.PipeRed, Parent = ends })
 		end
 		Build.Part({ Name = "Hub", Shape = Enum.PartType.Ball, Size = Vector3.one * 3.4, CFrame = CFrame.new(hub), Color = C.PipeRed, Parent = ends })
-		Build.Sign("DEEPER SEWERS \u{2022} SEALED", CFrame.lookAt(Vector3.new(S.MaxX - 0.6, S.WallTopY + 2, CZ), Vector3.new(S.MinX, S.WallTopY + 2, CZ)), Vector2.new(44, 7), C.PipeRed, C.SignText, ends)
+		Build.Sign("NO ENTRY \u{2022} USE DRAIN", CFrame.lookAt(Vector3.new(S.MaxX - 0.6, S.WallTopY + 2, CZ), Vector3.new(S.MinX, S.WallTopY + 2, CZ)), Vector2.new(44, 7), C.PipeRed, C.SignText, ends)
 	end
 
 	-- Lamps along both walls (none near the secret alcove: keep it dim).
@@ -826,6 +764,7 @@ function UndergroundBuilder.Build(): Model
 	buildJunction(root)
 	buildShaft(root)
 	buildSewer(root)
+	DeepBuilder.Build(root)
 	Dress.Apply(root)
 
 	root.Parent = workspace

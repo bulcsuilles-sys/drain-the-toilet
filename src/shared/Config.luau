@@ -20,6 +20,31 @@ Config.Debug = {
 	StudioPowerMultiplier = 1,
 }
 
+-- Saving player and lobby progress (DataStoreService).
+Config.Save = {
+	StoreName = "PlayerData_v1",
+	LobbyStoreName = "Lobbies_v1",
+	Interval = 90, -- seconds between autosaves
+	-- A save locked by another server longer ago than this is taken over
+	-- (that server probably crashed).
+	LockTimeout = 60,
+	-- Try to save while testing in Studio. Needs Game Settings > Security >
+	-- Enable Studio Access to API Services; without it nothing is saved.
+	InStudio = true,
+}
+
+-- Lobbies. Every player has their own toilet on a private (reserved)
+-- server, with its own saved progress. Friends join by invite.
+-- Also set Max Players to 4 in Game Settings > Places so Roblox never
+-- puts more people in one server.
+Config.Lobby = {
+	MaxPlayers = 4,
+	SaveInterval = 60, -- seconds between lobby progress saves
+	-- Seconds a player waits on a public server before being sent to their
+	-- own toilet (gives the "Join friend" buttons a moment).
+	HubDelay = 4,
+}
+
 -- The giant bathroom and toilet. Everything is built from code at runtime,
 -- so you only see it after pressing Play.
 Config.World = {
@@ -43,7 +68,7 @@ Config.World = {
 	-- Falling below this height outside the bowl sends you back to the seat.
 	ReturnBelowY = 25,
 	-- Anything that falls below this is lost in the void: back to the seat.
-	VoidY = -400,
+	VoidY = -900,
 }
 
 -- Everything under the bathroom floor, top to bottom. It is all one
@@ -70,6 +95,30 @@ Config.Underground = {
 		WalkwayY = -208, -- top of the raised walkways along both walls
 		ChannelHalfWidth = 22, -- the sunken middle channel
 		FloorY = -226, -- bottom of the channel
+		-- The drain in the channel floor near the east end: the way down
+		-- into the Caverns once the Sewer is cleared.
+		DrainX = 300,
+	},
+
+	-- Everything below the Sewer is stacked straight down under its drain
+	-- (X = Sewer.DrainX, Z = BowlCenter.Z), joined by short round shafts.
+	--   Shaft2: Sewer channel  -> Caverns roof
+	--   Shaft3: Caverns floor  -> Deep Drainage roof
+	--   Shaft4: Deep floor     -> The Bottom's roof
+	Caverns = {
+		Radius = 132, -- a huge round cave
+		CeilingY = -300,
+		FloorY = -410,
+	},
+	Deep = {
+		Radius = 96, -- the riveted steel cistern full of giant pipes
+		CeilingY = -480,
+		FloorY = -590,
+	},
+	Bottom = {
+		Radius = 110, -- the ancient chamber at the very bottom
+		CeilingY = -660,
+		FloorY = -740,
 	},
 }
 
@@ -86,9 +135,12 @@ export type StageDef = {
 	Gate: string?, -- name of the gate model that opens when cleared
 }
 Config.Stages = {
-	{ Name = "The Bowl", TopY = 140, EndY = 66, Work = 1200, Gate = "BowlGrate" },
-	{ Name = "Pipe Junction", TopY = -45, EndY = -118, Work = 1600, Gate = "JunctionGrate" },
-	{ Name = "The Sewer", TopY = -151, EndY = -224, Work = 2200 },
+	{ Name = "The Bowl", TopY = 140, EndY = 66, Work = 1300, Gate = "BowlGrate" },
+	{ Name = "Pipe Junction", TopY = -45, EndY = -118, Work = 9000, Gate = "JunctionGrate" },
+	{ Name = "The Sewer", TopY = -151, EndY = -224, Work = 56000, Gate = "SewerGrate" },
+	{ Name = "Underground Caverns", TopY = -306, EndY = -408, Work = 300000, Gate = "CavernGrate" },
+	{ Name = "Deep Drainage", TopY = -486, EndY = -588, Work = 1430000, Gate = "DeepGrate" },
+	{ Name = "The Bottom", TopY = -666, EndY = -736, Work = 7500000 },
 } :: { StageDef }
 
 -- How the water looks and moves. Where it is comes from Config.Stages.
@@ -109,50 +161,120 @@ Config.Water = {
 	SwirlDecay = 0.6, -- how fast extra swirl fades (per second)
 }
 
--- The blockage for Phase 1. "Work" is what plunges add up to.
+-- How the blockages break up. (How much work each stage takes is in
+-- Config.Stages; see docs/pacing.md for how those numbers were chosen.)
 Config.Drain = {
-	WorkRequired = 1200, -- about 8 minutes solo with the Basic plunger
 	MilestoneEvery = 0.1, -- a clog chunk breaks loose every 10%
 	-- After a stage is cleared: seconds until its gate bursts open, and
 	-- until the water starts dropping into the next stage.
 	GateOpenDelay = 1.5,
 	NextStageDelay = 3,
-	-- After the last stage: seconds before everything floods again and
-	-- everyone is flushed back up to the seat.
-	RefillDelay = 45,
 }
 
--- Plunger definitions. Phase 4 adds more and lets players buy them;
--- for now everyone gets Basic.
+-- Plungers. Buy them with coins in the Plunger shop (Order is the order
+-- they unlock in: you need the one before to buy the next). Cost = 0 and
+-- no Order means it can't be bought (you win it or get it another way).
+--   Power           work per plunge (before upgrades)
+--   Cooldown        seconds between plunges
+--   CoinMultiplier  coins per plunge
+--   CritChance / CritPower   special ability: a chance for a plunge to hit
+--                   CritPower times as hard ("MEGA PLUNGE!")
+--   Luck            special ability: extra chance of dredging up finds
 export type PlungerDef = {
 	DisplayName: string,
-	Power: number, -- work per plunge
-	Cooldown: number, -- seconds between plunges
+	Description: string,
+	Power: number,
+	Cooldown: number,
 	CoinMultiplier: number,
+	Cost: number,
+	Order: number?,
+	CritChance: number?,
+	CritPower: number?,
+	Luck: number?,
 	StickColor: Color3,
 	CupColor: Color3,
 	StickMaterial: Enum.Material,
+	CupMaterial: Enum.Material?,
+	Glow: Color3?, -- sparkles on the cup
 }
 
 Config.DefaultPlunger = "Basic"
 Config.Plungers = {
 	Basic = {
 		DisplayName = "Basic Plunger",
-		Power = 1,
-		Cooldown = 0.38,
-		CoinMultiplier = 1,
-		StickColor = Color3.fromRGB(176, 120, 74),
-		CupColor = Color3.fromRGB(236, 48, 64),
-		StickMaterial = Enum.Material.Wood,
+		Description = "Trusty red rubber. Everyone starts somewhere.",
+		Power = 1, Cooldown = 0.38, CoinMultiplier = 1, Cost = 0, Order = 1,
+		StickColor = Color3.fromRGB(176, 120, 74), CupColor = Color3.fromRGB(236, 48, 64), StickMaterial = Enum.Material.Wood,
+	},
+	Wooden = {
+		DisplayName = "Wooden Plunger",
+		Description = "A sturdy oak handle and a thicker cup.",
+		Power = 2.5, Cooldown = 0.37, CoinMultiplier = 1.1, Cost = 1500, Order = 2,
+		StickColor = Color3.fromRGB(140, 96, 60), CupColor = Color3.fromRGB(120, 80, 50), StickMaterial = Enum.Material.WoodPlanks, CupMaterial = Enum.Material.Wood,
+	},
+	Professional = {
+		DisplayName = "Professional Plunger",
+		Description = "What real plumbers use. Steel shaft, industrial cup.",
+		Power = 6, Cooldown = 0.36, CoinMultiplier = 1.25, Cost = 12000, Order = 3,
+		StickColor = Color3.fromRGB(170, 180, 190), CupColor = Color3.fromRGB(40, 40, 46), StickMaterial = Enum.Material.Metal,
+	},
+	Golden = {
+		DisplayName = "Golden Plunger",
+		Description = "Solid gold. Every plunge pays a little extra.",
+		Power = 15, Cooldown = 0.34, CoinMultiplier = 1.5, Cost = 90000, Order = 4,
+		StickColor = Color3.fromRGB(255, 200, 60), CupColor = Color3.fromRGB(255, 176, 40), StickMaterial = Enum.Material.Foil, CupMaterial = Enum.Material.Foil,
+		Glow = Color3.fromRGB(255, 220, 120),
+	},
+	Diamond = {
+		DisplayName = "Diamond Plunger",
+		Description = "Diamond-hard. 5% of plunges are MEGA plunges (x4).",
+		Power = 40, Cooldown = 0.32, CoinMultiplier = 1.75, Cost = 600000, Order = 5,
+		CritChance = 0.05, CritPower = 4,
+		StickColor = Color3.fromRGB(200, 240, 255), CupColor = Color3.fromRGB(120, 220, 255), StickMaterial = Enum.Material.Glass, CupMaterial = Enum.Material.Glass,
+		Glow = Color3.fromRGB(170, 240, 255),
+	},
+	Legendary = {
+		DisplayName = "Legendary Plunger",
+		Description = "Forged in the deep. 8% MEGA plunges (x5) and lucky finds.",
+		Power = 100, Cooldown = 0.3, CoinMultiplier = 2, Cost = 3500000, Order = 6,
+		CritChance = 0.08, CritPower = 5, Luck = 0.25,
+		StickColor = Color3.fromRGB(60, 30, 90), CupColor = Color3.fromRGB(255, 80, 200), StickMaterial = Enum.Material.Neon, CupMaterial = Enum.Material.SmoothPlastic,
+		Glow = Color3.fromRGB(255, 120, 230),
+	},
+	Duck = {
+		DisplayName = "Rubber Duck Plunger",
+		Description = "Special: earned by completing the Finds collection. +50% find luck. Squeak!",
+		Power = 15, Cooldown = 0.34, CoinMultiplier = 1.5, Cost = 0,
+		Luck = 0.5,
+		StickColor = Color3.fromRGB(255, 204, 40), CupColor = Color3.fromRGB(255, 120, 30), StickMaterial = Enum.Material.SmoothPlastic,
+		Glow = Color3.fromRGB(255, 230, 120),
+	},
+	Royal = {
+		DisplayName = "Royal Plunger",
+		Description = "Special: the prize of the Throne Vault. 10% MEGA plunges (x6).",
+		Power = 120, Cooldown = 0.28, CoinMultiplier = 2.5, Cost = 0,
+		CritChance = 0.1, CritPower = 6, Luck = 0.25,
+		StickColor = Color3.fromRGB(255, 196, 60), CupColor = Color3.fromRGB(150, 40, 200), StickMaterial = Enum.Material.Foil,
+		Glow = Color3.fromRGB(255, 210, 100),
 	},
 } :: { [string]: PlungerDef }
 
+-- Coins from plunging are worth more the deeper you are (index = stage).
+Config.StageCoinMultiplier = { 1, 2, 4, 9, 20, 45 }
+
 Config.Rewards = {
-	CoinsPerPlunge = 1,
-	MilestoneBonus = 25, -- to everyone in the lobby
-	StageBonus = 250, -- to everyone in the lobby, per stage cleared
-	DrainedBonus = 500, -- extra, for clearing the last stage
+	CoinsPerPlunge = 1, -- times plunger, upgrades and the stage multiplier
+	MilestoneBonus = 25, -- every 10%, to everyone, times the stage multiplier
+	StageBonus = { 250, 600, 1500, 4000, 10000, 0 }, -- to everyone, per stage cleared
+	DrainedBonus = 25000, -- extra, for draining the whole toilet
+	FinaleCoins = 50000, -- touching the Royal Plunger in the Throne Vault
+	-- Each round after the first (the owner chose to flush again) pays
+	-- this much more, so replaying is worth it.
+	RoundCoinBonus = 0.25,
 }
+
+-- The plunger you win at the very bottom.
+Config.FinalePlunger = "Royal"
 
 -- Lost things that went down the toilet. Touch one to keep it forever
 -- (saved per player once saving arrives in Phase 3). Each only becomes
@@ -169,12 +291,20 @@ export type TreasureDef = {
 }
 Config.Treasures = {
 	{ Id = "Ring", Name = "Lost Wedding Ring", Stage = 1, Position = Vector3.new(-26, 68.9, 29), Yaw = 30, Coins = 150, Secret = false },
-	{ Id = "Sock", Name = "Soggy Sock", Stage = 2, Position = Vector3.new(34, -120, 38), Yaw = 70, Coins = 150, Secret = false },
-	{ Id = "Phone", Name = "Dropped Phone", Stage = 2, Position = Vector3.new(-48, -120, 22), Yaw = -20, Coins = 200, Secret = false },
-	{ Id = "ToyCar", Name = "Toy Race Car", Stage = 2, Position = Vector3.new(29.4, -100, -80.8), Yaw = 20, Coins = 400, Secret = true },
-	{ Id = "Teeth", Name = "Grandpa's Teeth", Stage = 3, Position = Vector3.new(118, -208, 29), Yaw = 200, Coins = 250, Secret = false },
-	{ Id = "Watch", Name = "Gold Watch", Stage = 3, Position = Vector3.new(214, -226, -4), Yaw = 15, Coins = 300, Secret = false },
-	{ Id = "Chest", Name = "Pirate Treasure", Stage = 3, Position = Vector3.new(280, -208, -44), Yaw = 0, Coins = 600, Secret = true },
+	{ Id = "Sock", Name = "Soggy Sock", Stage = 2, Position = Vector3.new(34, -120, 38), Yaw = 70, Coins = 400, Secret = false },
+	{ Id = "Phone", Name = "Dropped Phone", Stage = 2, Position = Vector3.new(-48, -120, 22), Yaw = -20, Coins = 600, Secret = false },
+	{ Id = "ToyCar", Name = "Toy Race Car", Stage = 2, Position = Vector3.new(29.4, -100, -80.8), Yaw = 20, Coins = 1200, Secret = true },
+	{ Id = "Teeth", Name = "Grandpa's Teeth", Stage = 3, Position = Vector3.new(118, -208, 29), Yaw = 200, Coins = 2500, Secret = false },
+	{ Id = "Watch", Name = "Gold Watch", Stage = 3, Position = Vector3.new(214, -226, -4), Yaw = 15, Coins = 3000, Secret = false },
+	{ Id = "Chest", Name = "Pirate Treasure", Stage = 3, Position = Vector3.new(280, -208, -44), Yaw = 0, Coins = 6000, Secret = true },
+	{ Id = "Geode", Name = "Glowing Geode", Stage = 4, Position = Vector3.new(206, -338, 76.1), Yaw = 30, Coins = 15000, Secret = false },
+	{ Id = "Lantern", Name = "Lost Hiker's Lantern", Stage = 4, Position = Vector3.new(374.6, -382, -88.9), Yaw = 120, Coins = 15000, Secret = false },
+	{ Id = "CrystalSkull", Name = "Crystal Skull", Stage = 4, Position = Vector3.new(161.8, -372, -46.9), Yaw = 70, Coins = 40000, Secret = true },
+	{ Id = "DiverHelmet", Name = "Diver's Helmet", Stage = 5, Position = Vector3.new(221.2, -528, 45.5), Yaw = 60, Coins = 60000, Secret = false },
+	{ Id = "GoldenValve", Name = "Golden Valve", Stage = 5, Position = Vector3.new(300, -502, 34), Yaw = 0, Coins = 80000, Secret = false },
+	{ Id = "RobotToy", Name = "Wind-up Robot", Stage = 5, Position = Vector3.new(368.9, -528, -103.1), Yaw = 124, Coins = 150000, Secret = true },
+	{ Id = "AncientPlunger", Name = "Ancient Plunger", Stage = 6, Position = Vector3.new(281.9, -740, -67.6), Yaw = 0, Coins = 250000, Secret = false },
+	{ Id = "KingsCrown", Name = "Sewer King's Crown", Stage = 6, Position = Vector3.new(215, -702, -22.8), Yaw = 0, Coins = 500000, Secret = true },
 } :: { TreasureDef }
 
 -- Where you have to be to plunge: in the water, inside the bowl.

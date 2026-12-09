@@ -26,6 +26,9 @@ local W = Config.World
 local WaterCfg = Config.Water
 local C = Style.Colors
 local CENTER = W.BowlCenter
+-- Middle of the area the water is in now (the bowl, or the deep areas
+-- stacked under the Sewer's drain).
+local center = Vector3.new(CENTER.X, 0, CENTER.Z)
 local UPRIGHT = CFrame.Angles(0, 0, math.pi / 2)
 
 local ARMS = 4
@@ -185,7 +188,7 @@ end
 local function disk(part: Part, y: number, radius: number, thickness: number)
 	part.Shape = Enum.PartType.Cylinder
 	part.Size = Vector3.new(thickness, radius * 2, radius * 2)
-	part.CFrame = CFrame.new(CENTER.X, y, CENTER.Z) * UPRIGHT
+	part.CFrame = CFrame.new(center.X, y, center.Z) * UPRIGHT
 end
 
 -- A long flat slab filling the sewer tunnel at height y.
@@ -199,7 +202,7 @@ end
 local function spiralPoint(arm: number, t: number, radius: number, y: number): Vector3
 	local r = radius * (0.12 + 0.8 * t)
 	local theta = (arm / ARMS) * math.pi * 2 - t * 2.8 + rotation
-	return Vector3.new(CENTER.X + math.cos(theta) * r, y, CENTER.Z + math.sin(theta) * r)
+	return Vector3.new(center.X + math.cos(theta) * r, y, center.Z + math.sin(theta) * r)
 end
 
 local bulkParts: { BasePart } = {}
@@ -214,11 +217,19 @@ local ZONE_COLORS: { [string]: { Color3 } } = {
 	Junction = { C.PipeWater, C.PipeWaterDeep, C.PipeWaterDeep:Lerp(Color3.new(0, 0, 0), 0.4), MURKY_FOAM },
 	Shaft = { C.PipeWater, C.PipeWaterDeep, C.PipeWaterDeep:Lerp(Color3.new(0, 0, 0), 0.4), MURKY_FOAM },
 	Sewer = { C.SewerWater, C.SewerWaterDeep, C.SewerWaterDeep, MURKY_FOAM },
+	Shaft2 = { C.CaveWater, C.CaveWaterDeep, C.CaveWaterDeep, C.CaveFoam },
+	Caverns = { C.CaveWater, C.CaveWaterDeep, C.CaveWaterDeep:Lerp(Color3.new(0, 0, 0), 0.4), C.CaveFoam },
+	Shaft3 = { C.DeepWater, C.DeepWaterDeep, C.DeepWaterDeep, MURKY_FOAM },
+	Deep = { C.DeepWater, C.DeepWaterDeep, C.DeepWaterDeep:Lerp(Color3.new(0, 0, 0), 0.4), MURKY_FOAM },
+	Shaft4 = { C.BottomWater, C.BottomWaterDeep, C.BottomWaterDeep, C.BottomFoam },
+	Bottom = { C.BottomWater, C.BottomWaterDeep, C.BottomWaterDeep:Lerp(Color3.new(0, 0, 0), 0.4), C.BottomFoam },
 }
+-- Areas where junk floats around (not the clean bowl or the narrow pipes).
+local JUNK_ZONES = { Junction = true, Sewer = true, Deep = true, Bottom = true }
 local currentZone = ""
 
 -- Parts the server marked FollowWater (like splashes under pouring pipes)
--- ride the water surface, but never go below their FloorY.
+-- ride the water surface, but stay between their FloorY and TopY.
 local followers: { BasePart } = {}
 local function watchFollowers()
 	local function check(d: Instance)
@@ -234,15 +245,38 @@ end
 
 local function applyZone(zone: DrainMath.Zone)
 	currentZone = zone.Name
-	-- Junk only floats in the big underground rooms, not in the bowl or
-	-- the narrow pipes.
-	local junk = zone.Name == "Junction" or zone.Name == "Sewer"
+	center = zone.Center
+	local junk = JUNK_ZONES[zone.Name] == true
 	for _, f in floaters do
 		for _, part in f.Parts do
 			part.Transparency = if junk then 0 else 1
 		end
 	end
 	local colors = ZONE_COLORS[zone.Name] or ZONE_COLORS.Bowl
+	-- Lobby water styles from the shop.
+	local waterStyle = Remotes.GetStateFolder():GetAttribute("WaterStyle")
+	if waterStyle == "WaterNeon" then
+		colors = { Color3.fromRGB(60, 255, 230), Color3.fromRGB(20, 140, 200), Color3.fromRGB(10, 60, 120), Color3.fromRGB(200, 255, 250) }
+	end
+	surface.Material = if waterStyle == "WaterNeon" then Enum.Material.Neon else Enum.Material.SmoothPlastic
+	surface.Transparency = if waterStyle == "WaterNeon" then 0.45 else 0.3
+	local glitter = surface:FindFirstChild("Glitter") :: ParticleEmitter?
+	if waterStyle == "WaterGlitter" and not glitter then
+		local e = Instance.new("ParticleEmitter")
+		e.Name = "Glitter"
+		e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		e.Color = ColorSequence.new(Color3.fromRGB(255, 240, 255), Color3.fromRGB(200, 230, 255))
+		e.LightEmission = 1
+		e.Size = NumberSequence.new(0.8, 0)
+		e.Lifetime = NumberRange.new(0.8, 1.6)
+		e.Rate = 120
+		e.Speed = NumberRange.new(1, 3)
+		e.SpreadAngle = Vector2.new(30, 30)
+		e.EmissionDirection = Enum.NormalId.Right -- the cylinder's top
+		e.Parent = surface
+	elseif waterStyle ~= "WaterGlitter" and glitter then
+		glitter:Destroy()
+	end
 	surface.Color = colors[1]
 	deep.Color = colors[2]
 	vortexOuter.Color = colors[2]
@@ -299,7 +333,7 @@ local function placeRound(zone: DrainMath.Zone, y: number, resize: boolean)
 	for k = 0, FOAM_SEGMENTS - 1 do
 		local a = (k / FOAM_SEGMENTS) * math.pi * 2 + rotation * 0.35
 		local r = radius - 1.3
-		local pos = Vector3.new(CENTER.X + math.cos(a) * r, y + 0.22 + math.sin(clock * 2 + k) * 0.05, CENTER.Z + math.sin(a) * r)
+		local pos = Vector3.new(center.X + math.cos(a) * r, y + 0.22 + math.sin(clock * 2 + k) * 0.05, center.Z + math.sin(a) * r)
 		local tangent = Vector3.new(-math.sin(a), 0, math.cos(a))
 		local part = foamParts[k + 1]
 		if resize then
@@ -312,13 +346,13 @@ local function placeRound(zone: DrainMath.Zone, y: number, resize: boolean)
 	-- The rubber duck rides the current.
 	local duckAngle = rotation * 0.7 + 1.3
 	local duckR = radius * 0.5
-	local duckPos = Vector3.new(CENTER.X + math.cos(duckAngle) * duckR, y + 1.6 + math.sin(clock * 1.7) * 0.35, CENTER.Z + math.sin(duckAngle) * duckR)
+	local duckPos = Vector3.new(center.X + math.cos(duckAngle) * duckR, y + 1.6 + math.sin(clock * 1.7) * 0.35, center.Z + math.sin(duckAngle) * duckR)
 	local heading = Vector3.new(-math.sin(duckAngle), 0, math.cos(duckAngle))
 	-- Junk drifts round more slowly than the duck, at different distances.
 	for i, f in floaters do
 		local a = (i / #floaters) * math.pi * 2 + rotation * 0.45
 		local r = radius * (0.35 + 0.45 * ((i * 0.618) % 1))
-		local pos = Vector3.new(CENTER.X + math.cos(a) * r, y + math.sin(clock * 1.4 + i) * 0.25, CENTER.Z + math.sin(a) * r)
+		local pos = Vector3.new(center.X + math.cos(a) * r, y + math.sin(clock * 1.4 + i) * 0.25, center.Z + math.sin(a) * r)
 		local cf = CFrame.new(pos) * CFrame.Angles(math.sin(clock * 0.9 + i) * 0.06, clock * f.Spin + i, math.sin(clock * 1.1 + i) * 0.06)
 		for k, part in f.Parts do
 			table.insert(bulkParts, part)
@@ -438,9 +472,10 @@ local function update(dt: number)
 			continue
 		end
 		local floorY = (part:GetAttribute("FloorY") :: number?) or -math.huge
+		local topY = (part:GetAttribute("TopY") :: number?) or math.huge
 		local p = part.Position
 		table.insert(bulkParts, part)
-		table.insert(bulkCFrames, CFrame.new(p.X, math.max(y, floorY) + 0.2, p.Z))
+		table.insert(bulkCFrames, CFrame.new(p.X, math.clamp(y, floorY, math.max(topY, floorY)) + 0.2, p.Z))
 	end
 
 	workspace:BulkMoveTo(bulkParts, bulkCFrames, Enum.BulkMoveMode.FireCFrameChanged)
@@ -466,6 +501,11 @@ function WaterController.GetWaterY(): number
 	return currentY
 end
 
+-- The middle of the area the water is in now (only X and Z matter).
+function WaterController.GetCenter(): Vector3
+	return center
+end
+
 -- Which area the water is in right now ("Bowl", "Junction", "Sewer"...).
 function WaterController.GetZoneName(): string
 	return DrainMath.ZoneAt(currentY).Name
@@ -480,6 +520,10 @@ function WaterController.Start()
 	build()
 	task.spawn(watchFollowers)
 	RunService.Heartbeat:Connect(update)
+	-- Redraw colours when the lobby's water style changes.
+	Remotes.GetStateFolder():GetAttributeChangedSignal("WaterStyle"):Connect(function()
+		currentZone = ""
+	end)
 end
 
 return WaterController
