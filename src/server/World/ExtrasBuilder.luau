@@ -69,7 +69,7 @@ local function scrapBin(spot: { Name: string, Position: Vector3, Yaw: number }, 
 	light.Range = 14
 	light.Brightness = 0.8
 	light.Parent = stripe
-	Build.Sign("\u{1FA99} SELL FINDS", base * CFrame.new(0, 10, -0.2) * CFrame.Angles(0, math.pi, 0), Vector2.new(10, 2.6), Color3.fromRGB(24, 40, 34), Color3.fromRGB(255, 220, 110), model)
+	Build.Sign("\u{1F4B0} SELL FINDS", base * CFrame.new(0, 10, -0.2) * CFrame.Angles(0, math.pi, 0), Vector2.new(10, 2.6), Color3.fromRGB(24, 40, 34), Color3.fromRGB(255, 220, 110), model)
 	Build.Part({ Name = "Post", Size = Vector3.new(0.4, 2.6, 0.4), CFrame = base * CFrame.new(0, 7.6, 0), Color = BIN_DARK, Material = Enum.Material.Metal, CanCollide = false, Parent = model })
 	model.Parent = parent
 end

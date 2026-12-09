@@ -51,8 +51,8 @@ local TITLES = {
 local TAB_NAMES: { [string]: string } = {
 	Gamepasses = "\u{1F451} Passes",
 	Boosts = "\u{26A1} Boosts",
-	Coins = "\u{1FA99} Coins",
-	Plungers = "\u{1FAA0} Plungers",
+	Coins = "\u{1F4B0} Coins",
+	Plungers = "\u{1F6BD} Plungers",
 	Cosmetics = "\u{2728} Cosmetics",
 	Lobby = "\u{1F6BD} Lobby",
 	Upgrades = "\u{1F4AA} Upgrades",
@@ -246,7 +246,7 @@ local function drawPlungers(p: any)
 	for i, id in ids do
 		local def = Config.Plungers[id]
 		local f = card(def.CupColor, i)
-		cardHeader(f, "\u{1FAA0}", def.DisplayName, `Power {def.Power}  \u{2022}  {def.Description or ""}`)
+		cardHeader(f, "\u{1F6BD}", def.DisplayName, `Power {def.Power}  \u{2022}  {def.Description or ""}`)
 		if p.Plungers[id] then
 			local equipped = p.EquippedPlunger == id
 			cardButton(f, if equipped then "EQUIPPED" else "EQUIP", if equipped then K.Grey else K.Blue, if equipped then nil else function()
@@ -257,7 +257,7 @@ local function drawPlungers(p: any)
 		elseif best < def.Order - 1 then
 			cardButton(f, `\u{1F512} {short(def.Cost)}`, K.Grey)
 		else
-			cardButton(f, `\u{1FA99} {short(def.Cost)}`, if p.Coins >= def.Cost then K.Gold else K.Grey, function()
+			cardButton(f, `\u{1F4B0} {short(def.Cost)}`, if p.Coins >= def.Cost then K.Gold else K.Grey, function()
 				Profile.Action("BuyPlunger", id)
 			end)
 		end
@@ -281,7 +281,7 @@ local function drawUpgrades(p: any)
 		desc.Position = UDim2.fromOffset(64, 40)
 		desc.TextXAlignment = Enum.TextXAlignment.Left
 		local cost = Economy.UpgradeCost(def.Id, level)
-		local b = Kit.Button(f, if cost then `\u{1FA99} {short(cost)}` else "MAX", if cost and p.Coins >= cost then K.Gold else K.Grey, UDim2.fromOffset(170, 48), function()
+		local b = Kit.Button(f, if cost then `\u{1F4B0} {short(cost)}` else "MAX", if cost and p.Coins >= cost then K.Gold else K.Grey, UDim2.fromOffset(170, 48), function()
 			Profile.Action("BuyUpgrade", def.Id)
 		end)
 		b.AnchorPoint = Vector2.new(1, 0.5)
@@ -301,7 +301,7 @@ local function drawGear(p: any)
 				Profile.Action("ToggleGear", def.Id)
 			end)
 		else
-			cardButton(f, `\u{1FA99} {short(def.Cost)}`, if p.Coins >= def.Cost then K.Gold else K.Grey, function()
+			cardButton(f, `\u{1F4B0} {short(def.Cost)}`, if p.Coins >= def.Cost then K.Gold else K.Grey, function()
 				Profile.Action("BuyGear", def.Id)
 			end)
 		end
@@ -325,7 +325,7 @@ local function drawQuests(p: any)
 		text.Position = UDim2.fromOffset(12, 8)
 		text.TextXAlignment = Enum.TextXAlignment.Left
 		local reward = math.floor(q.Reward * Economy.StageScale(maxStage(p)))
-		local r = Kit.Label(f, `+{short(reward)} \u{1FA99}`, 18, K.Gold)
+		local r = Kit.Label(f, `+{short(reward)} \u{1F4B0}`, 18, K.Gold)
 		r.Size = UDim2.fromOffset(120, 26)
 		r.AnchorPoint = Vector2.new(1, 0)
 		r.Position = UDim2.new(1, -12, 0, 8)
@@ -353,22 +353,31 @@ function Menus.DailyAvailable(): boolean
 end
 
 local function drawDaily(p: any)
-	grid(90, 110)
+	list()
 	local available = p.Daily.Day < today()
 	local streak = p.Daily.Streak
 	local nextDay = if p.Daily.Day == today() - 1 then streak % #Economy.DailyCoins + 1 elseif available then 1 else streak
 	local scale = Economy.StageScale(maxStage(p)) * (if p.Passes.VIP then Economy.VIPDailyMultiplier else 1)
+	local row = Instance.new("Frame")
+	row.BackgroundTransparency = 1
+	row.Size = UDim2.new(1, -16, 0, 116)
+	row.LayoutOrder = 1
+	row.Parent = content
+	local rl = Kit.List(row, 8, true)
+	rl.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	for day, coins in Economy.DailyCoins do
 		local claimed = (not available and day <= streak) or (available and day < nextDay)
 		local f = card(if day == nextDay and available then K.Gold else K.Blue, day)
+		f.Parent = row
+		f.Size = UDim2.fromOffset(86, 110)
 		local d = Kit.Label(f, `DAY {day}`, 16)
 		d.Position = UDim2.fromOffset(0, 8)
-		local icon = Kit.Label(f, if claimed then "\u{2705}" elseif day == Economy.DailyBoostDay then "\u{1F340}" else "\u{1FA99}", 28, nil, Enum.Font.GothamBold)
+		local icon = Kit.Label(f, if claimed then "\u{2705}" elseif day == Economy.DailyBoostDay then "\u{1F340}" else "\u{1F4B0}", 28, nil, Enum.Font.GothamBold)
 		icon.Position = UDim2.fromOffset(0, 34)
 		local c = Kit.Label(f, short(coins * scale), 16, K.Gold)
 		c.Position = UDim2.fromOffset(0, 76)
 	end
-	local b = Kit.Button(content, if available then "CLAIM DAILY REWARD!" else "Come back tomorrow!", if available then K.Good else K.Grey, UDim2.fromOffset(300, 56), function()
+	local b = Kit.Button(content, if available then "CLAIM DAILY REWARD!" else "Come back tomorrow!", if available then K.Good else K.Grey, UDim2.fromOffset(340, 56), function()
 		if Profile.Action("ClaimDaily") then
 			Menus.Refresh()
 		end
@@ -418,7 +427,7 @@ local function drawAchievements(p: any)
 		desc.Size = UDim2.new(1, -200, 0, 20)
 		desc.Position = UDim2.fromOffset(12, 32)
 		desc.TextXAlignment = Enum.TextXAlignment.Left
-		local right = if got then `+{short(a.Coins)} \u{1FA99}` else `{short(math.min(statValue(p, a.Stat), a.Target))}/{short(a.Target)}`
+		local right = if got then `+{short(a.Coins)} \u{1F4B0}` else `{short(math.min(statValue(p, a.Stat), a.Target))}/{short(a.Target)}`
 		local r = Kit.Label(f, right, 16, K.Gold)
 		r.Size = UDim2.fromOffset(170, 24)
 		r.AnchorPoint = Vector2.new(1, 0.5)
@@ -786,6 +795,22 @@ function Menus.Start(gui: ScreenGui, profile: any)
 			draw()
 		end
 	end)
+	-- Studio testing: set the player attribute DevMenu to "Shop,Boosts"
+	-- (window,tab) to open a window without clicking.
+	if game:GetService("RunService"):IsStudio() then
+		player:GetAttributeChangedSignal("DevMenu"):Connect(function()
+			local value = player:GetAttribute("DevMenu")
+			if type(value) == "string" and value ~= "" then
+				local kind, tab = string.match(value, "^(%w+),?(%w*)$")
+				if kind == "Close" then
+					Menus.Close()
+				elseif kind and TABS[kind] then
+					openKind = nil
+					Menus.Open(kind, if tab ~= "" then tab else nil)
+				end
+			end
+		end)
+	end
 	-- Daily reward waiting? Show it once the save has loaded.
 	task.spawn(function()
 		for _ = 1, 20 do

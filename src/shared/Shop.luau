@@ -51,14 +51,14 @@ Shop.Items = {
 	-- A. Permanent gamepasses
 	{ Key = "VIP", Name = "VIP", Description = "VIP name tag and chat colour, the VIP Velvet plunger skin and VIP trail, +50% daily rewards, and the VIP lounge in your lobby.", Category = "Gamepasses", Kind = "Pass", Id = 0, Price = 199, Icon = "\u{1F451}", Color = GOLD },
 	{ Key = "Power2x", Name = "2x Plunging Power", Description = "Every plunge drains twice as much. Works with every plunger, forever.", Category = "Gamepasses", Kind = "Pass", Id = 0, Price = 249, Icon = "\u{1F4AA}", Color = ORANGE },
-	{ Key = "Coins2x", Name = "2x Coins", Description = "Earn twice the coins from plunging and finds, forever.", Category = "Gamepasses", Kind = "Pass", Id = 0, Price = 149, Icon = "\u{1FA99}", Color = GOLD },
+	{ Key = "Coins2x", Name = "2x Coins", Description = "Earn twice the coins from plunging and finds, forever.", Category = "Gamepasses", Kind = "Pass", Id = 0, Price = 149, Icon = "\u{1F4B0}", Color = GOLD },
 	{ Key = "UnlimitedBag", Name = "Unlimited Storage", Description = "Your bag never fills up. Carry as many finds as you like.", Category = "Gamepasses", Kind = "Pass", Id = 0, Price = 99, Icon = "\u{1F392}", Color = GREEN },
 	{ Key = "AutoPlunge", Name = "Auto Plunge", Description = "Plunges for you while you stand in the water (at 60% of your normal speed), so you can look around. Toggle it on the HUD.", Category = "Gamepasses", Kind = "Pass", Id = 0, Price = 299, Icon = "\u{1F916}", Color = BLUE },
 	{ Key = "PremiumPlungers", Name = "Premium Plunger Collection", Description = "Three exclusive plunger skins with their own effects: Toxic, Lava and Frost. Looks only, no extra power.", Category = "Gamepasses", Kind = "Pass", Id = 0, Price = 199, Icon = "\u{2728}", Color = PURPLE },
 	{ Key = "ExtraSlot", Name = "Extra Equipment Slot", Description = "Equip a second piece of gear at the same time.", Category = "Gamepasses", Kind = "Pass", Id = 0, Price = 149, Icon = "\u{2795}", Color = TEAL },
 
 	-- B. Boosts (repeatable). Timed boosts stack: buying again adds time.
-	{ Key = "CoinsBoost", Name = "2x Coins Boost", Description = "Double coins for 15 minutes. Follows you to any lobby.", Category = "Boosts", Kind = "Product", Id = 0, Price = 49, Icon = "\u{1FA99}", Color = GOLD, Duration = 15 * 60 },
+	{ Key = "CoinsBoost", Name = "2x Coins Boost", Description = "Double coins for 15 minutes. Follows you to any lobby.", Category = "Boosts", Kind = "Product", Id = 0, Price = 49, Icon = "\u{1F4B0}", Color = GOLD, Duration = 15 * 60 },
 	{ Key = "PowerBoost", Name = "2x Power Boost", Description = "Double plunging power for 15 minutes. Follows you to any lobby.", Category = "Boosts", Kind = "Product", Id = 0, Price = 79, Icon = "\u{1F4AA}", Color = ORANGE, Duration = 15 * 60 },
 	{ Key = "LuckyBoost", Name = "Lucky Discovery", Description = "For 15 minutes: twice as many finds, and rare ones are 3x as likely.", Category = "Boosts", Kind = "Product", Id = 0, Price = 39, Icon = "\u{1F340}", Color = GREEN, Duration = 15 * 60 },
 	{ Key = "SuperPlunge", Name = "Super Plunge", Description = "A giant golden plunger SLAM that drains 3% of the current stage at once. Saved until you use it.", Category = "Boosts", Kind = "Product", Id = 0, Price = 99, Icon = "\u{1F4A5}", Color = GOLD },
@@ -66,7 +66,7 @@ Shop.Items = {
 
 	-- Coin packs (repeatable). The amount grows with the deepest stage
 	-- you've reached, so a pack is always worth about the same playtime.
-	{ Key = "CoinsSmall", Name = "Small Coin Pack", Description = "A handful of coins.", Category = "Coins", Kind = "Product", Id = 0, Price = 49, Icon = "\u{1FA99}", Color = GOLD },
+	{ Key = "CoinsSmall", Name = "Small Coin Pack", Description = "A handful of coins.", Category = "Coins", Kind = "Product", Id = 0, Price = 49, Icon = "\u{1F4B0}", Color = GOLD },
 	{ Key = "CoinsMedium", Name = "Medium Coin Pack", Description = "A bucket of coins. Better value!", Category = "Coins", Kind = "Product", Id = 0, Price = 199, Icon = "\u{1F4B0}", Color = GOLD },
 	{ Key = "CoinsLarge", Name = "Large Coin Pack", Description = "A whole treasure chest. Best value!", Category = "Coins", Kind = "Product", Id = 0, Price = 499, Icon = "\u{1F48E}", Color = GOLD },
 
@@ -77,7 +77,7 @@ Shop.Items = {
 	{ Key = "SkinRainbow", Name = "Rainbow Skin", Description = "Cycles through every colour as you plunge.", Category = "Plungers", Kind = "Unlock", Id = 0, Price = 249, Icon = "\u{1F308}", Color = PINK, Slot = "Skin" },
 	{ Key = "SkinGalaxy", Name = "Galaxy Skin", Description = "Deep space swirling with stars.", Category = "Plungers", Kind = "Unlock", Id = 0, Price = 299, Icon = "\u{1F30C}", Color = PURPLE, Slot = "Skin" },
 
-	{ Key = "TrailBubbles", Name = "Bubble Trail", Description = "Leave a stream of soap bubbles behind you.", Category = "Cosmetics", Kind = "Unlock", Id = 0, Price = 79, Icon = "\u{1FAE7}", Color = BLUE, Slot = "Trail" },
+	{ Key = "TrailBubbles", Name = "Bubble Trail", Description = "Leave a stream of soap bubbles behind you.", Category = "Cosmetics", Kind = "Unlock", Id = 0, Price = 79, Icon = "\u{1F4A6}", Color = BLUE, Slot = "Trail" },
 	{ Key = "TrailRainbow", Name = "Rainbow Trail", Description = "A bright rainbow follows you everywhere.", Category = "Cosmetics", Kind = "Unlock", Id = 0, Price = 129, Icon = "\u{1F308}", Color = PINK, Slot = "Trail" },
 	{ Key = "TrailSparkle", Name = "Sparkle Trail", Description = "Golden sparkles with every step.", Category = "Cosmetics", Kind = "Unlock", Id = 0, Price = 99, Icon = "\u{2728}", Color = GOLD, Slot = "Trail" },
 	{ Key = "AuraGolden", Name = "Golden Aura", Description = "A warm golden glow surrounds you.", Category = "Cosmetics", Kind = "Unlock", Id = 0, Price = 149, Icon = "\u{1F31F}", Color = GOLD, Slot = "Aura" },
@@ -86,7 +86,7 @@ Shop.Items = {
 	{ Key = "TagRoyalty", Name = "Name Tag: Sewer Royalty", Description = "Show off the title SEWER ROYALTY over your head.", Category = "Cosmetics", Kind = "Unlock", Id = 0, Price = 99, Icon = "\u{1F3F7}", Color = PURPLE, Slot = "Tag" },
 	{ Key = "HatCrown", Name = "Toilet Paper Crown", Description = "A regal crown made of toilet roll.", Category = "Cosmetics", Kind = "Unlock", Id = 0, Price = 99, Icon = "\u{1F9FB}", Color = Color3.fromRGB(240, 240, 240), Slot = "Hat" },
 	{ Key = "HatDuck", Name = "Rubber Duck Hat", Description = "A rubber duck sits on your head. Squeak.", Category = "Cosmetics", Kind = "Unlock", Id = 0, Price = 79, Icon = "\u{1F986}", Color = GOLD, Slot = "Hat" },
-	{ Key = "HatPlunger", Name = "Plunger Hat", Description = "A plunger stuck to your head. Fashion.", Category = "Cosmetics", Kind = "Unlock", Id = 0, Price = 59, Icon = "\u{1FAA0}", Color = Color3.fromRGB(236, 48, 64), Slot = "Hat" },
+	{ Key = "HatPlunger", Name = "Plunger Hat", Description = "A plunger stuck to your head. Fashion.", Category = "Cosmetics", Kind = "Unlock", Id = 0, Price = 59, Icon = "\u{1F6BD}", Color = Color3.fromRGB(236, 48, 64), Slot = "Hat" },
 	{ Key = "AnimSpin", Name = "Spin Slam Animation", Description = "Spin round before every plunge.", Category = "Cosmetics", Kind = "Unlock", Id = 0, Price = 99, Icon = "\u{1F300}", Color = TEAL, Slot = "Animation" },
 	{ Key = "AnimDouble", Name = "Double Pump Animation", Description = "Two quick pumps per plunge (same power, more style).", Category = "Cosmetics", Kind = "Unlock", Id = 0, Price = 79, Icon = "\u{23EB}", Color = ORANGE, Slot = "Animation" },
 
@@ -99,7 +99,7 @@ Shop.Items = {
 	{ Key = "PipesGolden", Name = "Golden Pipes", Description = "Decorative golden pipes around your bathroom.", Category = "Lobby", Kind = "Unlock", Id = 0, Price = 99, Icon = "\u{1F527}", Color = GOLD, Slot = "Pipes" },
 	{ Key = "ThemeNight", Name = "Night Theme", Description = "Your bathroom at midnight under the moon.", Category = "Lobby", Kind = "Unlock", Id = 0, Price = 149, Icon = "\u{1F319}", Color = Color3.fromRGB(70, 80, 160), Slot = "Theme" },
 	{ Key = "ThemeSunset", Name = "Sunset Lighting", Description = "Warm golden-hour light in your bathroom.", Category = "Lobby", Kind = "Unlock", Id = 0, Price = 79, Icon = "\u{1F305}", Color = ORANGE, Slot = "Theme" },
-	{ Key = "ThemeParty", Name = "Party Lighting", Description = "Colourful disco lights in your bathroom.", Category = "Lobby", Kind = "Unlock", Id = 0, Price = 99, Icon = "\u{1FAA9}", Color = PINK, Slot = "Theme" },
+	{ Key = "ThemeParty", Name = "Party Lighting", Description = "Colourful disco lights in your bathroom.", Category = "Lobby", Kind = "Unlock", Id = 0, Price = 99, Icon = "\u{1F389}", Color = PINK, Slot = "Theme" },
 	{ Key = "MusicChill", Name = "Lobby Music: Chill", Description = "Relaxed tunes play in your lobby.", Category = "Lobby", Kind = "Unlock", Id = 0, Price = 49, Icon = "\u{1F3B5}", Color = TEAL, Slot = "Music" },
 	{ Key = "MusicAdventure", Name = "Lobby Music: Adventure", Description = "Epic music for epic plunging.", Category = "Lobby", Kind = "Unlock", Id = 0, Price = 49, Icon = "\u{1F3BA}", Color = ORANGE, Slot = "Music" },
 	{ Key = "EntranceFlush", Name = "Flush Entrance", Description = "Players arrive in your lobby with a swirl and a flush.", Category = "Lobby", Kind = "Unlock", Id = 0, Price = 79, Icon = "\u{1F300}", Color = BLUE, Slot = "Entrance" },

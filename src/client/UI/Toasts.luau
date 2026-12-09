@@ -19,7 +19,7 @@ local KINDS: { [string]: { Icon: string, Color: Color3 } } = {
 	Quest = { Icon = "\u{1F4DC}", Color = K.Pink },
 	Purchase = { Icon = "\u{1F381}", Color = K.Robux },
 	Unlock = { Icon = "\u{1F513}", Color = K.Gold },
-	Sell = { Icon = "\u{1FA99}", Color = K.Gold },
+	Sell = { Icon = "\u{1F4B0}", Color = K.Gold },
 	Lobby = { Icon = "\u{1F465}", Color = K.Blue },
 	Find = { Icon = "\u{1F50D}", Color = K.Good },
 	Error = { Icon = "\u{26A0}", Color = K.Red },

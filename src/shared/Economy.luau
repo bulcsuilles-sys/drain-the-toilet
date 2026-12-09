@@ -27,7 +27,7 @@ export type UpgradeDef = {
 Economy.Upgrades = {
 	{ Id = "Power", Name = "Plunge Power", Description = "+15% drain from every plunge", BaseCost = 150, Growth = 1.45, MaxLevel = 25, PerLevel = 0.15, Icon = "\u{1F4AA}" },
 	{ Id = "Speed", Name = "Plunge Speed", Description = "Plunge 3% faster", BaseCost = 400, Growth = 1.9, MaxLevel = 10, PerLevel = 0.03, Icon = "\u{26A1}" },
-	{ Id = "Coins", Name = "Coin Bonus", Description = "+10% coins from plunging", BaseCost = 200, Growth = 1.45, MaxLevel = 25, PerLevel = 0.1, Icon = "\u{1FA99}" },
+	{ Id = "Coins", Name = "Coin Bonus", Description = "+10% coins from plunging", BaseCost = 200, Growth = 1.45, MaxLevel = 25, PerLevel = 0.1, Icon = "\u{1F4B0}" },
 	{ Id = "Luck", Name = "Lucky Hands", Description = "+10% chance to dredge up finds", BaseCost = 1000, Growth = 1.8, MaxLevel = 10, PerLevel = 0.1, Icon = "\u{1F340}" },
 	{ Id = "Bag", Name = "Bigger Bag", Description = "Carry 10 more finds", BaseCost = 500, Growth = 1.7, MaxLevel = 10, PerLevel = 10, Icon = "\u{1F392}" },
 } :: { UpgradeDef }
