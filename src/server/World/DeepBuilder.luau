@@ -42,7 +42,7 @@ local CX, CZ = DC.X, DC.Z
 local SHAFT_R = U.ShaftRadius
 
 local ROCK = Enum.Material.Slate
-local STONE = Enum.Material.Marble
+local STONE = Enum.Material.Sandstone -- The Bottom's warm vault stone
 
 local function folder(name: string, parent: Instance): Model
 	local m = Instance.new("Model")
@@ -203,6 +203,379 @@ local GROTTO_FLOOR = -372
 local GROTTO_H = 20
 local GROTTO_DEPTH = 24
 local GROTTO_HALF = 14
+
+---------------------------------------------------------------------------
+-- Caverns art pass: ancient ruins and a round stone portal, a rope-and-
+-- plank bridge between two ledges, more waterfalls, glowing vines, ferns
+-- and mist on the water.
+---------------------------------------------------------------------------
+
+local PORTAL_DEG = 250
+local BRIDGE_FROM, BRIDGE_TO = 58, 122
+local EXTRA_FALLS = { 15, 175 }
+local RUIN_STONE = Enum.Material.Cobblestone
+
+-- A part laid along a segment from a to b (a cylinder when round).
+local function beam(name: string, a: Vector3, b: Vector3, thick: number, color: Color3, material: Enum.Material, parent: Instance, round: boolean?, collide: boolean?): Part
+	local len = (b - a).Magnitude
+	local cf = CFrame.lookAt((a + b) / 2, b)
+	local part
+	if round then
+		part = Build.Part({ Name = name, Shape = Enum.PartType.Cylinder, Size = Vector3.new(len, thick, thick), CFrame = cf * CFrame.Angles(0, math.pi / 2, 0), Color = color, Material = material, CanCollide = collide == true, CastShadow = false, Parent = parent })
+	else
+		part = Build.Part({ Name = name, Size = Vector3.new(thick, thick, len), CFrame = cf, Color = color, Material = material, CanCollide = collide == true, CastShadow = false, Parent = parent })
+	end
+	return part
+end
+
+-- A stone column standing on `base`. Broken ones are shorter, with a
+-- fallen drum beside them. Returns the top height.
+local function column(parent: Instance, base: Vector3, height: number, radius: number, broken: boolean, rng: Random): number
+	local model = folder("Column", parent)
+	Build.Part({ Name = "Plinth", Size = Vector3.new(radius * 2.7, 2, radius * 2.7), CFrame = CFrame.new(base + Vector3.new(0, 1, 0)), Color = C.RuinStoneDark, Material = RUIN_STONE, Parent = model })
+	local h = if broken then height * rng:NextNumber(0.35, 0.65) else height
+	local drums = math.max(2, math.floor(h / 6))
+	local dh = (h - 4) / drums
+	local y = base.Y + 2
+	for d = 1, drums do
+		local mid = Vector3.new(base.X, y + dh / 2, base.Z)
+		local tilt = if broken and d == drums then CFrame.Angles(rng:NextNumber(-0.12, 0.12), 0, rng:NextNumber(-0.12, 0.12)) else CFrame.new()
+		Build.Part({ Name = "Drum", Shape = Enum.PartType.Cylinder, Size = Vector3.new(dh + 0.1, radius * 2, radius * 2), CFrame = CFrame.new(mid) * tilt * CFrame.Angles(0, 0, math.pi / 2), Color = if d % 2 == 0 then C.RuinStone else C.RuinStoneAlt, Material = RUIN_STONE, Parent = model })
+		y += dh
+	end
+	if broken then
+		Build.Part({ Name = "Moss", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.6, radius * 1.9, radius * 1.9), CFrame = CFrame.new(base.X, y + 0.1, base.Z) * CFrame.Angles(0, 0, math.pi / 2), Color = C.RuinMoss, Material = Enum.Material.Grass, CanCollide = false, Parent = model })
+		local yaw = rng:NextNumber(0, math.pi * 2)
+		local off = Vector3.new(math.cos(yaw), 0, math.sin(yaw)) * (radius * 2.8)
+		local fallen = base + off + Vector3.new(0, radius, 0)
+		Build.Part({ Name = "FallenDrum", Shape = Enum.PartType.Cylinder, Size = Vector3.new(dh * 1.4, radius * 2, radius * 2), CFrame = CFrame.new(fallen) * CFrame.Angles(0, yaw, 0), Color = C.RuinStoneAlt, Material = RUIN_STONE, Parent = model })
+	else
+		Build.Part({ Name = "Capital", Size = Vector3.new(radius * 2.8, 2, radius * 2.8), CFrame = CFrame.new(base.X, y + 1, base.Z), Color = C.RuinStone, Material = RUIN_STONE, Parent = model })
+		y += 2
+	end
+	return y
+end
+
+-- A round arch of stone blocks springing from a to b (same height).
+local function arch(parent: Instance, a: Vector3, b: Vector3, depth: number, color: Color3)
+	local model = folder("Arch", parent)
+	local mid = (a + b) / 2
+	local r = (b - a).Magnitude / 2
+	local dir = (b - a).Unit
+	local up = Vector3.yAxis
+	local n = math.max(7, math.floor(r * 0.9))
+	local chord = 2 * (r + 1.5) * math.sin(math.pi / n / 2) * 1.12
+	for k = 0, n - 1 do
+		local t = math.pi * (k + 0.5) / n
+		local radial = dir * math.cos(t) + up * math.sin(t)
+		local tangent = -dir * math.sin(t) + up * math.cos(t)
+		local p = mid + radial * (r + 1.5)
+		local block = Build.Part({ Name = if k == math.floor(n / 2) then "Keystone" else "Voussoir", Size = Vector3.new(chord, if k == math.floor(n / 2) then 4 else 3, depth), CFrame = CFrame.fromMatrix(p, tangent, radial), Color = if k % 2 == 0 then color else C.RuinStoneAlt, Material = RUIN_STONE, Parent = model })
+		block.CanCollide = false
+	end
+end
+
+local function fern(parent: Instance, position: Vector3, size: number, rng: Random)
+	local model = folder("Fern", parent)
+	local fronds = rng:NextInteger(6, 9)
+	for f = 1, fronds do
+		local yaw = (f / fronds) * math.pi * 2 + rng:NextNumber(-0.2, 0.2)
+		local len = size * rng:NextNumber(0.8, 1.2)
+		local cf = CFrame.new(position) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(rng:NextNumber(0.35, 0.8), 0, 0) * CFrame.new(0, 0, -len / 2)
+		Build.Part({ Name = "Frond", Size = Vector3.new(len * 0.32, 0.15, len), CFrame = cf, Color = if f % 2 == 0 then C.Fern else C.FernLight, Material = Enum.Material.Grass, CanCollide = false, CastShadow = false, Parent = model })
+	end
+end
+
+-- A thin waterfall pouring from a crack in the wall at `deg`.
+local function sideFall(parent: Instance, deg: number, width: number, lipY: number, bottom: number, R: number)
+	local wf = folder("SideFall", parent)
+	local a = math.rad(deg)
+	local outward = Vector3.new(math.cos(a), 0, math.sin(a))
+	local lip = Vector3.new(CX, lipY, CZ) + outward * (R - 3)
+	Build.Part({ Name = "Crack", Size = Vector3.new(width + 6, 5, 8), CFrame = CFrame.lookAt(lip + Vector3.new(0, 2.5, 0), lip + Vector3.new(0, 2.5, 0) + outward), Color = C.CaveRockAlt, Material = ROCK, Parent = wf })
+	local fall = lipY - bottom
+	local mid = lip - outward * 2.5 - Vector3.new(0, fall / 2, 0)
+	local sheet = Build.Part({ Name = "Pour", Size = Vector3.new(width, fall, 1), CFrame = CFrame.lookAt(mid, mid + outward), Color = C.Waterfall, Material = Enum.Material.SmoothPlastic, Transparency = 0.35, CanCollide = false, CastShadow = false, Parent = wf })
+	sheet.CanQuery = false
+	sheet:SetAttribute("NoDress", true)
+	local texture = Instance.new("Texture")
+	texture.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	texture.StudsPerTileU = 8
+	texture.StudsPerTileV = 18
+	texture.Transparency = 0.4
+	texture.Face = Enum.NormalId.Back
+	texture.Parent = sheet
+	sheet:SetAttribute("ScrollTexture", 34)
+	local splash = anchor("PourSplash", Vector3.new(mid.X, bottom, mid.Z) - outward * 2, wf)
+	splash.Size = Vector3.new(width + 2, 0.2, 6)
+	splash:SetAttribute("FollowWater", true)
+	splash:SetAttribute("FloorY", bottom)
+	splash:SetAttribute("TopY", lipY)
+	Fx.Steam(splash, 6, 5)
+	pointLight(anchor("FallGlow", lip - outward * 5 - Vector3.new(0, 20, 0), wf), C.CrystalCyan, 30, 0.6)
+end
+
+local function dressCaverns(model: Model, R: number, top: number, bottom: number)
+	local rng = Random.new(44)
+	local portalA = math.rad(PORTAL_DEG)
+
+	-- Clear old dressing out of the way of the portal, its approach and
+	-- the new waterfalls.
+	local function blocked(p: Vector3, margin: number): boolean
+		local rel = p - Vector3.new(CX, p.Y, CZ)
+		local a = math.atan2(rel.Z, rel.X)
+		local r = rel.Magnitude
+		if r > 40 and angleGap(a, portalA) < math.rad(16) + margin then
+			return true
+		end
+		for _, deg in EXTRA_FALLS do
+			if r > R - 16 and angleGap(a, math.rad(deg)) < math.rad(6) + margin then
+				return true
+			end
+		end
+		return false
+	end
+	for _, group in { model:FindFirstChild("Glow"), model:FindFirstChild("Boulders"), model:FindFirstChild("Floor") } do
+		if not group then
+			continue
+		end
+		for _, child in group:GetChildren() do
+			local name = child.Name
+			if child:IsA("Model") and (name == "Crystals" or name == "Mushroom") then
+				local first = child:FindFirstChildWhichIsA("BasePart")
+				if first and blocked(first.Position, 0) then
+					child:Destroy()
+				end
+			elseif child:IsA("BasePart") and (name == "Boulder" or name == "Spike" or name == "Mound" or name == "Tip") and blocked(child.Position, 0) then
+				child:Destroy()
+			end
+		end
+	end
+
+	local ruins = folder("Ruins", model)
+
+	-- The round stone portal set into the wall, lit violet from within.
+	do
+		local portal = folder("StonePortal", ruins)
+		local outward = Vector3.new(math.cos(portalA), 0, math.sin(portalA))
+		local side = Vector3.new(-outward.Z, 0, outward.X)
+		local ringR = 24
+		local centre = Vector3.new(CX, bottom + ringR + 2, CZ) + outward * (R - 3)
+		local n = 22
+		local chord = 2 * ringR * math.sin(math.pi / n) * 1.12
+		for k = 0, n - 1 do
+			local t = (k / n) * math.pi * 2
+			local radial = side * math.cos(t) + Vector3.yAxis * math.sin(t)
+			local tangent = -side * math.sin(t) + Vector3.yAxis * math.cos(t)
+			local key = k == math.floor(n / 4)
+			Build.Part({ Name = if key then "Keystone" else "Voussoir", Size = Vector3.new(chord, if key then 8 else 6, if key then 9 else 7), CFrame = CFrame.fromMatrix(centre + radial * (ringR + 2), tangent, radial), Color = if k % 2 == 0 then C.RuinStone else C.RuinStoneAlt, Material = RUIN_STONE, Parent = portal })
+		end
+		-- The dark swirl inside, with a ring of glowing runes.
+		local void = Build.Part({ Name = "Void", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, ringR * 2 - 1, ringR * 2 - 1), CFrame = CFrame.lookAt(centre + outward * 1.5, centre + outward * 3) * CFrame.Angles(0, math.pi / 2, 0), Color = C.PortalVoid, Material = Enum.Material.Glass, Transparency = 0.05, CanCollide = true, CastShadow = false, Parent = portal })
+		void:SetAttribute("NoDress", true)
+		for k = 0, 15 do
+			local t = (k / 16) * math.pi * 2
+			local p = centre + side * math.cos(t) * (ringR - 4) + Vector3.yAxis * math.sin(t) * (ringR - 4) + outward * 0.6
+			local rune = Build.Part({ Name = "Rune", Size = Vector3.new(if k % 2 == 0 then 2.4 else 1.2, if k % 2 == 0 then 1.2 else 2.6, 0.4), CFrame = CFrame.lookAt(p, p + outward) * CFrame.Angles(0, 0, t), Color = C.PortalRune, Material = Enum.Material.Neon, CanCollide = false, CastShadow = false, Parent = portal })
+			rune:SetAttribute("NoDress", true)
+		end
+		local core = Build.Part({ Name = "Core", Shape = Enum.PartType.Ball, Size = Vector3.one * 6, CFrame = CFrame.new(centre + outward * 0.5), Color = C.CrystalViolet, Material = Enum.Material.Neon, Transparency = 0.3, CanCollide = false, CastShadow = false, Parent = portal })
+		core:SetAttribute("NoDress", true)
+		pointLight(anchor("PortalGlow", centre - outward * 8, portal), C.PortalRune, 60, 1.6)
+		local motes = anchor("PortalMotes", centre - outward * 2, portal)
+		motes.Size = Vector3.new(ringR * 1.6, ringR * 1.6, 4)
+		motes.CFrame = CFrame.lookAt(motes.Position, motes.Position + outward)
+		Fx.Dust(motes, C.PortalRune, 30)
+		-- Steps up to it and a pair of crystal braziers.
+		for s = 1, 3 do
+			local h = 1.4 * (4 - s)
+			local p = Vector3.new(CX, bottom + h / 2, CZ) + outward * (R - 8 - s * 5)
+			Build.Part({ Name = "Step", Size = Vector3.new(ringR * 2 + 10 - s * 4, h, 6), CFrame = CFrame.lookAt(p, p + outward), Color = if s % 2 == 0 then C.RuinStone else C.RuinStoneAlt, Material = RUIN_STONE, Parent = portal })
+		end
+		for _, sgn in { -1, 1 } do
+			local p = Vector3.new(CX, bottom, CZ) + outward * (R - 16) + side * sgn * (ringR + 8)
+			Build.Part({ Name = "BrazierFoot", Shape = Enum.PartType.Cylinder, Size = Vector3.new(8, 3, 3), CFrame = CFrame.new(p + Vector3.new(0, 4, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color = C.RuinStoneDark, Material = RUIN_STONE, Parent = portal })
+			Build.Part({ Name = "BrazierBowl", Shape = Enum.PartType.Cylinder, Size = Vector3.new(2, 7, 7), CFrame = CFrame.new(p + Vector3.new(0, 9, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color = C.RuinStone, Material = RUIN_STONE, Parent = portal })
+			crystalCluster(portal, CFrame.new(p + Vector3.new(0, 10, 0)), C.CrystalCyan, 0.6, rng, true)
+		end
+	end
+
+	-- A ruined colonnade leading from the middle of the cave to the portal:
+	-- pairs of columns with arches between them, some fallen.
+	do
+		local colonnade = folder("Colonnade", ruins)
+		local outward = Vector3.new(math.cos(portalA), 0, math.sin(portalA))
+		local side = Vector3.new(-outward.Z, 0, outward.X)
+		for k, dist in { 54, 74, 94 } do
+			local brokenSide = if k == 2 then 1 elseif k == 1 then -1 else 0
+			local tops = {}
+			for _, sgn in { -1, 1 } do
+				local base = Vector3.new(CX, bottom, CZ) + outward * dist + side * sgn * 12
+				tops[sgn] = column(colonnade, base, 30, 2.6, sgn == brokenSide, rng)
+			end
+			if brokenSide == 0 then
+				local a = Vector3.new(CX, tops[-1], CZ) + outward * dist - side * 12
+				local b = Vector3.new(CX, tops[1], CZ) + outward * dist + side * 12
+				arch(colonnade, a, b, 5, C.RuinStone)
+			end
+		end
+		-- Cracked paving slabs along the way.
+		for d = 44, R - 26, 7 do
+			for _, s in { -1, 1 } do
+				if rng:NextNumber() < 0.15 then
+					continue
+				end
+				local p = Vector3.new(CX, bottom + 0.3, CZ) + outward * d + side * s * 4.2
+				Build.Part({ Name = "Slab", Size = Vector3.new(8, 1, 6.6), CFrame = CFrame.lookAt(p, p + outward) * CFrame.Angles(rng:NextNumber(-0.03, 0.03), rng:NextNumber(-0.08, 0.08), rng:NextNumber(-0.03, 0.03)), Color = if rng:NextNumber() < 0.5 then C.RuinStoneAlt else C.RuinStoneDark, Material = RUIN_STONE, Parent = colonnade })
+			end
+		end
+	end
+
+	-- A lone ruined gateway under the high ledge.
+	do
+		local gate = folder("Gateway", ruins)
+		local a0 = onCircle(29, R - 30, bottom)
+		local b0 = onCircle(41, R - 30, bottom)
+		local ta = column(gate, a0, 26, 2.4, false, rng)
+		local tb = column(gate, b0, 26, 2.4, false, rng)
+		arch(gate, Vector3.new(a0.X, ta, a0.Z), Vector3.new(b0.X, tb, b0.Z), 4.5, C.RuinStone)
+	end
+
+	-- Broken column stubs and tumbled blocks around the floor.
+	for _, deg in { 150, 205, 300, 330, 95 } do
+		local p = onCircle(deg + rng:NextNumber(-4, 4), rng:NextNumber(70, 100), bottom)
+		if not blocked(p, 0) then
+			column(ruins, p, 24, rng:NextNumber(2, 2.8), true, rng)
+		end
+	end
+
+	-- The rope-and-plank bridge from the high ledge to the crystal ledge.
+	do
+		local bridge = folder("RopeBridge", model)
+		local a = onCircle(BRIDGE_FROM, R - 6, -352)
+		local b = onCircle(BRIDGE_TO, R - 8, -338)
+		local flat = Vector3.new(b.X - a.X, 0, b.Z - a.Z)
+		local along = flat.Unit
+		local side = Vector3.new(-along.Z, 0, along.X)
+		local SAG, WIDTH = 7, 8
+		local function at(t: number): Vector3
+			local p = a:Lerp(b, t)
+			return p - Vector3.new(0, SAG * 4 * t * (1 - t), 0)
+		end
+		local count = math.floor(flat.Magnitude / 1.6)
+		local prevRope: { [number]: Vector3 } = {}
+		local prevEdge: { [number]: Vector3 } = {}
+		for k = 0, count do
+			local t = k / count
+			local p = at(t)
+			local q = at(math.min(1, t + 0.01))
+			local dir = (q - p).Unit
+			if k < count then
+				Build.Part({ Name = "Plank", Size = Vector3.new(WIDTH, 0.6, 1.3), CFrame = CFrame.lookAt(p - Vector3.new(0, 0.3, 0), p - Vector3.new(0, 0.3, 0) + dir) * CFrame.Angles(0, 0, rng:NextNumber(-0.03, 0.03)), Color = if rng:NextNumber() < 0.25 then C.PlankDark else C.Plank, Material = Enum.Material.WoodPlanks, Parent = bridge })
+			end
+			if k % 4 == 0 or k == count then
+				for _, sgn in { -1, 1 } do
+					local edge = p + side * sgn * (WIDTH / 2 - 0.2)
+					local rope = edge + Vector3.new(0, 3.6 + SAG * 0.25 * 4 * t * (1 - t), 0)
+					beam("Hanger", edge, rope, 0.22, C.Rope, Enum.Material.Fabric, bridge, true)
+					local prev = prevRope[sgn]
+					if prev then
+						beam("HandRope", prev, rope, 0.4, C.Rope, Enum.Material.Fabric, bridge, true, true)
+						beam("FootRope", prevEdge[sgn] - Vector3.new(0, 0.6, 0), edge - Vector3.new(0, 0.6, 0), 0.32, C.Rope, Enum.Material.Fabric, bridge, true)
+					end
+					prevRope[sgn] = rope
+					prevEdge[sgn] = edge
+				end
+			end
+		end
+		-- Log posts at both ends.
+		for _, endP in { a, b } do
+			for _, sgn in { -1, 1 } do
+				local base = endP + side * sgn * (WIDTH / 2 + 0.6)
+				Build.Part({ Name = "Post", Shape = Enum.PartType.Cylinder, Size = Vector3.new(8, 1.4, 1.4), CFrame = CFrame.new(base + Vector3.new(0, 3, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color = C.PlankDark, Material = Enum.Material.Wood, Parent = bridge })
+			end
+		end
+		-- Lanterns hanging from the hand ropes.
+		for _, t in { 0.3, 0.7 } do
+			local p = at(t) + side * (WIDTH / 2) + Vector3.new(0, 3.2, 0)
+			local glow = Build.Part({ Name = "Lantern", Size = Vector3.new(0.9, 1.3, 0.9), CFrame = CFrame.new(p - Vector3.new(0, 1.2, 0)), Color = C.LampGlow, Material = Enum.Material.Neon, CanCollide = false, CastShadow = false, Parent = bridge })
+			glow:SetAttribute("NoDress", true)
+			pointLight(glow, C.LampGlow, 18, 0.9)
+		end
+	end
+
+	-- More waterfalls spilling from cracks in the wall.
+	local falls = folder("SideFalls", model)
+	sideFall(falls, EXTRA_FALLS[1], 7, top - 22, bottom, R)
+	sideFall(falls, EXTRA_FALLS[2], 9, top - 12, bottom, R)
+
+	-- Glowing vines hanging down the walls from the roof.
+	local vines = folder("Vines", model)
+	for k = 1, 22 do
+		local deg = k * (360 / 22) + rng:NextNumber(-5, 5)
+		local p0 = onCircle(deg, R - 2.5, top)
+		if blocked(p0, math.rad(3)) or angleGap(math.rad(deg), math.rad(GROTTO_DEG)) < math.rad(10) then
+			continue
+		end
+		local length = rng:NextNumber(20, 58)
+		local segs = math.floor(length / 4)
+		local prev = p0
+		local inward = (Vector3.new(CX, 0, CZ) - Vector3.new(p0.X, 0, p0.Z)).Unit
+		local tangent = Vector3.new(-inward.Z, 0, inward.X)
+		for s = 1, segs do
+			local nextP = p0 - Vector3.new(0, s * 4, 0) + tangent * math.sin(s * 0.9 + k) * 1.2 + inward * (s * 0.12)
+			beam("Vine", prev, nextP, 0.45, C.Vine, Enum.Material.Grass, vines, true)
+			if s % 2 == 0 then
+				local leaf = Build.Part({ Name = "Leaf", Size = Vector3.new(1.6, 0.15, 0.9), CFrame = CFrame.lookAt(nextP, nextP + inward) * CFrame.Angles(0, rng:NextNumber(-1, 1), rng:NextNumber(-0.6, 0.6)) * CFrame.new(0.6, 0, 0), Color = C.FernLight, Material = Enum.Material.Grass, CanCollide = false, CastShadow = false, Parent = vines })
+				leaf.CanQuery = false
+			end
+			if s % 3 == 0 then
+				local berry = Build.Part({ Name = "GlowBerry", Shape = Enum.PartType.Ball, Size = Vector3.one * 0.8, CFrame = CFrame.new(nextP + inward * 0.5), Color = C.VineGlow, Material = Enum.Material.Neon, CanCollide = false, CastShadow = false, Parent = vines })
+				berry:SetAttribute("NoDress", true)
+			end
+			prev = nextP
+		end
+		if k % 3 == 0 then
+			pointLight(anchor("VineGlow", prev + inward * 2, vines), C.VineGlow, 16, 0.7)
+		end
+	end
+
+	-- Ferns along the foot of the wall and on the ledges.
+	local ferns = folder("Ferns", model)
+	for _ = 1, 30 do
+		local deg = rng:NextNumber(0, 360)
+		local p = onCircle(deg, rng:NextNumber(R - 18, R - 6), bottom)
+		if not blocked(p, math.rad(2)) and angleGap(math.rad(deg), math.rad(GROTTO_DEG)) > math.rad(12) then
+			fern(ferns, p, rng:NextNumber(4, 8), rng)
+		end
+	end
+	for _, spot in { { 128, -338 }, { 150, -338 }, { 162, -338 }, { 290, -382 }, { 322, -382 }, { 333, -382 }, { 25, -352 }, { 45, -352 } } do
+		fern(ferns, onCircle(spot[1], R - 3, spot[2]), rng:NextNumber(3.5, 6), rng)
+	end
+
+	-- Mist drifting on the water (or the floor, once it's drained).
+	local mist = anchor("Mist", Vector3.new(CX, bottom + 2, CZ), model)
+	mist.Size = Vector3.new(R * 1.7, 1, R * 1.7)
+	mist:SetAttribute("FollowWater", true)
+	mist:SetAttribute("FloorY", bottom + 2)
+	mist:SetAttribute("TopY", top - 6)
+	local fog = Instance.new("ParticleEmitter")
+	fog.Name = "Mist"
+	fog.Shape = Enum.ParticleEmitterShape.Box
+	fog.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	fog.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	fog.Color = ColorSequence.new(C.CaveMist)
+	fog.LightInfluence = 1
+	fog.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 12), NumberSequenceKeypoint.new(1, 26) })
+	fog.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.86), NumberSequenceKeypoint.new(1, 1) })
+	fog.Lifetime = NumberRange.new(8, 12)
+	fog.Rate = 16
+	fog.Speed = NumberRange.new(0.5, 1.5)
+	fog.SpreadAngle = Vector2.new(180, 10)
+	fog.RotSpeed = NumberRange.new(-8, 8)
+	fog.Rotation = NumberRange.new(0, 360)
+	fog.Parent = mist
+end
 
 local function buildCaverns(parent: Instance): Model
 	local K = U.Caverns
@@ -405,6 +778,8 @@ local function buildCaverns(parent: Instance): Model
 		Build.Sign("THE CAVERNS \u{2022} LEVEL 4", facingCenter(p), Vector2.new(30, 6), C.SignBack, C.SignText, model)
 	end
 
+	dressCaverns(model, R, top, bottom)
+
 	return model
 end
 
@@ -423,6 +798,250 @@ local CROSS_PIPES = {
 	{ 128, 12, -568, 7, C.GiantPipe },
 	{ 100, -52, -506, 6, C.GiantPipeAlt },
 }
+
+---------------------------------------------------------------------------
+-- Deep Drainage art pass: grim industrial. Rusty pipes overhead, chains
+-- and hooks, cone lamps, red warning lights, sparks, steam leaks, oil
+-- stains and rust streaks, barrels, tyres and cages.
+---------------------------------------------------------------------------
+
+local OVERHEAD_PIPES = {
+	-- direction (deg), sideways offset, axis height, radius
+	{ 30, 22, -489, 4 },
+	{ 150, -30, -490, 3.5 },
+	{ 84, 62, -492, 3 },
+}
+
+local function ironChain(parent: Instance, top: Vector3, length: number, hook: boolean)
+	local model = folder("Chain", parent)
+	local links = math.max(2, math.floor(length / 1.8))
+	for k = 0, links - 1 do
+		local p = top - Vector3.new(0, k * 1.8 + 0.9, 0)
+		local link = Build.Part({ Name = "Link", Size = Vector3.new(0.45, 2.3, 1.2), CFrame = CFrame.new(p) * CFrame.Angles(0, if k % 2 == 0 then 0 else math.pi / 2, 0), Color = C.ChainIron, Material = Enum.Material.CorrodedMetal, CanCollide = false, CastShadow = false, Parent = model })
+		link.CanQuery = false
+	end
+	local endY = top.Y - links * 1.8
+	if hook then
+		local base = Vector3.new(top.X, endY, top.Z)
+		local function piece(size: Vector3, cf: CFrame)
+			local p = Build.Part({ Name = "Hook", Size = size, CFrame = cf, Color = C.ChainIron, Material = Enum.Material.CorrodedMetal, CanCollide = false, CastShadow = false, Parent = model })
+			p.CanQuery = false
+		end
+		piece(Vector3.new(0.9, 3, 0.9), CFrame.new(base - Vector3.new(0, 1.5, 0)))
+		piece(Vector3.new(3, 0.9, 0.9), CFrame.new(base + Vector3.new(1.1, -3, 0)) * CFrame.Angles(0, 0, math.rad(-15)))
+		piece(Vector3.new(0.9, 2, 0.9), CFrame.new(base + Vector3.new(2.4, -2, 0)) * CFrame.Angles(0, 0, math.rad(-20)))
+	end
+	return endY
+end
+
+-- An industrial cone lamp hanging on a chain, throwing warm light down.
+local function coneLamp(parent: Instance, top: Vector3, hangY: number)
+	local model = folder("ConeLamp", parent)
+	ironChain(model, top, top.Y - hangY, false)
+	for k, spec in { { 1.6, 1.2 }, { 3, 1 }, { 4.6, 0.8 } } do
+		local p = Vector3.new(top.X, hangY - k * 0.9, top.Z)
+		Build.Part({ Name = "Shade", Shape = Enum.PartType.Cylinder, Size = Vector3.new(spec[2], spec[1] * 2, spec[1] * 2), CFrame = CFrame.new(p) * CFrame.Angles(0, 0, math.pi / 2), Color = C.LampShade, Material = Enum.Material.Metal, CanCollide = false, CastShadow = false, Parent = model }):SetAttribute("NoDress", true)
+	end
+	local bulb = Build.Part({ Name = "Bulb", Shape = Enum.PartType.Ball, Size = Vector3.one * 1.8, CFrame = CFrame.new(top.X, hangY - 3.4, top.Z), Color = C.SodiumLight, Material = Enum.Material.Neon, CanCollide = false, CastShadow = false, Parent = model })
+	bulb:SetAttribute("NoDress", true)
+	local spot = Instance.new("SpotLight")
+	spot.Face = Enum.NormalId.Bottom
+	spot.Color = C.SodiumLight
+	spot.Range = 44
+	spot.Angle = 80
+	spot.Brightness = 2.2
+	spot.Shadows = true
+	spot.Parent = bulb
+	pointLight(bulb, C.SodiumLight, 12, 0.5)
+end
+
+local function sparks(part: BasePart)
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "Sparks"
+	e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	e.Color = ColorSequence.new(C.Spark, C.Warning)
+	e.LightEmission = 1
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 0) })
+	e.Lifetime = NumberRange.new(0.4, 0.9)
+	e.Rate = 14
+	e.Speed = NumberRange.new(10, 18)
+	e.SpreadAngle = Vector2.new(40, 40)
+	e.Acceleration = Vector3.new(0, -60, 0)
+	e.Drag = 1
+	e.EmissionDirection = Enum.NormalId.Front
+	e.Parent = part
+end
+
+local function dressDeep(model: Model, R: number, top: number, bottom: number)
+	local rng = Random.new(55)
+	local secretA = math.rad(SECRET_DEG)
+	local dress = folder("Grime", model)
+
+	-- Spots to keep clear: ladders, the golden valve, the shaft.
+	local keepClear: { Vector3 } = { Vector3.new(300, 0, 34) }
+	for _, d in model:GetDescendants() do
+		if d:IsA("TrussPart") then
+			table.insert(keepClear, Vector3.new(d.Position.X, 0, d.Position.Z))
+		end
+	end
+	local function clear(p: Vector3, gap: number): boolean
+		local flat = Vector3.new(p.X, 0, p.Z)
+		for _, q in keepClear do
+			if (flat - q).Magnitude < gap then
+				return false
+			end
+		end
+		return angleGap(math.atan2(p.Z - CZ, p.X - CX), secretA) > math.rad(12)
+	end
+
+	-- Rusty pipes running under the roof, hung on rods.
+	for _, spec in OVERHEAD_PIPES do
+		local a = math.rad(spec[1])
+		local offset, y, r = spec[2], spec[3], spec[4]
+		local d = Vector3.new(math.cos(a), 0, math.sin(a))
+		local n = Vector3.new(-d.Z, 0, d.X)
+		local center = Vector3.new(CX, y, CZ) + n * offset
+		local half = math.sqrt(R * R - offset * offset)
+		local along = CFrame.lookAt(center, center + d) * CFrame.Angles(0, math.pi / 2, 0)
+		Build.Part({ Name = "OverheadPipe", Shape = Enum.PartType.Cylinder, Size = Vector3.new(half * 2 + 4, r * 2, r * 2), CFrame = along, Color = C.GiantPipe, Material = Enum.Material.CorrodedMetal, CastShadow = false, Parent = dress })
+		local t = -half + 10
+		while t < half - 6 do
+			local p = center + d * t
+			Build.Part({ Name = "Band", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.2, r * 2 + 0.8, r * 2 + 0.8), CFrame = along * CFrame.new(t, 0, 0), Color = C.SteelRib, Material = Enum.Material.Metal, CastShadow = false, Parent = dress })
+			beam("Hanger", p + Vector3.new(0, r, 0), Vector3.new(p.X, top, p.Z), 0.5, C.SteelRib, Enum.Material.Metal, dress, false)
+			t += 18
+		end
+	end
+
+	-- Chains and hooks dangling from the roof.
+	for _ = 1, 14 do
+		local deg = rng:NextNumber(0, 360)
+		local r = rng:NextNumber(SHAFT_R + 8, R - 16)
+		local p = onCircle(deg, r, top)
+		if clear(p, 10) then
+			ironChain(dress, p, rng:NextNumber(14, 40), rng:NextNumber() < 0.7)
+		end
+	end
+
+	-- Cone lamps over the catwalk.
+	for k = 0, 5 do
+		local deg = k * 60 + 30
+		coneLamp(dress, onCircle(deg, R - 6, top), CATWALK_Y + 20)
+	end
+
+	-- Red warning lights on the wall at catwalk level.
+	for k = 0, 7 do
+		local deg = k * 45
+		if angleGap(math.rad(deg), secretA) < math.rad(10) then
+			continue
+		end
+		local p = onCircle(deg, R - 0.8, CATWALK_Y + 9)
+		local cage = Build.Part({ Name = "WarningCage", Size = Vector3.new(2.6, 2.6, 1.6), CFrame = facingCenter(p), Color = C.SteelRib, Material = Enum.Material.Metal, CastShadow = false, Parent = dress })
+		cage:SetAttribute("NoDress", true)
+		local bulb = Build.Part({ Name = "WarningLight", Shape = Enum.PartType.Ball, Size = Vector3.one * 2, CFrame = facingCenter(p) * CFrame.new(0, 0, -1.2), Color = C.Warning, Material = Enum.Material.Neon, CanCollide = false, CastShadow = false, Parent = dress })
+		bulb:SetAttribute("NoDress", true)
+		bulb:SetAttribute("Blink", 1.2 + (k % 3) * 0.3)
+		pointLight(bulb, C.Warning, 26, 1.4)
+	end
+
+	-- Broken junction boxes spitting sparks.
+	for _, deg in { 100, 250, 15 } do
+		local p = onCircle(deg, R - 1.5, CATWALK_Y + 14)
+		local box = Build.Part({ Name = "JunctionBox", Size = Vector3.new(5, 6, 2.4), CFrame = facingCenter(p), Color = C.Steel, Material = Enum.Material.CorrodedMetal, Parent = dress })
+		local stripe = Build.Part({ Name = "Stripe", Size = Vector3.new(5.1, 1, 2.5), CFrame = facingCenter(p) * CFrame.new(0, 2.2, 0), Color = C.Hazard, Material = Enum.Material.SmoothPlastic, CanCollide = false, Parent = dress })
+		stripe:SetAttribute("NoDress", true)
+		local spark = anchor("SparkPoint", (facingCenter(p) * CFrame.new(0, -1.5, -1.4)).Position, dress)
+		spark.CFrame = facingCenter(spark.Position)
+		sparks(spark)
+		pointLight(spark, C.Spark, 12, 0.8)
+		beam("Cable", box.Position - Vector3.new(0, 3, 0), Vector3.new(box.Position.X, CATWALK_Y + 0.5, box.Position.Z), 0.4, C.Tyre, Enum.Material.Rubber, dress, true)
+	end
+
+	-- Steam leaking from wall pipes.
+	for _, spec in { { 70, -560 }, { 160, -505 }, { 280, -575 }, { 335, -545 } } do
+		local p = onCircle(spec[1], R - 2, spec[2])
+		local stub = Build.Part({ Name = "LeakPipe", Shape = Enum.PartType.Cylinder, Size = Vector3.new(4, 2.4, 2.4), CFrame = facingCenter(p) * CFrame.Angles(0, math.pi / 2, 0), Color = C.GiantPipe, Material = Enum.Material.CorrodedMetal, Parent = dress })
+		local puff = anchor("Leak", (facingCenter(p) * CFrame.new(0, 0, -2.2)).Position, dress)
+		puff.CFrame = facingCenter(puff.Position) * CFrame.Angles(math.rad(-90), 0, 0)
+		Fx.Steam(puff, 5, 3)
+		stub.CastShadow = false
+	end
+
+	-- Rust streaks running down the walls, oil stains on the floor.
+	for k = 0, 15 do
+		local deg = k * 22.5 + rng:NextNumber(-6, 6)
+		local len = rng:NextNumber(14, 44)
+		local y = rng:NextNumber(bottom + len / 2, top - len / 2)
+		if math.abs(y - CATWALK_Y) < len / 2 + 2 and angleGap(math.rad(deg), secretA) < math.rad(10) then
+			continue
+		end
+		local p = onCircle(deg, R - 0.15, y)
+		local streak = Build.Part({ Name = "RustStreak", Size = Vector3.new(rng:NextNumber(1.5, 4), len, 0.2), CFrame = facingCenter(p), Color = C.RustStreak, Material = Enum.Material.SmoothPlastic, Transparency = 0.35, CanCollide = false, CastShadow = false, Parent = dress })
+		streak.CanQuery = false
+		streak:SetAttribute("NoDress", true)
+	end
+	for _ = 1, 12 do
+		local p = onCircle(rng:NextNumber(0, 360), rng:NextNumber(SHAFT_R + 6, R - 6), bottom + 0.06)
+		local size = rng:NextNumber(6, 16)
+		local stain = Build.Part({ Name = "OilStain", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.1, size, size * rng:NextNumber(0.6, 1)), CFrame = CFrame.new(p) * CFrame.Angles(0, rng:NextNumber(0, 3), math.pi / 2), Color = C.OilStain, Material = Enum.Material.SmoothPlastic, Reflectance = 0.15, Transparency = 0.25, CanCollide = false, CastShadow = false, Parent = dress })
+		stain.CanQuery = false
+		stain:SetAttribute("NoDress", true)
+	end
+
+	-- Junk on the floor: barrels, tyres, cages with crates.
+	local junk = folder("Junk", dress)
+	local barrelColors = { C.BarrelRust, C.BarrelYellow, C.BarrelBlue, C.PipeRed }
+	for g = 0, 4 do
+		local deg = g * 72 + 50
+		for b = 1, rng:NextInteger(2, 4) do
+			local p = onCircle(deg + rng:NextNumber(-7, 7), rng:NextNumber(R - 16, R - 9), bottom)
+			if not clear(p, 8) then
+				continue
+			end
+			local color = barrelColors[rng:NextInteger(1, #barrelColors)]
+			local tipped = rng:NextNumber() < 0.25
+			local cf = if tipped then CFrame.new(p + Vector3.new(0, 2, 0)) * CFrame.Angles(0, rng:NextNumber(0, 3), 0) else CFrame.new(p + Vector3.new(0, 3, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+			Build.Part({ Name = "Barrel", Shape = Enum.PartType.Cylinder, Size = Vector3.new(6, 4, 4), CFrame = cf, Color = color, Material = Enum.Material.CorrodedMetal, Parent = junk })
+			for _, off in { -1.8, 1.8 } do
+				Build.Part({ Name = "Hoop", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 4.3, 4.3), CFrame = cf * CFrame.new(off, 0, 0), Color = color:Lerp(Color3.new(0, 0, 0), 0.4), Material = Enum.Material.Metal, CanCollide = false, Parent = junk })
+			end
+		end
+	end
+	for _, deg in { 120, 265, 345 } do
+		local p = onCircle(deg, R - 12, bottom)
+		if not clear(p, 8) then
+			continue
+		end
+		for t = 0, rng:NextInteger(1, 3) do
+			local cf = CFrame.new(p + Vector3.new(rng:NextNumber(-0.5, 0.5), 0.9 + t * 1.8, rng:NextNumber(-0.5, 0.5))) * CFrame.Angles(0, 0, math.pi / 2)
+			Build.Part({ Name = "Tyre", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.8, 6, 6), CFrame = cf, Color = C.Tyre, Material = Enum.Material.Rubber, Parent = junk })
+			Build.Part({ Name = "Rim", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.9, 3, 3), CFrame = cf, Color = C.SteelRib, Material = Enum.Material.Metal, CanCollide = false, Parent = junk })
+		end
+	end
+	for _, deg in { 195, 75 } do
+		local p = onCircle(deg, R - 15, bottom)
+		if not clear(p, 9) then
+			continue
+		end
+		local cf = facingCenter(p + Vector3.new(0, 4, 0))
+		Build.Part({ Name = "Crate", Size = Vector3.new(6, 6, 6), CFrame = cf * CFrame.new(0, -1, 0) * CFrame.Angles(0, 0.3, 0), Color = C.PlankDark, Material = Enum.Material.WoodPlanks, Parent = junk })
+		-- The cage: bars on four sides and a lid.
+		for i = -3, 3 do
+			for _, face in { -1, 1 } do
+				Build.Part({ Name = "Bar", Size = Vector3.new(0.3, 8, 0.3), CFrame = cf * CFrame.new(i * 1.4, 0, face * 4.4), Color = C.ChainIron, Material = Enum.Material.CorrodedMetal, CastShadow = false, Parent = junk })
+				Build.Part({ Name = "Bar", Size = Vector3.new(0.3, 8, 0.3), CFrame = cf * CFrame.new(face * 4.4, 0, i * 1.4), Color = C.ChainIron, Material = Enum.Material.CorrodedMetal, CastShadow = false, Parent = junk })
+			end
+		end
+		Build.Part({ Name = "Lid", Size = Vector3.new(9.2, 0.5, 9.2), CFrame = cf * CFrame.new(0, 4.2, 0), Color = C.ChainIron, Material = Enum.Material.DiamondPlate, Parent = junk })
+		ironChain(junk, Vector3.new(cf.Position.X, top, cf.Position.Z), top - (cf.Position.Y + 4.4), false)
+	end
+
+	-- Danger signs.
+	for _, spec in { { 90, "HIGH PRESSURE" }, { 270, "KEEP OFF PIPES" } } do
+		local p = onCircle(spec[1] :: number, R - 1.2, CATWALK_Y + 6)
+		Build.Sign("\u{26A0} " .. (spec[2] :: string), facingCenter(p), Vector2.new(18, 4), C.Hazard, C.SignBack, dress)
+	end
+end
 
 local function buildDeep(parent: Instance): Model
 	local K = U.Deep
@@ -546,7 +1165,7 @@ local function buildDeep(parent: Instance): Model
 			continue
 		end
 		local p = onCircle(deg, R - 0.4, if k % 2 == 0 then -500 else -560)
-		Build.Lamp(facingCenter(p) * CFrame.Angles(math.rad(-20), 0, 0), C.ColdLight, C.Rail, 48, lamps)
+		Build.Lamp(facingCenter(p) * CFrame.Angles(math.rad(-20), 0, 0), C.SodiumLight, C.Rail, 48, lamps)
 	end
 	for k = 0, 5 do
 		local p = onCircle(k * 60, R - 1.2, top - 6)
@@ -568,6 +1187,15 @@ local function buildDeep(parent: Instance): Model
 		Build.Sign("DEEP DRAINAGE \u{2022} LEVEL 5", facingCenter(p), Vector2.new(32, 6), C.PipeRed, C.SignText, model)
 		local q = onCircle(SECRET_DEG + 14, R - 1, CATWALK_Y + 8)
 		Build.Sign("DANGER: STEAM", facingCenter(q), Vector2.new(16, 4), C.Hazard, C.SignBack, model)
+	end
+
+	dressDeep(model, R, top, bottom)
+	-- Plain rusty materials read better here than the generated textures,
+	-- which turned the dark pipes black.
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d:SetAttribute("NoDress", true)
+		end
 	end
 	return model
 end
@@ -640,6 +1268,193 @@ local function royalPlunger(parent: Instance, position: Vector3)
 	sparkles.Parent = hitbox
 	pointLight(hitbox, C.Throne, 24, 2)
 	return model
+end
+
+---------------------------------------------------------------------------
+-- The Bottom art pass: a golden vault. A glowing rose window, gold pipes
+-- and trim, lion-head spouts pouring golden water, chandeliers, a gold
+-- balcony and rune inlays in the floor.
+---------------------------------------------------------------------------
+
+local ROSE_DEG = 270
+local SPOUT_DEGS = { 30, 150 }
+
+local function goldPart(props: { [string]: any }): Part
+	props.Material = props.Material or Enum.Material.Foil
+	props.Reflectance = props.Reflectance or 0.18
+	props.Color = props.Color or C.VaultGold
+	local p = Build.Part(props :: any)
+	p:SetAttribute("NoDress", true)
+	return p
+end
+
+local function chandelier(parent: Instance, top: Vector3, hangY: number)
+	local model = folder("Chandelier", parent)
+	beam("Rod", top, Vector3.new(top.X, hangY + 4, top.Z), 0.6, C.VaultGoldDark, Enum.Material.Foil, model, true)
+	local ringR = 7
+	for k = 0, 11 do
+		local a0 = k / 12 * math.pi * 2
+		local a1 = (k + 1) / 12 * math.pi * 2
+		local p0 = Vector3.new(top.X + math.cos(a0) * ringR, hangY, top.Z + math.sin(a0) * ringR)
+		local p1 = Vector3.new(top.X + math.cos(a1) * ringR, hangY, top.Z + math.sin(a1) * ringR)
+		beam("Ring", p0, p1, 0.8, C.VaultGold, Enum.Material.Foil, model, true):SetAttribute("NoDress", true)
+		beam("Arm", Vector3.new(top.X, hangY + 4, top.Z), p0, 0.35, C.VaultGoldDark, Enum.Material.Foil, model, true):SetAttribute("NoDress", true)
+		if k % 2 == 0 then
+			local candle = Build.Part({ Name = "Candle", Size = Vector3.new(0.7, 1.8, 0.7), CFrame = CFrame.new(p0 + Vector3.new(0, 1.3, 0)), Color = Color3.fromRGB(250, 244, 230), Material = Enum.Material.SmoothPlastic, CanCollide = false, CastShadow = false, Parent = model })
+			candle:SetAttribute("NoDress", true)
+			local flame = Build.Part({ Name = "Flame", Shape = Enum.PartType.Ball, Size = Vector3.new(0.6, 0.9, 0.6), CFrame = CFrame.new(p0 + Vector3.new(0, 2.6, 0)), Color = C.Candle, Material = Enum.Material.Neon, CanCollide = false, CastShadow = false, Parent = model })
+			flame:SetAttribute("NoDress", true)
+		end
+	end
+	local hub = goldPart({ Name = "Hub", Shape = Enum.PartType.Ball, Size = Vector3.one * 3, CFrame = CFrame.new(top.X, hangY + 1, top.Z), CanCollide = false, CastShadow = false, Parent = model })
+	pointLight(hub, C.Candle, 40, 1.3)
+end
+
+local function dressBottom(model: Model, R: number, top: number, bottom: number)
+	local vaultA = math.rad(VAULT_DEG)
+	local dress = folder("GoldVault", model)
+
+	-- Gold trim round the top and bottom of the wall.
+	for _, y in { bottom + 1.5, top - 2 } do
+		local t = Build.Tube("GoldTrim", CFrame.new(CX, y, CZ), R - 1.2, 3, 1.2, 60, C.VaultGold, dress, {
+			Material = Enum.Material.Foil,
+			Reflectance = 0.18,
+			CastShadow = false,
+			Skip = function(a: number): boolean
+				return y < bottom + VAULT_H and angleGap(a, vaultA) < math.rad(12)
+			end,
+		})
+		for _, d in t:GetDescendants() do
+			if d:IsA("BasePart") then
+				d:SetAttribute("NoDress", true)
+			end
+		end
+	end
+
+	-- The rose window, glowing warm, with gold tracery.
+	do
+		local rose = folder("RoseWindow", dress)
+		local a = math.rad(ROSE_DEG)
+		local outward = Vector3.new(math.cos(a), 0, math.sin(a))
+		local side = Vector3.new(-outward.Z, 0, outward.X)
+		local ringR = 19
+		local centre = Vector3.new(CX, bottom + 40, CZ) + outward * (R - 1.5)
+		local glass = Build.Part({ Name = "Glass", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.6, ringR * 2, ringR * 2), CFrame = CFrame.lookAt(centre + outward * 0.8, centre + outward * 2) * CFrame.Angles(0, math.pi / 2, 0), Color = C.RoseGlass, Material = Enum.Material.Neon, CanCollide = false, CastShadow = false, Parent = rose })
+		glass:SetAttribute("NoDress", true)
+		local inner = Build.Part({ Name = "GlassInner", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.7, ringR * 0.8, ringR * 0.8), CFrame = CFrame.lookAt(centre + outward * 0.6, centre + outward * 2) * CFrame.Angles(0, math.pi / 2, 0), Color = C.RoseGlassAlt, Material = Enum.Material.Neon, CanCollide = false, CastShadow = false, Parent = rose })
+		inner:SetAttribute("NoDress", true)
+		local function onRose(t: number, r: number): Vector3
+			return centre + side * math.cos(t) * r + Vector3.yAxis * math.sin(t) * r
+		end
+		-- Outer frame and inner ring.
+		for _, spec in { { ringR + 1.2, 2.4, 28 }, { ringR * 0.42, 1.2, 16 } } do
+			local r, thick, n = spec[1], spec[2], spec[3]
+			for k = 0, n - 1 do
+				local p0 = onRose(k / n * math.pi * 2, r)
+				local p1 = onRose((k + 1) / n * math.pi * 2, r)
+				goldPart({ Name = "Frame", Size = Vector3.new(thick, thick, (p1 - p0).Magnitude + thick * 0.5), CFrame = CFrame.lookAt((p0 + p1) / 2, p1), CanCollide = false, CastShadow = false, Parent = rose })
+			end
+		end
+		-- Spokes and petal rosettes.
+		for k = 0, 11 do
+			local t = k / 12 * math.pi * 2
+			local p0 = onRose(t, ringR * 0.42)
+			local p1 = onRose(t, ringR)
+			goldPart({ Name = "Spoke", Size = Vector3.new(0.9, 0.9, (p1 - p0).Magnitude), CFrame = CFrame.lookAt((p0 + p1) / 2, p1), CanCollide = false, CastShadow = false, Parent = rose })
+			local petal = onRose(t + math.pi / 12, ringR * 0.72)
+			goldPart({ Name = "Petal", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.5, 4.2, 4.2), CFrame = CFrame.lookAt(petal - outward * 0.2, petal + outward) * CFrame.Angles(0, math.pi / 2, 0), Color = C.VaultGoldDark, CanCollide = false, CastShadow = false, Parent = rose })
+		end
+		goldPart({ Name = "Boss", Shape = Enum.PartType.Ball, Size = Vector3.one * 3, CFrame = CFrame.new(centre - outward * 0.6), CanCollide = false, CastShadow = false, Parent = rose })
+		local glow = anchor("RoseGlow", centre - outward * 10, rose)
+		pointLight(glow, C.RoseGlass, 70, 1.6)
+		Fx.LightShaft(rose, centre - outward * 1, Vector3.new(CX, bottom + 4, CZ) + outward * 20, ringR * 1.4, ringR * 2.4, C.RoseGlass, 0.35)
+		-- A gold balcony under it.
+		local balcony = Vector3.new(CX, bottom + 20, CZ) + outward * (R - 5)
+		Build.Part({ Name = "Balcony", Size = Vector3.new(ringR * 2 + 6, 2, 8), CFrame = CFrame.lookAt(balcony, balcony + outward), Color = C.AncientDark, Material = STONE, Parent = rose })
+		local edge0 = balcony - outward * 3.6 - side * (ringR + 3) + Vector3.new(0, 1, 0)
+		local edge1 = balcony - outward * 3.6 + side * (ringR + 3) + Vector3.new(0, 1, 0)
+		Build.Railing(edge0, edge1, 4, C.VaultGold, rose, { Spacing = 2.2, Thickness = 0.5, Material = Enum.Material.Foil, Solid = false })
+		for _, d in rose:GetDescendants() do
+			if d:IsA("BasePart") and d.Material == Enum.Material.Foil then
+				d:SetAttribute("NoDress", true)
+				d.Reflectance = 0.18
+			end
+		end
+	end
+
+	-- Gold pipes up the walls, with flanges.
+	for _, deg in { 0, 60, 120, 180, 225, 315 } do
+		local p = onCircle(deg, R - 2.5, (top + bottom) / 2)
+		goldPart({ Name = "GoldPipe", Shape = Enum.PartType.Cylinder, Size = Vector3.new(top - bottom, 5, 5), CFrame = CFrame.new(p) * CFrame.Angles(0, 0, math.pi / 2), Color = C.VaultGoldDark, CastShadow = false, Parent = dress })
+		for y = bottom + 8, top - 6, 14 do
+			goldPart({ Name = "Flange", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.2, 6.4, 6.4), CFrame = CFrame.new(p.X, y, p.Z) * CFrame.Angles(0, 0, math.pi / 2), CastShadow = false, Parent = dress })
+		end
+	end
+
+	-- Lion-head spouts pouring golden water.
+	for _, deg in SPOUT_DEGS do
+		local a = math.rad(deg)
+		local outward = Vector3.new(math.cos(a), 0, math.sin(a))
+		local y = bottom + 26
+		local head = Vector3.new(CX, y, CZ) + outward * (R - 3)
+		local face = CFrame.lookAt(head, head - outward)
+		local spout = folder("LionSpout", dress)
+		goldPart({ Name = "Mane", Shape = Enum.PartType.Cylinder, Size = Vector3.new(2, 11, 11), CFrame = face * CFrame.Angles(0, math.pi / 2, 0), Color = C.VaultGoldDark, Parent = spout })
+		goldPart({ Name = "Face", Size = Vector3.new(6, 6.5, 3), CFrame = face * CFrame.new(0, 0, -1.6), Parent = spout })
+		goldPart({ Name = "Snout", Size = Vector3.new(3.2, 2.6, 2.4), CFrame = face * CFrame.new(0, -1.2, -3.6), Parent = spout })
+		for _, sx in { -1.5, 1.5 } do
+			local eye = Build.Part({ Name = "Eye", Size = Vector3.new(1, 0.6, 0.3), CFrame = face * CFrame.new(sx, 1.4, -3.2), Color = C.Rune, Material = Enum.Material.Neon, CanCollide = false, Parent = spout })
+			eye:SetAttribute("NoDress", true)
+		end
+		for _, sx in { -3.6, 3.6 } do
+			goldPart({ Name = "Ear", Size = Vector3.new(2, 2, 1.2), CFrame = face * CFrame.new(sx, 3.2, -1) * CFrame.Angles(0, 0, math.rad(45)), Parent = spout })
+		end
+		-- The golden stream.
+		local mouth = (face * CFrame.new(0, -2.8, -4.8)).Position
+		local fall = mouth.Y - bottom
+		local mid = mouth - Vector3.new(0, fall / 2, 0) - outward * 1.5
+		local stream = Build.Part({ Name = "Pour", Size = Vector3.new(2.4, fall, 1.4), CFrame = CFrame.lookAt(mid, mid + outward), Color = C.GoldPour, Material = Enum.Material.Neon, Transparency = 0.35, CanCollide = false, CastShadow = false, Parent = spout })
+		stream.CanQuery = false
+		stream:SetAttribute("NoDress", true)
+		local splash = anchor("PourSplash", Vector3.new(mid.X, bottom, mid.Z), spout)
+		splash.Size = Vector3.new(4, 0.2, 4)
+		splash:SetAttribute("FollowWater", true)
+		splash:SetAttribute("FloorY", bottom)
+		splash:SetAttribute("TopY", mouth.Y)
+		Fx.Steam(splash, 4, 3)
+		-- A basin under it.
+		local basin = Vector3.new(mid.X, bottom + 1.5, mid.Z)
+		Build.Part({ Name = "Basin", Shape = Enum.PartType.Cylinder, Size = Vector3.new(3, 10, 10), CFrame = CFrame.new(basin) * CFrame.Angles(0, 0, math.pi / 2), Color = C.AncientDark, Material = STONE, Parent = spout })
+		local pool = Build.Part({ Name = "Pool", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 8.4, 8.4), CFrame = CFrame.new(basin + Vector3.new(0, 1.4, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color = C.GoldPour, Material = Enum.Material.Neon, Transparency = 0.3, CanCollide = false, Parent = spout })
+		pool:SetAttribute("NoDress", true)
+		pointLight(pool, C.GoldPour, 18, 0.8)
+	end
+
+	-- Chandeliers hanging from the roof.
+	for _, deg in { 30, 150, 270 } do
+		chandelier(dress, onCircle(deg, 56, top), top - 18)
+	end
+
+	-- Rune inlays round the drain circle.
+	for k = 0, 23 do
+		local t = k / 24 * math.pi * 2
+		local p = Vector3.new(CX + math.cos(t) * 50, bottom + 0.08, CZ + math.sin(t) * 50)
+		local rune = Build.Part({ Name = "FloorRune", Size = Vector3.new(if k % 3 == 0 then 3 else 1.4, 0.15, if k % 3 == 0 then 1.4 else 3), CFrame = CFrame.new(p) * CFrame.Angles(0, -t, 0), Color = C.Rune, Material = Enum.Material.Neon, CanCollide = false, CastShadow = false, Parent = dress })
+		rune:SetAttribute("NoDress", true)
+		rune.CanQuery = false
+	end
+	local inlay = Build.Tube("GoldInlay", CFrame.new(CX, bottom + 0.06, CZ), 56, 0.12, 1.2, 60, C.VaultGold, dress, { Material = Enum.Material.Foil, CanCollide = false, CastShadow = false })
+	for _, d in inlay:GetDescendants() do
+		if d:IsA("BasePart") then
+			d:SetAttribute("NoDress", true)
+			d.CanQuery = false
+		end
+	end
+
+	-- Gold sparkle drifting in the air.
+	local motes = anchor("GoldMotes", Vector3.new(CX, (top + bottom) / 2, CZ), dress)
+	motes.Size = Vector3.new(R * 1.6, top - bottom - 10, R * 1.6)
+	Fx.Dust(motes, C.Rune, 30)
 end
 
 local function buildBottom(parent: Instance): Model
@@ -852,6 +1667,13 @@ local function buildBottom(parent: Instance): Model
 	do
 		local p = onCircle(270, R - 1, top - 14)
 		Build.Sign("THE BOTTOM \u{2022} LEVEL 6", facingCenter(p), Vector2.new(30, 6), C.AncientDark, C.Rune, model)
+	end
+
+	dressBottom(model, R, top, bottom)
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			d:SetAttribute("NoDress", true)
+		end
 	end
 	return model
 end
