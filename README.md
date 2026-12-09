@@ -68,11 +68,46 @@ You need to do this once per computer.
 3. In Roblox Studio, open your place, open the **Rojo** panel (Plugins tab)
    and click **Connect**.
 4. Press **Play**. The Output window should show
-   `[Drain the Toilet] Server started. Rojo sync is working!`
+   `[Drain the Toilet] Server started. Toilet built, plunging is live!`
+
+The toilet, bathroom, water and UI are all built by code when the game
+starts, so in Edit mode your place looks empty. Press Play to see them.
 
 While Rojo is connected, saving a file in `src/` updates Studio right away.
 Edit scripts in the files, not in Studio, because Rojo overwrites synced
 scripts with the file contents.
+
+## What's in the game so far (Phase 1)
+
+- One giant toilet in a giant bathroom, with warm sunny lighting.
+- Every player gets a plunger. Jump off the seat into the water and click
+  (or tap) to plunge. Hold the button to keep plunging.
+- The whole server shares one water level. It drops as everyone plunges and
+  the water swirls faster with each plunge. A rubber duck rides the current.
+- Every 10% a clog chunk breaks loose: banner, rumble, big swirl, bonus coins.
+- At 100% the toilet is drained, everyone gets a bonus, and it refills after
+  45 seconds so you can test again.
+- Coins and plunge counts show on the left and in the player list.
+
+### Where to change things
+
+| I want to change... | Edit this file |
+| --- | --- |
+| Sizes, speeds, rewards, sounds | `src/shared/Config.luau` |
+| Colours and fonts | `src/shared/Style.luau` |
+| Lighting, sky, haze, bloom | `src/server/World/LightingSetup.luau` |
+| The toilet's shape | `src/server/World/ToiletBuilder.luau` |
+| The bathroom around it | `src/server/World/BathroomBuilder.luau` |
+| Water, swirl and the duck | `src/client/Controllers/WaterController.luau` |
+| Plunging feel and animation | `src/client/Controllers/PlungerController.luau` |
+| Splashes, sounds, coin pop-ups | `src/client/Controllers/EffectsController.luau` |
+| The on-screen UI | `src/client/UI/HUD.luau` |
+
+### One Studio setting to flip
+
+Scripts can't change the lighting engine, so do this once in Studio and save
+your place: click **Lighting** in the Explorer, then in Properties set
+**Technology** to **Future**. Shadows and reflections look much better.
 
 ## How changes get in
 

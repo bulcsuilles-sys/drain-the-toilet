@@ -1,0 +1,237 @@
+--!strict
+-- Feedback that makes plunging feel good: sounds, splashes, ripples,
+-- floating "+1" coins, camera punch, and the big clog-break moments.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SoundService = game:GetService("SoundService")
+local TweenService = game:GetService("TweenService")
+local Debris = game:GetService("Debris")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Style = require(ReplicatedStorage.Shared.Style)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+
+local EffectsController = {}
+
+local HUD: any
+local Water: any
+
+local fxFolder: Folder
+
+local function getFxFolder(): Folder
+	if not fxFolder or not fxFolder.Parent then
+		fxFolder = Instance.new("Folder")
+		fxFolder.Name = "LocalFx"
+		fxFolder.Parent = workspace
+	end
+	return fxFolder
+end
+
+-- Play a sound from Config.Sounds. With a position it plays in 3D there.
+function EffectsController.PlaySound(name: string, position: Vector3?, pitchJitter: number?)
+	local def = Config.Sounds[name]
+	if not def or def.Id == "" then
+		return
+	end
+	local sound = Instance.new("Sound")
+	sound.SoundId = def.Id
+	sound.Volume = def.Volume
+	sound.PlaybackSpeed = def.Speed * (1 + (math.random() - 0.5) * (pitchJitter or 0))
+	if position then
+		local holder = Instance.new("Part")
+		holder.Anchored = true
+		holder.CanCollide = false
+		holder.CanQuery = false
+		holder.CanTouch = false
+		holder.Transparency = 1
+		holder.Size = Vector3.one
+		holder.CFrame = CFrame.new(position)
+		holder.Parent = getFxFolder()
+		sound.RollOffMinDistance = 20
+		sound.RollOffMaxDistance = 400
+		sound.Parent = holder
+		Debris:AddItem(holder, 6)
+	else
+		sound.Parent = SoundService
+		Debris:AddItem(sound, 6)
+	end
+	sound:Play()
+end
+
+local function anchoredPart(size: Vector3, cf: CFrame, color: Color3, transparency: number, shape: Enum.PartType?): Part
+	local part = Instance.new("Part")
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Shape = shape or Enum.PartType.Block
+	part.Size = size
+	part.CFrame = cf
+	part.Color = color
+	part.Transparency = transparency
+	part.Material = Enum.Material.SmoothPlastic
+	part.Parent = getFxFolder()
+	return part
+end
+
+-- Water splash: droplets flying up plus two expanding ripples.
+function EffectsController.Splash(position: Vector3, strength: number)
+	local holder = anchoredPart(Vector3.one, CFrame.new(position), Color3.new(1, 1, 1), 1)
+	local attachment = Instance.new("Attachment")
+	attachment.Parent = holder
+
+	local droplets = Instance.new("ParticleEmitter")
+	droplets.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	droplets.Color = ColorSequence.new(Style.Colors.Foam, Style.Colors.Water)
+	droplets.LightEmission = 0.35
+	droplets.LightInfluence = 0.6
+	droplets.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.9 * strength),
+		NumberSequenceKeypoint.new(1, 0.1),
+	})
+	droplets.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.05),
+		NumberSequenceKeypoint.new(1, 0.9),
+	})
+	droplets.Lifetime = NumberRange.new(0.45, 0.8)
+	droplets.Speed = NumberRange.new(10 * strength, 20 * strength)
+	droplets.SpreadAngle = Vector2.new(38, 38)
+	droplets.EmissionDirection = Enum.NormalId.Top
+	droplets.Acceleration = Vector3.new(0, -70, 0)
+	droplets.Drag = 1
+	droplets.Rate = 0
+	droplets.Parent = attachment
+	droplets:Emit(math.floor(14 * strength))
+	Debris:AddItem(holder, 1.5)
+
+	local upright = CFrame.Angles(0, 0, math.pi / 2)
+	for i = 0, 1 do
+		task.delay(i * 0.12, function()
+			local ring = anchoredPart(Vector3.new(0.08, 1, 1), CFrame.new(position + Vector3.new(0, 0.3 + i * 0.02, 0)) * upright, Style.Colors.Foam, 0.25, Enum.PartType.Cylinder)
+			local size = (6 + 3 * i) * strength
+			TweenService:Create(ring, TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				Size = Vector3.new(0.08, size * 2, size * 2),
+				Transparency = 1,
+			}):Play()
+			Debris:AddItem(ring, 0.6)
+		end)
+	end
+end
+
+-- Floating "+1" that rises from the water.
+function EffectsController.CoinPopup(amount: number, position: Vector3)
+	local holder = anchoredPart(Vector3.one, CFrame.new(position + Vector3.new(math.random(-10, 10) / 10, 2.5, 0)), Color3.new(1, 1, 1), 1)
+	local billboard = Instance.new("BillboardGui")
+	billboard.Size = UDim2.fromOffset(120, 50)
+	billboard.AlwaysOnTop = true
+	billboard.LightInfluence = 0
+	billboard.Parent = holder
+
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.Font = Style.Font
+	label.Text = `+{amount}`
+	label.TextScaled = true
+	label.TextColor3 = Style.UI.Gold
+	label.Parent = billboard
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 2.5
+	stroke.Color = Style.UI.GoldDark:Lerp(Color3.new(0, 0, 0), 0.4)
+	stroke.Parent = label
+
+	TweenService:Create(holder, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		CFrame = holder.CFrame + Vector3.new(0, 4.5, 0),
+	}):Play()
+	TweenService:Create(label, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, 0.4), {
+		TextTransparency = 1,
+	}):Play()
+	TweenService:Create(stroke, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, 0.4), {
+		Transparency = 1,
+	}):Play()
+	Debris:AddItem(holder, 1)
+end
+
+-- Quick field-of-view punch so each plunge has weight.
+local punching = false
+function EffectsController.CameraPunch(amount: number)
+	local camera = workspace.CurrentCamera
+	if not camera or punching then
+		return
+	end
+	punching = true
+	local base = camera.FieldOfView
+	local tweenIn = TweenService:Create(camera, TweenInfo.new(0.06, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { FieldOfView = base - amount })
+	tweenIn:Play()
+	tweenIn.Completed:Wait()
+	local tweenOut = TweenService:Create(camera, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { FieldOfView = base })
+	tweenOut:Play()
+	tweenOut.Completed:Wait()
+	punching = false
+end
+
+-- A short rumble for the big moments.
+function EffectsController.Shake(duration: number, magnitude: number)
+	local character = Players.LocalPlayer.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not humanoid then
+		return
+	end
+	task.spawn(function()
+		local start = os.clock()
+		while os.clock() - start < duration do
+			local fade = 1 - (os.clock() - start) / duration
+			humanoid.CameraOffset = Vector3.new((math.random() - 0.5), (math.random() - 0.5), 0) * magnitude * fade
+			task.wait()
+		end
+		humanoid.CameraOffset = Vector3.zero
+	end)
+end
+
+-- Called by the PlungerController the moment you plunge (before the server answers).
+function EffectsController.LocalPlunge(position: Vector3)
+	EffectsController.PlaySound("Plunge", nil, 0.15)
+	EffectsController.Splash(position, 1)
+	task.spawn(EffectsController.CameraPunch, 1.6)
+end
+
+function EffectsController.Start(hud: any, water: any)
+	HUD = hud
+	Water = water
+
+	Remotes.Get("Reward").OnClientEvent:Connect(function(amount: number, _reason: string, position: Vector3)
+		EffectsController.CoinPopup(amount, position)
+		EffectsController.PlaySound("Coin", nil, 0.1)
+		HUD.BumpCoins()
+	end)
+
+	Remotes.Get("PlungeFx").OnClientEvent:Connect(function(_player: Player, position: Vector3)
+		EffectsController.Splash(position, 0.8)
+		EffectsController.PlaySound("PlungeOther", position, 0.2)
+		Water.Boost(Config.Water.SwirlPerPlunge)
+	end)
+
+	Remotes.Get("Milestone").OnClientEvent:Connect(function(milestone: number, bonus: number)
+		local pct = math.floor(milestone * 100 + 0.5)
+		HUD.Banner("CLOG BROKEN!", `{pct}% drained   +{bonus} coins`)
+		EffectsController.PlaySound("Milestone")
+		EffectsController.PlaySound("MilestoneWhoosh")
+		Water.Boost(Config.Water.SwirlMilestone)
+		EffectsController.Shake(0.8, 0.35)
+		local center = Config.World.BowlCenter
+		EffectsController.Splash(Vector3.new(center.X, Water.GetWaterY(), center.Z), 3)
+	end)
+
+	Remotes.Get("Drained").OnClientEvent:Connect(function(bonus: number, refillIn: number)
+		HUD.Banner("TOILET DRAINED!", `+{bonus} coins   Something rumbles below...`)
+		HUD.SetRefillTime(os.clock() + refillIn)
+		EffectsController.PlaySound("Milestone")
+		EffectsController.PlaySound("MilestoneWhoosh")
+		Water.Boost(Config.Water.SwirlMax)
+		EffectsController.Shake(1.6, 0.6)
+	end)
+end
+
+return EffectsController
