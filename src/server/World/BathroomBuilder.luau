@@ -14,13 +14,11 @@
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 local Style = require(game:GetService("ReplicatedStorage").Shared.Style)
 local Build = require(script.Parent.Build)
-local Dress = require(script.Parent.Dress)
 
 local BathroomBuilder = {}
 
 local W = Config.World
 local C = Style.Colors
-local V = Style.Variants
 
 local MIN_X, MAX_X = -560, 560
 local MIN_Z, MAX_Z = -720, 236
@@ -31,18 +29,8 @@ local WALL_T = 20
 
 local SEAT_TOP = W.BowlCenter.Y + W.RimTubeRadius + W.SeatThickness - 1
 
--- Lays a textured MaterialVariant on a part (falls back to its plain
--- material if the variant can't be made).
-local function dress(part: BasePart, def: Style.VariantDef?)
-	if def then
-		part:SetAttribute("Variant", def.Name)
-	end
-end
-
-local function part(props: Build.PartProps, variant: Style.VariantDef?): Part
-	local p = Build.Part(props)
-	dress(p, variant)
-	return p
+local function part(props: Build.PartProps): Part
+	return Build.Part(props)
 end
 
 -- Splits a rectangle (x0..x1, z0..z1) into the pieces left over after
@@ -73,20 +61,40 @@ end
 -- Room shell
 ---------------------------------------------------------------------------
 
+local FLOOR_TILE = 112
+local GROUT = 2.4
+
 local function buildFloor(parent: Instance)
 	local floor = Instance.new("Model")
 	floor.Name = "Floor"
 	-- A square hole under the toilet for the drain pipe. The pedestal hides it.
 	local hole = Config.Underground.DrainPipeRadius + 3
-	for _, r in rectMinusHole(MIN_X, MAX_X, MIN_Z, MAX_Z, W.BowlCenter.X, W.BowlCenter.Z, hole) do
-		part({
-			Name = "Tile",
-			Size = Vector3.new(r[2] - r[1], 4, r[4] - r[3]),
-			CFrame = CFrame.new((r[1] + r[2]) / 2, FLOOR - 2, (r[3] + r[4]) / 2),
-			Color = C.BathFloor,
-			Material = Enum.Material.Slate,
-			Parent = floor,
-		}, V.BathFloor)
+	local cx, cz = W.BowlCenter.X, W.BowlCenter.Z
+	-- Grout bed underneath.
+	for _, r in rectMinusHole(MIN_X, MAX_X, MIN_Z, MAX_Z, cx, cz, hole) do
+		Build.Part({ Name = "Grout", Size = Vector3.new(r[2] - r[1], 4, r[4] - r[3]), CFrame = CFrame.new((r[1] + r[2]) / 2, FLOOR - 2.6, (r[3] + r[4]) / 2), Color = C.FloorGrout, Material = Enum.Material.SmoothPlastic, Parent = floor })
+	end
+	-- Big square tiles, each a slightly different shade like real stone.
+	local rng = Random.new(7)
+	for x = MIN_X, MAX_X - 0.01, FLOOR_TILE do
+		for z = MAX_Z, MIN_Z + 0.01, -FLOOR_TILE do
+			local x1 = math.min(x + FLOOR_TILE, MAX_X)
+			local z0 = math.max(z - FLOOR_TILE, MIN_Z)
+			local half = GROUT / 2
+			for _, r in rectMinusHole(x + half, x1 - half, z0 + half, z - half, cx, cz, hole) do
+				local shade = rng:NextNumber(-0.025, 0.025)
+				local col = C.BathFloor
+				Build.Part({
+					Name = "Tile",
+					Size = Vector3.new(r[2] - r[1], 2, r[4] - r[3]),
+					CFrame = CFrame.new((r[1] + r[2]) / 2, FLOOR - 1, (r[3] + r[4]) / 2),
+					Color = Color3.new(math.clamp(col.R + shade, 0, 1), math.clamp(col.G + shade, 0, 1), math.clamp(col.B + shade * 1.2, 0, 1)),
+					Material = Enum.Material.SmoothPlastic,
+					Reflectance = 0.04,
+					Parent = floor,
+				})
+			end
+		end
 	end
 	floor.Parent = parent
 end
@@ -94,9 +102,39 @@ end
 -- One wall. `cf` sits at floor level in the middle of the wall's inner
 -- face, LookVector pointing into the room. `holes` are openings
 -- {centre along the wall, bottom, width, height} (window, door).
+local TILE_H, TILE_W = 40, 80 -- subway tiles, 2:1
+
 local function buildWall(parent: Instance, name: string, cf: CFrame, length: number, holes: { { number } }, tileToCeiling: { number }?)
 	local wall = Instance.new("Model")
 	wall.Name = name
+	-- Grout lines over a tiled block (wall-local x0..x1, y a..b): one
+	-- horizontal line per row, and staggered joints between tiles.
+	local function grout(x0: number, x1: number, a: number, b: number)
+		local row = math.ceil((a - FLOOR) / TILE_H)
+		local y = FLOOR + row * TILE_H
+		while y < b - 0.5 do
+			Build.Part({ Name = "Grout", Size = Vector3.new(x1 - x0, 1.2, 0.6), CFrame = cf * CFrame.new((x0 + x1) / 2, y, -0.2), Color = C.WallGrout, Material = Enum.Material.SmoothPlastic, CanCollide = false, CastShadow = false, Parent = wall })
+			y += TILE_H
+		end
+		local r0 = math.floor((a - FLOOR) / TILE_H)
+		local r1 = math.ceil((b - FLOOR) / TILE_H) - 1
+		for r = r0, r1 do
+			local ya = math.max(a, FLOOR + r * TILE_H)
+			local yb = math.min(b, FLOOR + (r + 1) * TILE_H)
+			if yb - ya < 0.5 then
+				continue
+			end
+			local offset = if r % 2 == 0 then 0 else TILE_W / 2
+			local k = math.ceil((x0 + length / 2 - offset) / TILE_W)
+			local x = -length / 2 + offset + k * TILE_W
+			while x < x1 - 0.5 do
+				if x > x0 + 0.5 then
+					Build.Part({ Name = "Grout", Size = Vector3.new(1.2, yb - ya, 0.6), CFrame = cf * CFrame.new(x, (ya + yb) / 2, -0.2), Color = C.WallGrout, Material = Enum.Material.SmoothPlastic, CanCollide = false, CastShadow = false, Parent = wall })
+				end
+				x += TILE_W
+			end
+		end
+	end
 	-- Cut the wall into vertical strips around the holes, and each strip
 	-- into the tiled part and the painted part.
 	local cuts = { -length / 2, length / 2 }
@@ -122,11 +160,15 @@ local function buildWall(parent: Instance, name: string, cf: CFrame, length: num
 				Size = Vector3.new(x1 - x0, b - a, WALL_T),
 				CFrame = cf * CFrame.new((x0 + x1) / 2, (a + b) / 2, WALL_T / 2),
 				Color = if tiled then C.WallTile else C.WallPaint,
-				Material = if tiled then Enum.Material.CeramicTiles else Enum.Material.Plaster,
+				Material = if tiled then Enum.Material.SmoothPlastic else Enum.Material.Plaster,
+				Reflectance = if tiled then 0.06 else 0,
 				CastShadow = false,
 				Parent = wall,
-			}, if tiled then V.SubwayTile else nil)
+			})
 			p:SetAttribute("NoDress", true)
+			if tiled then
+				grout(x0, x1, a, b)
+			end
 		end
 		block(y0, math.min(y1, tileTop), true)
 		block(math.max(y0, tileTop), y1, false)
@@ -492,11 +534,6 @@ local function buildScaffold(parent: Instance, sinkTop: number, sinkFrontX: numb
 			Build.ScaffoldLeg(mid - Vector3.new(0, 0.6, 0), FLOOR, steel, model, 2.5)
 		end
 	end
-	for _, d in model:GetDescendants() do
-		if d:IsA("BasePart") and (d.Name == "Deck" or d.Name == "Step") then
-			d:SetAttribute("Variant", V.Grating.Name)
-		end
-	end
 	model.Parent = parent
 end
 
@@ -534,7 +571,16 @@ function BathroomBuilder.Build()
 	buildWallBits(bathroom)
 	buildScaffold(bathroom, sinkTop, sinkX + sinkDepth / 2, sinkZ, tubTop, tubX)
 
-	Dress.ApplyMarked(bathroom)
+	-- Built with the sink on -X; mirror it so, seen from the seat (looking
+	-- at the tank), the sink is on the left and the bathtub on the right,
+	-- like the reference picture.
+	for _, d in bathroom:GetDescendants() do
+		if d:IsA("BasePart") then
+			local x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 = d.CFrame:GetComponents()
+			d.CFrame = CFrame.new(-x, y, z, r00, -r01, -r02, -r10, r11, r12, -r20, r21, r22)
+		end
+	end
+
 	bathroom.Parent = workspace
 end
 

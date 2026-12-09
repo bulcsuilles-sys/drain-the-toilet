@@ -58,6 +58,61 @@ local function axisCFrame(position: Vector3, dir: Vector3): CFrame
 	return CFrame.lookAt(position, position + dir) * CFrame.Angles(-math.pi / 2, 0, 0)
 end
 
+-- Keeps every part in `root` built with one of `materials` on Roblox's own
+-- material (Dress.Apply skips them).
+local function mark(root: Instance, materials: { Enum.Material })
+	local set = {}
+	for _, m in materials do
+		set[m] = true
+	end
+	for _, d in root:GetDescendants() do
+		if d:IsA("BasePart") and set[d.Material] then
+			d:SetAttribute("NoDress", true)
+		end
+	end
+end
+
+-- A hanging chain of alternating links from `top`, `length` studs long.
+local function chain(parent: Instance, top: Vector3, length: number, color: Color3)
+	local link = 1.6
+	local n = math.floor(length / link)
+	for i = 0, n - 1 do
+		local p = top - Vector3.new(0, (i + 0.5) * link, 0)
+		Build.Part({ Name = "Link", Size = Vector3.new(0.3, link + 0.3, 0.9), CFrame = CFrame.new(p) * CFrame.Angles(0, if i % 2 == 0 then 0 else math.pi / 2, 0), Color = color, Material = Enum.Material.CorrodedMetal, CanCollide = false, CastShadow = false, Parent = parent })
+	end
+	local hook = top - Vector3.new(0, n * link + 1, 0)
+	Build.Part({ Name = "Hook", Size = Vector3.new(0.5, 2.2, 1.4), CFrame = CFrame.new(hook), Color = color, Material = Enum.Material.CorrodedMetal, CanCollide = false, Parent = parent })
+end
+
+-- A dark round tunnel mouth set into a flat wall: brick ring, black hole,
+-- and optionally murky water spilling out of it down to `floorY`.
+local function tunnelMouth(parent: Instance, center: Vector3, outward: Vector3, radius: number, ringColor: Color3, floorY: number?, pourColor: Color3?)
+	local model = folder("TunnelMouth", parent)
+	Build.Tube("Ring", axisCFrame(center - outward * 0.6, outward), radius, 2.4, 2.6, 28, ringColor, model, { Material = Enum.Material.Brick })
+	Build.Part({ Name = "Darkness", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.6, radius * 2, radius * 2), CFrame = CFrame.lookAt(center + outward * 0.4, center + outward * 10) * CFrame.Angles(0, math.pi / 2, 0), Color = C.DrainDark, CastShadow = false, CanCollide = false, Parent = model })
+	if floorY and pourColor then
+		local lip = center - Vector3.new(0, radius - 0.6, 0) - outward * 1.4
+		local fall = lip.Y - floorY
+		local stream = Build.Part({ Name = "Pour", Size = Vector3.new(radius * 1.1, fall, 1), CFrame = CFrame.lookAt(lip - Vector3.new(0, fall / 2, 0) - outward * 1.5, lip - Vector3.new(0, fall / 2, 0) - outward * 10), Color = pourColor, Transparency = 0.35, CanCollide = false, CastShadow = false, Parent = model })
+		stream.CanQuery = false
+		local texture = Instance.new("Texture")
+		texture.Texture = "rbxasset://textures/particles/smoke_main.dds"
+		texture.StudsPerTileU = 8
+		texture.StudsPerTileV = 16
+		texture.Transparency = 0.5
+		texture.Face = Enum.NormalId.Front
+		texture.Parent = stream
+		stream:SetAttribute("ScrollTexture", 26)
+		local splash = Build.Part({ Name = "PourSplash", Size = Vector3.new(radius, 0.2, radius), CFrame = CFrame.new(lip.X, floorY, lip.Z) - outward * 3, Color = pourColor, Transparency = 1, CanCollide = false, CastShadow = false, Parent = model })
+		splash.CanQuery = false
+		splash:SetAttribute("FollowWater", true)
+		splash:SetAttribute("FloorY", floorY)
+		splash:SetAttribute("TopY", lip.Y)
+		Fx.Steam(splash, 4, 4)
+	end
+	return model
+end
+
 local addDrips = Fx.Drips
 local addSteam = Fx.Steam
 local addDust = Fx.Dust
@@ -473,8 +528,51 @@ local function buildJunction(parent: Instance): Model
 	Build.Torus("GrateCollar", Vector3.new(CX, J.FloorY + 0.2, CZ), U.ShaftRadius + 2.2, 2, 32, C.ConcreteLedge, model, M.Concrete)
 	Build.Grate("JunctionGrate", Vector3.new(CX, J.FloorY + 0.9, CZ), U.ShaftRadius, C.Rail:Lerp(C.Bolt, 0.4), model)
 
-	-- Ceiling with the drain pipe coming through.
-	Build.Annulus("Ceiling", CFrame.new(CX, J.CeilingY + 2, CZ), U.DrainPipeRadius, J.Radius + 4, 4, 60, C.ConcreteDark, model, M.Concrete)
+	-- Ceiling with the drain pipe coming through, and a ring-shaped
+	-- skylight grille round it letting daylight pour in from the bathroom
+	-- above (the look of the reference: a bright pale shaft lit from the top).
+	local SKY_IN, SKY_OUT = U.DrainPipeRadius + 6, 44
+	Build.Annulus("Ceiling", CFrame.new(CX, J.CeilingY + 2, CZ), SKY_OUT, J.Radius + 4, 4, 60, C.ConcreteDark, model, M.Concrete)
+	Build.Annulus("CeilingCollar", CFrame.new(CX, J.CeilingY + 2, CZ), U.DrainPipeRadius, SKY_IN, 4, 24, C.ConcreteDark, model, M.Concrete)
+	do
+		local sky = Build.Annulus("Skylight", CFrame.new(CX, J.CeilingY + 3.5, CZ), SKY_IN, SKY_OUT, 1, 36, C.Daylight, model, Enum.Material.Neon)
+		for _, d in sky:GetChildren() do
+			if d:IsA("BasePart") then
+				d.CastShadow = false
+				d.CanCollide = false
+				d:SetAttribute("NoDress", true)
+			end
+		end
+		-- Grille bars across the skylight ring.
+		for i = 0, 23 do
+			local a = i / 24 * math.pi * 2
+			local mid = (SKY_IN + SKY_OUT) / 2
+			local p = Vector3.new(CX + math.cos(a) * mid, J.CeilingY + 1.5, CZ + math.sin(a) * mid)
+			Build.Part({ Name = "SkyBar", Size = Vector3.new(1.2, 2, SKY_OUT - SKY_IN + 2), CFrame = CFrame.lookAt(p, Vector3.new(CX, p.Y, CZ)), Color = C.Rail, Material = Enum.Material.Metal, CastShadow = false, Parent = model })
+		end
+		Build.Torus("SkyRingIn", Vector3.new(CX, J.CeilingY + 0.5, CZ), SKY_IN, 1.2, 24, C.Rail, model, Enum.Material.Metal)
+		Build.Torus("SkyRingOut", Vector3.new(CX, J.CeilingY + 0.5, CZ), SKY_OUT, 1.2, 36, C.Rail, model, Enum.Material.Metal)
+		-- Down-facing daylight and slanted shafts of sun.
+		for i = 0, 5 do
+			local a = i / 6 * math.pi * 2 + 0.3
+			local p = Vector3.new(CX + math.cos(a) * 32, J.CeilingY + 0.2, CZ + math.sin(a) * 32)
+			local src = Build.Part({ Name = "SunSource", Size = Vector3.new(10, 0.2, 10), CFrame = CFrame.lookAt(p, p - Vector3.yAxis), Color = C.Daylight, Transparency = 1, CanCollide = false, CastShadow = false, Parent = model })
+			src.CanQuery = false
+			local sl = Instance.new("SurfaceLight")
+			sl.Face = Enum.NormalId.Front
+			sl.Range = 60
+			sl.Angle = 80
+			sl.Brightness = 1.6
+			sl.Color = C.Sunbeam
+			sl.Parent = src
+		end
+		for i, spec in { { 0.4, 1 }, { 2.2, 0.8 }, { 4.1, 0.7 } } do
+			local a = spec[1]
+			local top = Vector3.new(CX + math.cos(a) * 30, J.CeilingY, CZ + math.sin(a) * 30)
+			local bottom = Vector3.new(CX + math.cos(a + 0.5) * 44, J.FloorY + 4, CZ + math.sin(a + 0.5) * 44)
+			lightShaft(model, top, bottom, 12, 30, C.Sunbeam, spec[2])
+		end
+	end
 	local flangeY = J.CeilingY - 1.6
 	Build.Tube("CeilingFlange", CFrame.new(CX, flangeY, CZ), U.DrainPipeRadius, 3.2, 3, 24, C.PipeBlue, model, { Material = Enum.Material.Metal })
 	Build.BoltRing(CFrame.new(CX, flangeY - 1.7, CZ), U.DrainPipeRadius + 1.5, 10, 1.5, C.Bolt, model)
@@ -496,7 +594,8 @@ local function buildJunction(parent: Instance): Model
 	buildWallPipe(pipes, { Angle = 25, Y = -66, Radius = 9, Jut = 16, Color = C.PipeBlue, Pour = true })
 	buildWallPipe(pipes, { Angle = 150, Y = -108, Radius = 7, Jut = 12, Color = C.PipeBlueDark })
 	buildWallPipe(pipes, { Angle = 205, Y = -76, Radius = 10, Jut = 20, Color = C.PipeBlue })
-	buildWallPipe(pipes, { Angle = 172, Y = -52, Radius = 6, Jut = 10, Color = C.PipeBlueDark })
+	buildWallPipe(pipes, { Angle = 172, Y = -52, Radius = 6, Jut = 10, Color = C.PipeBlueDark, Pour = true })
+	buildWallPipe(pipes, { Angle = 60, Y = -58, Radius = 5, Jut = 8, Color = C.PipeBlueDark, Pour = true })
 	buildWallPipe(pipes, { Angle = SECRET_PIPE_ANGLE, Y = SECRET_PIPE_Y, Radius = SECRET_PIPE_RADIUS, Jut = 3, Color = C.PipeBlueDark, Behind = 34 })
 
 	-- A rusty valve wheel on top of the big pipe.
@@ -519,6 +618,10 @@ local function buildJunction(parent: Instance): Model
 	buildRungs(model, 45)
 	buildRungs(model, 222)
 	buildCatwalk(model)
+
+	-- Pale sunlit concrete: the plain Concrete material reads cleaner than
+	-- the dark wet texture here.
+	mark(model, { M.Concrete })
 
 	-- Cool, dim work lights high up. The warm light comes from the window.
 	local lamps = folder("Lamps", model)
@@ -686,7 +789,23 @@ local function buildSewer(parent: Instance): Model
 	local endH = (S.WallTopY + S.HalfWidth + 6) - (S.FloorY - 4)
 	local endY = (S.FloorY - 4) + endH / 2
 	Build.Part({ Name = "WestWall", Size = Vector3.new(4, endH, S.HalfWidth * 2 + 8), CFrame = CFrame.new(S.MinX - 2, endY, CZ), Color = C.BrickAlt, Material = M.Brick, Parent = ends })
-	Build.Part({ Name = "EastWall", Size = Vector3.new(4, endH, S.HalfWidth * 2 + 8), CFrame = CFrame.new(S.MaxX + 2, endY, CZ), Color = C.BrickAlt, Material = M.Brick, Parent = ends })
+	-- The east wall has a big round hole for the barred window (below).
+	do
+		local holeR, holeY = 26.5, S.WallTopY - 2
+		local y0, y1 = S.FloorY - 4, S.FloorY - 4 + endH
+		local w = 2
+		for z = -S.HalfWidth - 4, S.HalfWidth + 4 - w, w do
+			local zm = z + w / 2
+			local h = if math.abs(zm) < holeR then math.sqrt(holeR * holeR - zm * zm) else 0
+			local spans = if h > 0 then { { y0, holeY - h }, { holeY + h, y1 } } else { { y0, y1 } }
+			for _, sp in spans do
+				if sp[2] - sp[1] > 0.05 then
+					Build.Part({ Name = "EastWall", Size = Vector3.new(4, sp[2] - sp[1], w + 0.05), CFrame = CFrame.new(S.MaxX + 2, (sp[1] + sp[2]) / 2, CZ + zm), Color = C.BrickAlt, Material = M.Brick, Parent = ends })
+				end
+			end
+		end
+		Build.Part({ Name = "PortalBlocker", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, holeR * 2, holeR * 2), CFrame = CFrame.new(S.MaxX + 1, holeY, CZ), Color = C.BrickAlt, Transparency = 1, CastShadow = false, Parent = ends })
+	end
 
 	-- West: a giant outlet pipe high on the wall.
 	do
@@ -698,19 +817,44 @@ local function buildSewer(parent: Instance): Model
 		Build.Part({ Name = "Darkness", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, r * 2, r * 2), CFrame = CFrame.new(S.MinX + 0.6, mouth.Y, CZ), Color = C.DrainDark, CastShadow = false, Parent = ends })
 	end
 
-	-- East: a sealed vault door (the way down is the drain in the channel).
+	-- East: a huge round barred window with a dim, lamp-lit tunnel beyond
+	-- (the way down is the drain in the channel).
 	do
-		local doorR = 17
-		local center = Vector3.new(S.MaxX - 1, S.FloorY + doorR + 3, CZ)
-		Build.Part({ Name = "Door", Shape = Enum.PartType.Cylinder, Size = Vector3.new(3, doorR * 2, doorR * 2), CFrame = CFrame.new(center), Color = C.Vault, Material = Enum.Material.Metal, Reflectance = 0.15, Parent = ends })
-		Build.Tube("DoorRim", axisCFrame(center - Vector3.new(0.8, 0, 0), Vector3.new(1, 0, 0)), doorR, 3.6, 3, 28, C.Hazard, ends)
-		Build.BoltRing(axisCFrame(center - Vector3.new(2, 0, 0), Vector3.new(1, 0, 0)), doorR - 2.6, 14, 1.6, C.Bolt, ends)
-		local hub = center - Vector3.new(3.4, 0, 0)
-		for k = 0, 2 do
-			Build.Part({ Name = "Spoke", Size = Vector3.new(1, 18, 1.2), CFrame = CFrame.new(hub) * CFrame.Angles(k * math.pi / 3, 0, 0), Color = C.PipeRed, Parent = ends })
+		local r = 26
+		local center = Vector3.new(S.MaxX - 0.5, S.WallTopY - 2, CZ)
+		local out = Vector3.new(1, 0, 0)
+		local side = Vector3.new(0, 0, 1)
+		-- Stepped brick rims.
+		Build.Tube("PortalRim1", axisCFrame(center - out * 1.2, out), r, 3, 3, 40, C.BrickArch, ends, { Material = Enum.Material.Brick })
+		Build.Tube("PortalRim2", axisCFrame(center - out * 2.4, out), r + 3, 2, 2.6, 40, C.BrickAlt, ends, { Material = Enum.Material.Brick })
+		-- Rusty bars and cross bars.
+		for x = -r + 1.6, r - 1.6, 2.4 do
+			local h = math.sqrt(math.max(r * r - x * x, 0)) * 2
+			Build.Part({ Name = "Bar", Size = Vector3.new(0.6, h, 0.6), CFrame = CFrame.new(center + side * x - out * 0.5), Color = C.Rust, Material = Enum.Material.CorrodedMetal, Parent = ends })
 		end
-		Build.Part({ Name = "Hub", Shape = Enum.PartType.Ball, Size = Vector3.one * 3.4, CFrame = CFrame.new(hub), Color = C.PipeRed, Parent = ends })
-		Build.Sign("NO ENTRY \u{2022} USE DRAIN", CFrame.lookAt(Vector3.new(S.MaxX - 0.6, S.WallTopY + 2, CZ), Vector3.new(S.MinX, S.WallTopY + 2, CZ)), Vector2.new(44, 7), C.PipeRed, C.SignText, ends)
+		for _, y in { -12, 0, 12 } do
+			local w = math.sqrt(r * r - y * y) * 2
+			Build.Part({ Name = "CrossBar", Size = Vector3.new(0.9, 0.9, w), CFrame = CFrame.new(center + Vector3.new(0, y, 0) - out * 0.5), Color = C.Rust, Material = Enum.Material.CorrodedMetal, Parent = ends })
+		end
+		-- The tunnel beyond: brick tube, a lit back wall and hanging lamps.
+		local len = 40
+		Build.Tube("BeyondTunnel", axisCFrame(center + out * (len / 2 + 1), out), r, len, 3, 32, C.BrickAlt, ends, { Material = Enum.Material.Brick, CastShadow = false })
+		local back = center + out * (len + 1)
+		Build.Part({ Name = "BeyondBack", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, r * 2 + 4, r * 2 + 4), CFrame = CFrame.new(back), Color = C.PortalBack:Lerp(C.BrickAlt, 0.5), Material = Enum.Material.Brick, Parent = ends })
+		for k, depth in { 12, 28 } do
+			local lampPos = center + out * depth + Vector3.new(0, r - 8, 0) + side * (if k == 1 then -5 else 6)
+			Build.Part({ Name = "Cord", Size = Vector3.new(0.2, 6, 0.2), CFrame = CFrame.new(lampPos + Vector3.new(0, 3.6, 0)), Color = C.Rail, CanCollide = false, Parent = ends })
+			Build.Part({ Name = "Shade", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.4, 4, 4), CFrame = CFrame.new(lampPos + Vector3.new(0, 0.6, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color = C.Rail, Material = Enum.Material.Metal, CanCollide = false, Parent = ends })
+			local bulb = Build.Part({ Name = "Bulb", Shape = Enum.PartType.Ball, Size = Vector3.one * 1.8, CFrame = CFrame.new(lampPos), Color = C.PortalGlow, Material = Enum.Material.Neon, CanCollide = false, CastShadow = false, Parent = ends })
+			local light = Instance.new("PointLight")
+			light.Color = C.PortalGlow
+			light.Range = 34
+			light.Brightness = 1.4
+			light.Shadows = true
+			light.Parent = bulb
+		end
+		lightShaft(ends, center + out * 4, center - out * 50 - Vector3.new(0, r + 4, 0), r * 1.6, r * 2.6, C.PortalGlow, 0.6)
+		Build.Sign("DEEP SYSTEM \u{2022} USE DRAIN", CFrame.lookAt(Vector3.new(S.MaxX - 0.6, S.WallTopY + r + 2, CZ), Vector3.new(S.MinX, S.WallTopY + r + 2, CZ)), Vector2.new(40, 6), C.SignBack, C.SignText, ends)
 	end
 
 	-- Lamps along both walls (none near the secret alcove: keep it dim).
@@ -744,6 +888,43 @@ local function buildSewer(parent: Instance): Model
 		Build.Tube("Outflow", axisCFrame(p, dir), r, 5, 1.2, 14, C.PipeOrange, pipes)
 		local lip = Build.Part({ Name = "Lip", Size = Vector3.new(r, 0.4, 1), CFrame = CFrame.new(p + dir * 2.4 - Vector3.new(0, r, 0)), Color = C.PipeOrange, CanCollide = false, Parent = pipes })
 		addDrips(lip, 4)
+	end
+
+	-- Round side tunnels spilling murky water into the channel, chains
+	-- hanging from the arch, and old barrels on the walkways.
+	local extras = folder("Dressing", model)
+	for _, spot in { { 48, -1 }, { 144, 1 }, { 176, -1 } } do
+		local x, side = spot[1], spot[2]
+		local wallZ = CZ + side * S.HalfWidth
+		tunnelMouth(extras, Vector3.new(x, S.WalkwayY + 13, wallZ - side * 0.2), Vector3.new(0, 0, side), 9, C.BrickArch, S.WalkwayY, C.SewerWater:Lerp(C.PourWater, 0.4))
+	end
+	for x = S.MinX + 40, S.MaxX - 40, 56 do
+		for _, dz in { -14, 12 } do
+			if math.abs(x - CX) > U.ShaftRadius + 6 then
+				chain(extras, Vector3.new(x + dz * 0.3, S.WallTopY + math.sqrt(S.HalfWidth ^ 2 - dz ^ 2) - 2, CZ + dz), 18 + (x % 3) * 6, C.Rust)
+			end
+		end
+	end
+	for i, spot in { { 60, -1 }, { 66, -1 }, { 176, 1 }, { 236, -1 }, { 320, 1 } } do
+		local x, side = spot[1], spot[2]
+		local z = CZ + side * (S.HalfWidth - 4)
+		local col = if i % 2 == 0 then C.BarrelBlue else C.BarrelRust
+		local b = Build.UprightCylinder("Barrel", Vector3.new(x, S.WalkwayY + 3, z), 2.4, 6, col, extras, Enum.Material.CorrodedMetal)
+		b.CanCollide = true
+		Build.UprightCylinder("BarrelBand", Vector3.new(x, S.WalkwayY + 4.2, z), 2.5, 0.8, C.BarrelBand, extras, Enum.Material.Metal)
+	end
+
+	-- Dark old brick everywhere, rusty steel pipes.
+	mark(model, { M.Brick })
+	for _, name in { "Pipes", "Ends" } do
+		local f = model:FindFirstChild(name)
+		if f then
+			for _, d in f:GetDescendants() do
+				if d:IsA("BasePart") and d.Transparency < 1 and d.Name ~= "Darkness" and d.Name ~= "Sign" and d.Material ~= Enum.Material.Brick and d.Material ~= Enum.Material.Neon and d:GetAttribute("Variant") == nil then
+					d.Material = Enum.Material.CorrodedMetal
+				end
+			end
+		end
 	end
 
 	-- Big friendly sign where you drop in (high up, so it shows early).

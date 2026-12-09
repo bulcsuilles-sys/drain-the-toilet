@@ -39,8 +39,10 @@ end
 type Look = { Ambient: Color3, Exposure: number, Density: number, Haze: number, Offset: number, Color: Color3, Decay: Color3, Tint: Color3, Saturation: number }
 local U = Config.Underground
 local LOOKS: { { BelowY: number, Look: Look } } = {
-	-- Pipe Junction and Sewer: cool blue-teal haze.
-	{ BelowY = UNDERGROUND_BELOW_Y, Look = { Ambient = Color3.fromRGB(60, 64, 86), Exposure = 0, Density = 0.3, Haze = 1.6, Offset = 0, Color = Color3.fromRGB(150, 176, 176), Decay = Color3.fromRGB(90, 110, 112), Tint = Color3.fromRGB(236, 242, 240), Saturation = 0.05 } },
+	-- Pipe Junction: pale concrete in daylight from above, soft bright haze.
+	{ BelowY = UNDERGROUND_BELOW_Y, Look = { Ambient = Color3.fromRGB(138, 140, 132), Exposure = 0.1, Density = 0.26, Haze = 1.2, Offset = 0, Color = Color3.fromRGB(214, 218, 208), Decay = Color3.fromRGB(150, 160, 150), Tint = Color3.fromRGB(255, 250, 240), Saturation = 0.05 } },
+	-- Sewer: dark old brick, murky green-brown haze, warm lamps.
+	{ BelowY = U.Junction.FloorY - 12, Look = { Ambient = Color3.fromRGB(70, 70, 60), Exposure = 0, Density = 0.36, Haze = 2, Offset = 0, Color = Color3.fromRGB(104, 106, 86), Decay = Color3.fromRGB(58, 60, 42), Tint = Color3.fromRGB(246, 240, 224), Saturation = -0.08 } },
 	-- Caverns: deep blue-violet, a little more colour for the crystals.
 	{ BelowY = U.Caverns.CeilingY + 6, Look = { Ambient = Color3.fromRGB(90, 88, 100), Exposure = 0, Density = 0.3, Haze = 1, Offset = 0, Color = Color3.fromRGB(120, 130, 150), Decay = Color3.fromRGB(70, 66, 100), Tint = Color3.fromRGB(240, 238, 255), Saturation = 0.25 } },
 	-- Deep Drainage: cold steel green-grey.
