@@ -1263,6 +1263,193 @@ local function royalPlunger(parent: Instance, position: Vector3)
 	return model
 end
 
+---------------------------------------------------------------------------
+-- The Bottom art pass: a golden vault. A glowing rose window, gold pipes
+-- and trim, lion-head spouts pouring golden water, chandeliers, a gold
+-- balcony and rune inlays in the floor.
+---------------------------------------------------------------------------
+
+local ROSE_DEG = 270
+local SPOUT_DEGS = { 30, 150 }
+
+local function goldPart(props: { [string]: any }): Part
+	props.Material = props.Material or Enum.Material.Foil
+	props.Reflectance = props.Reflectance or 0.18
+	props.Color = props.Color or C.VaultGold
+	local p = Build.Part(props :: any)
+	p:SetAttribute("NoDress", true)
+	return p
+end
+
+local function chandelier(parent: Instance, top: Vector3, hangY: number)
+	local model = folder("Chandelier", parent)
+	beam("Rod", top, Vector3.new(top.X, hangY + 4, top.Z), 0.6, C.VaultGoldDark, Enum.Material.Foil, model, true)
+	local ringR = 7
+	for k = 0, 11 do
+		local a0 = k / 12 * math.pi * 2
+		local a1 = (k + 1) / 12 * math.pi * 2
+		local p0 = Vector3.new(top.X + math.cos(a0) * ringR, hangY, top.Z + math.sin(a0) * ringR)
+		local p1 = Vector3.new(top.X + math.cos(a1) * ringR, hangY, top.Z + math.sin(a1) * ringR)
+		beam("Ring", p0, p1, 0.8, C.VaultGold, Enum.Material.Foil, model, true):SetAttribute("NoDress", true)
+		beam("Arm", Vector3.new(top.X, hangY + 4, top.Z), p0, 0.35, C.VaultGoldDark, Enum.Material.Foil, model, true):SetAttribute("NoDress", true)
+		if k % 2 == 0 then
+			local candle = Build.Part({ Name = "Candle", Size = Vector3.new(0.7, 1.8, 0.7), CFrame = CFrame.new(p0 + Vector3.new(0, 1.3, 0)), Color = Color3.fromRGB(250, 244, 230), Material = Enum.Material.SmoothPlastic, CanCollide = false, CastShadow = false, Parent = model })
+			candle:SetAttribute("NoDress", true)
+			local flame = Build.Part({ Name = "Flame", Shape = Enum.PartType.Ball, Size = Vector3.new(0.6, 0.9, 0.6), CFrame = CFrame.new(p0 + Vector3.new(0, 2.6, 0)), Color = C.Candle, Material = Enum.Material.Neon, CanCollide = false, CastShadow = false, Parent = model })
+			flame:SetAttribute("NoDress", true)
+		end
+	end
+	local hub = goldPart({ Name = "Hub", Shape = Enum.PartType.Ball, Size = Vector3.one * 3, CFrame = CFrame.new(top.X, hangY + 1, top.Z), CanCollide = false, CastShadow = false, Parent = model })
+	pointLight(hub, C.Candle, 40, 1.3)
+end
+
+local function dressBottom(model: Model, R: number, top: number, bottom: number)
+	local vaultA = math.rad(VAULT_DEG)
+	local dress = folder("GoldVault", model)
+
+	-- Gold trim round the top and bottom of the wall.
+	for _, y in { bottom + 1.5, top - 2 } do
+		local t = Build.Tube("GoldTrim", CFrame.new(CX, y, CZ), R - 1.2, 3, 1.2, 60, C.VaultGold, dress, {
+			Material = Enum.Material.Foil,
+			Reflectance = 0.18,
+			CastShadow = false,
+			Skip = function(a: number): boolean
+				return y < bottom + VAULT_H and angleGap(a, vaultA) < math.rad(12)
+			end,
+		})
+		for _, d in t:GetDescendants() do
+			if d:IsA("BasePart") then
+				d:SetAttribute("NoDress", true)
+			end
+		end
+	end
+
+	-- The rose window, glowing warm, with gold tracery.
+	do
+		local rose = folder("RoseWindow", dress)
+		local a = math.rad(ROSE_DEG)
+		local outward = Vector3.new(math.cos(a), 0, math.sin(a))
+		local side = Vector3.new(-outward.Z, 0, outward.X)
+		local ringR = 19
+		local centre = Vector3.new(CX, bottom + 40, CZ) + outward * (R - 1.5)
+		local glass = Build.Part({ Name = "Glass", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.6, ringR * 2, ringR * 2), CFrame = CFrame.lookAt(centre + outward * 0.8, centre + outward * 2) * CFrame.Angles(0, math.pi / 2, 0), Color = C.RoseGlass, Material = Enum.Material.Neon, CanCollide = false, CastShadow = false, Parent = rose })
+		glass:SetAttribute("NoDress", true)
+		local inner = Build.Part({ Name = "GlassInner", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.7, ringR * 0.8, ringR * 0.8), CFrame = CFrame.lookAt(centre + outward * 0.6, centre + outward * 2) * CFrame.Angles(0, math.pi / 2, 0), Color = C.RoseGlassAlt, Material = Enum.Material.Neon, CanCollide = false, CastShadow = false, Parent = rose })
+		inner:SetAttribute("NoDress", true)
+		local function onRose(t: number, r: number): Vector3
+			return centre + side * math.cos(t) * r + Vector3.yAxis * math.sin(t) * r
+		end
+		-- Outer frame and inner ring.
+		for _, spec in { { ringR + 1.2, 2.4, 28 }, { ringR * 0.42, 1.2, 16 } } do
+			local r, thick, n = spec[1], spec[2], spec[3]
+			for k = 0, n - 1 do
+				local p0 = onRose(k / n * math.pi * 2, r)
+				local p1 = onRose((k + 1) / n * math.pi * 2, r)
+				goldPart({ Name = "Frame", Size = Vector3.new(thick, thick, (p1 - p0).Magnitude + thick * 0.5), CFrame = CFrame.lookAt((p0 + p1) / 2, p1), CanCollide = false, CastShadow = false, Parent = rose })
+			end
+		end
+		-- Spokes and petal rosettes.
+		for k = 0, 11 do
+			local t = k / 12 * math.pi * 2
+			local p0 = onRose(t, ringR * 0.42)
+			local p1 = onRose(t, ringR)
+			goldPart({ Name = "Spoke", Size = Vector3.new(0.9, 0.9, (p1 - p0).Magnitude), CFrame = CFrame.lookAt((p0 + p1) / 2, p1), CanCollide = false, CastShadow = false, Parent = rose })
+			local petal = onRose(t + math.pi / 12, ringR * 0.72)
+			goldPart({ Name = "Petal", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.5, 4.2, 4.2), CFrame = CFrame.lookAt(petal - outward * 0.2, petal + outward) * CFrame.Angles(0, math.pi / 2, 0), Color = C.VaultGoldDark, CanCollide = false, CastShadow = false, Parent = rose })
+		end
+		goldPart({ Name = "Boss", Shape = Enum.PartType.Ball, Size = Vector3.one * 3, CFrame = CFrame.new(centre - outward * 0.6), CanCollide = false, CastShadow = false, Parent = rose })
+		local glow = anchor("RoseGlow", centre - outward * 10, rose)
+		pointLight(glow, C.RoseGlass, 70, 1.6)
+		Fx.LightShaft(rose, centre - outward * 1, Vector3.new(CX, bottom + 4, CZ) + outward * 20, ringR * 1.4, ringR * 2.4, C.RoseGlass, 0.35)
+		-- A gold balcony under it.
+		local balcony = Vector3.new(CX, bottom + 20, CZ) + outward * (R - 5)
+		Build.Part({ Name = "Balcony", Size = Vector3.new(ringR * 2 + 6, 2, 8), CFrame = CFrame.lookAt(balcony, balcony + outward), Color = C.AncientDark, Material = STONE, Parent = rose })
+		local edge0 = balcony - outward * 3.6 - side * (ringR + 3) + Vector3.new(0, 1, 0)
+		local edge1 = balcony - outward * 3.6 + side * (ringR + 3) + Vector3.new(0, 1, 0)
+		Build.Railing(edge0, edge1, 4, C.VaultGold, rose, { Spacing = 2.2, Thickness = 0.5, Material = Enum.Material.Foil, Solid = false })
+		for _, d in rose:GetDescendants() do
+			if d:IsA("BasePart") and d.Material == Enum.Material.Foil then
+				d:SetAttribute("NoDress", true)
+				d.Reflectance = 0.18
+			end
+		end
+	end
+
+	-- Gold pipes up the walls, with flanges.
+	for _, deg in { 0, 60, 120, 180, 225, 315 } do
+		local p = onCircle(deg, R - 2.5, (top + bottom) / 2)
+		goldPart({ Name = "GoldPipe", Shape = Enum.PartType.Cylinder, Size = Vector3.new(top - bottom, 5, 5), CFrame = CFrame.new(p) * CFrame.Angles(0, 0, math.pi / 2), Color = C.VaultGoldDark, CastShadow = false, Parent = dress })
+		for y = bottom + 8, top - 6, 14 do
+			goldPart({ Name = "Flange", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.2, 6.4, 6.4), CFrame = CFrame.new(p.X, y, p.Z) * CFrame.Angles(0, 0, math.pi / 2), CastShadow = false, Parent = dress })
+		end
+	end
+
+	-- Lion-head spouts pouring golden water.
+	for _, deg in SPOUT_DEGS do
+		local a = math.rad(deg)
+		local outward = Vector3.new(math.cos(a), 0, math.sin(a))
+		local y = bottom + 26
+		local head = Vector3.new(CX, y, CZ) + outward * (R - 3)
+		local face = CFrame.lookAt(head, head - outward)
+		local spout = folder("LionSpout", dress)
+		goldPart({ Name = "Mane", Shape = Enum.PartType.Cylinder, Size = Vector3.new(2, 11, 11), CFrame = face * CFrame.Angles(0, math.pi / 2, 0), Color = C.VaultGoldDark, Parent = spout })
+		goldPart({ Name = "Face", Size = Vector3.new(6, 6.5, 3), CFrame = face * CFrame.new(0, 0, -1.6), Parent = spout })
+		goldPart({ Name = "Snout", Size = Vector3.new(3.2, 2.6, 2.4), CFrame = face * CFrame.new(0, -1.2, -3.6), Parent = spout })
+		for _, sx in { -1.5, 1.5 } do
+			local eye = Build.Part({ Name = "Eye", Size = Vector3.new(1, 0.6, 0.3), CFrame = face * CFrame.new(sx, 1.4, -3.2), Color = C.Rune, Material = Enum.Material.Neon, CanCollide = false, Parent = spout })
+			eye:SetAttribute("NoDress", true)
+		end
+		for _, sx in { -3.6, 3.6 } do
+			goldPart({ Name = "Ear", Size = Vector3.new(2, 2, 1.2), CFrame = face * CFrame.new(sx, 3.2, -1) * CFrame.Angles(0, 0, math.rad(45)), Parent = spout })
+		end
+		-- The golden stream.
+		local mouth = (face * CFrame.new(0, -2.8, -4.8)).Position
+		local fall = mouth.Y - bottom
+		local mid = mouth - Vector3.new(0, fall / 2, 0) - outward * 1.5
+		local stream = Build.Part({ Name = "Pour", Size = Vector3.new(2.4, fall, 1.4), CFrame = CFrame.lookAt(mid, mid + outward), Color = C.GoldPour, Material = Enum.Material.Neon, Transparency = 0.35, CanCollide = false, CastShadow = false, Parent = spout })
+		stream.CanQuery = false
+		stream:SetAttribute("NoDress", true)
+		local splash = anchor("PourSplash", Vector3.new(mid.X, bottom, mid.Z), spout)
+		splash.Size = Vector3.new(4, 0.2, 4)
+		splash:SetAttribute("FollowWater", true)
+		splash:SetAttribute("FloorY", bottom)
+		splash:SetAttribute("TopY", mouth.Y)
+		Fx.Steam(splash, 4, 3)
+		-- A basin under it.
+		local basin = Vector3.new(mid.X, bottom + 1.5, mid.Z)
+		Build.Part({ Name = "Basin", Shape = Enum.PartType.Cylinder, Size = Vector3.new(3, 10, 10), CFrame = CFrame.new(basin) * CFrame.Angles(0, 0, math.pi / 2), Color = C.AncientDark, Material = STONE, Parent = spout })
+		local pool = Build.Part({ Name = "Pool", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 8.4, 8.4), CFrame = CFrame.new(basin + Vector3.new(0, 1.4, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color = C.GoldPour, Material = Enum.Material.Neon, Transparency = 0.3, CanCollide = false, Parent = spout })
+		pool:SetAttribute("NoDress", true)
+		pointLight(pool, C.GoldPour, 18, 0.8)
+	end
+
+	-- Chandeliers hanging from the roof.
+	for _, deg in { 30, 150, 270 } do
+		chandelier(dress, onCircle(deg, 56, top), top - 18)
+	end
+
+	-- Rune inlays round the drain circle.
+	for k = 0, 23 do
+		local t = k / 24 * math.pi * 2
+		local p = Vector3.new(CX + math.cos(t) * 50, bottom + 0.08, CZ + math.sin(t) * 50)
+		local rune = Build.Part({ Name = "FloorRune", Size = Vector3.new(if k % 3 == 0 then 3 else 1.4, 0.15, if k % 3 == 0 then 1.4 else 3), CFrame = CFrame.new(p) * CFrame.Angles(0, -t, 0), Color = C.Rune, Material = Enum.Material.Neon, CanCollide = false, CastShadow = false, Parent = dress })
+		rune:SetAttribute("NoDress", true)
+		rune.CanQuery = false
+	end
+	local inlay = Build.Tube("GoldInlay", CFrame.new(CX, bottom + 0.06, CZ), 56, 0.12, 1.2, 60, C.VaultGold, dress, { Material = Enum.Material.Foil, CanCollide = false, CastShadow = false })
+	for _, d in inlay:GetDescendants() do
+		if d:IsA("BasePart") then
+			d:SetAttribute("NoDress", true)
+			d.CanQuery = false
+		end
+	end
+
+	-- Gold sparkle drifting in the air.
+	local motes = anchor("GoldMotes", Vector3.new(CX, (top + bottom) / 2, CZ), dress)
+	motes.Size = Vector3.new(R * 1.6, top - bottom - 10, R * 1.6)
+	Fx.Dust(motes, C.Rune, 30)
+end
+
 local function buildBottom(parent: Instance): Model
 	local K = U.Bottom
 	local R, top, bottom = K.Radius, K.CeilingY, K.FloorY
@@ -1474,6 +1661,8 @@ local function buildBottom(parent: Instance): Model
 		local p = onCircle(270, R - 1, top - 14)
 		Build.Sign("THE BOTTOM \u{2022} LEVEL 6", facingCenter(p), Vector2.new(30, 6), C.AncientDark, C.Rune, model)
 	end
+
+	dressBottom(model, R, top, bottom)
 	return model
 end
 

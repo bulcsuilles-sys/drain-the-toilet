@@ -181,17 +181,24 @@ Style.Colors = {
 
 	-- Stage 6, The Bottom: an ancient porcelain temple, glowing gold runes,
 	-- the Great Clog, and the Golden Throne.
-	Ancient = Color3.fromRGB(214, 204, 182),
-	AncientAlt = Color3.fromRGB(190, 180, 160),
-	AncientDark = Color3.fromRGB(140, 130, 112),
+	Ancient = Color3.fromRGB(214, 190, 146),
+	AncientAlt = Color3.fromRGB(196, 170, 128),
+	AncientDark = Color3.fromRGB(138, 110, 76),
 	Rune = Color3.fromRGB(255, 200, 90),
 	ClogDark = Color3.fromRGB(70, 56, 42),
 	ClogHair = Color3.fromRGB(104, 90, 70),
 	ClogWipe = Color3.fromRGB(220, 214, 196),
 	Throne = Color3.fromRGB(255, 196, 60),
-	BottomWater = Color3.fromRGB(96, 84, 60),
-	BottomWaterDeep = Color3.fromRGB(44, 36, 24),
-	BottomFoam = Color3.fromRGB(220, 200, 150),
+	BottomWater = Color3.fromRGB(176, 138, 58),
+	BottomWaterDeep = Color3.fromRGB(96, 68, 26),
+	BottomFoam = Color3.fromRGB(255, 232, 160),
+	-- The Bottom art pass: a golden vault.
+	VaultGold = Color3.fromRGB(232, 178, 66),
+	VaultGoldDark = Color3.fromRGB(170, 116, 34),
+	RoseGlass = Color3.fromRGB(255, 196, 110),
+	RoseGlassAlt = Color3.fromRGB(255, 150, 70),
+	Candle = Color3.fromRGB(255, 214, 140),
+	GoldPour = Color3.fromRGB(255, 210, 120),
 }
 
 Style.Materials = {

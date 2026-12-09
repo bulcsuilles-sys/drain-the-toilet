@@ -45,10 +45,10 @@ local LOOKS: { { BelowY: number, Look: Look } } = {
 	{ BelowY = U.Junction.FloorY - 12, Look = { Ambient = Color3.fromRGB(84, 80, 70), Exposure = 0, Density = 0.28, Haze = 1.1, Offset = 0, Color = Color3.fromRGB(104, 106, 86), Decay = Color3.fromRGB(58, 60, 42), Tint = Color3.fromRGB(246, 240, 224), Saturation = -0.08 } },
 	-- Caverns: deep blue-violet, a little more colour for the crystals.
 	{ BelowY = U.Caverns.CeilingY + 6, Look = { Ambient = Color3.fromRGB(90, 88, 100), Exposure = 0, Density = 0.3, Haze = 1, Offset = 0, Color = Color3.fromRGB(120, 130, 150), Decay = Color3.fromRGB(70, 66, 100), Tint = Color3.fromRGB(240, 238, 255), Saturation = 0.25 } },
-	-- Deep Drainage: cold steel green-grey.
-	{ BelowY = U.Deep.CeilingY + 6, Look = { Ambient = Color3.fromRGB(84, 90, 92), Exposure = 0, Density = 0.4, Haze = 2, Offset = 0, Color = Color3.fromRGB(120, 144, 140), Decay = Color3.fromRGB(60, 76, 74), Tint = Color3.fromRGB(230, 240, 238), Saturation = -0.05 } },
+	-- Deep Drainage: grim, rusty, smoky.
+	{ BelowY = U.Deep.CeilingY + 6, Look = { Ambient = Color3.fromRGB(70, 66, 62), Exposure = 0, Density = 0.38, Haze = 1.8, Offset = 0, Color = Color3.fromRGB(116, 108, 98), Decay = Color3.fromRGB(70, 50, 38), Tint = Color3.fromRGB(242, 228, 214), Saturation = -0.12 } },
 	-- The Bottom: warm, golden and mysterious.
-	{ BelowY = U.Bottom.CeilingY + 6, Look = { Ambient = Color3.fromRGB(110, 98, 84), Exposure = 0.1, Density = 0.32, Haze = 1.6, Offset = 0, Color = Color3.fromRGB(196, 168, 120), Decay = Color3.fromRGB(110, 80, 50), Tint = Color3.fromRGB(255, 242, 222), Saturation = 0.12 } },
+	{ BelowY = U.Bottom.CeilingY + 6, Look = { Ambient = Color3.fromRGB(120, 100, 72), Exposure = 0.1, Density = 0.3, Haze = 1.4, Offset = 0, Color = Color3.fromRGB(222, 182, 112), Decay = Color3.fromRGB(140, 92, 40), Tint = Color3.fromRGB(255, 238, 206), Saturation = 0.15 } },
 }
 
 local function lookFor(y: number, base: Look): Look
@@ -90,6 +90,38 @@ function AmbienceController.Start()
 	local now: Look = table.clone(base)
 
 	task.delay(2, findScrollers)
+
+	-- Warning lights the server marked with a Blink period flash on and off.
+	local blinkers: { BasePart } = {}
+	local function checkBlink(d: Instance)
+		if d:IsA("BasePart") and d:GetAttribute("Blink") then
+			table.insert(blinkers, d)
+		end
+	end
+	task.delay(2, function()
+		for _, d in workspace:GetDescendants() do
+			checkBlink(d)
+		end
+		workspace.DescendantAdded:Connect(checkBlink)
+		while true do
+			local now = os.clock()
+			for i = #blinkers, 1, -1 do
+				local part = blinkers[i]
+				if not part.Parent then
+					table.remove(blinkers, i)
+					continue
+				end
+				local period = part:GetAttribute("Blink") :: number
+				local on = (now % period) < period * 0.55
+				part.Transparency = if on then 0 else 0.7
+				local light = part:FindFirstChildWhichIsA("Light")
+				if light then
+					light.Enabled = on
+				end
+			end
+			task.wait(0.1)
+		end
+	end)
 	workspace.DescendantAdded:Connect(function(d)
 		if d:IsA("Texture") then
 			task.defer(function()
