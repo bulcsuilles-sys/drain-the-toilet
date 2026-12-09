@@ -141,6 +141,21 @@ Style.Colors = {
 	CaveWaterDeep = Color3.fromRGB(12, 50, 64),
 	CaveFoam = Color3.fromRGB(170, 236, 240),
 	Waterfall = Color3.fromRGB(150, 220, 236),
+	-- Caverns art pass: ancient ruins, ferns, vines, rope bridge, portal.
+	RuinStone = Color3.fromRGB(158, 150, 132),
+	RuinStoneAlt = Color3.fromRGB(140, 133, 118),
+	RuinStoneDark = Color3.fromRGB(110, 104, 94),
+	RuinMoss = Color3.fromRGB(74, 116, 66),
+	Fern = Color3.fromRGB(62, 122, 66),
+	FernLight = Color3.fromRGB(104, 164, 92),
+	Vine = Color3.fromRGB(52, 96, 62),
+	VineGlow = Color3.fromRGB(120, 255, 190),
+	Rope = Color3.fromRGB(170, 140, 98),
+	Plank = Color3.fromRGB(122, 90, 62),
+	PlankDark = Color3.fromRGB(92, 68, 48),
+	PortalVoid = Color3.fromRGB(26, 18, 44),
+	PortalRune = Color3.fromRGB(190, 140, 255),
+	CaveMist = Color3.fromRGB(176, 196, 220),
 
 	-- Stage 5, Deep Drainage: riveted dark steel, huge green-grey pipes,
 	-- red warning lights, cold blue work lamps.
