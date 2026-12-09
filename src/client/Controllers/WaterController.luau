@@ -43,6 +43,10 @@ local foamParts: { Part } = {}
 local duckParts: { Part } = {}
 local duckOffsets: { CFrame } = {}
 
+-- Junk floating in the murky underground water: barrels, tyres, a pallet.
+type Floater = { Parts: { Part }, Offsets: { CFrame }, Base: { number }, Slot: number, Spin: number }
+local floaters: { Floater } = {}
+
 local currentY = Config.Stages[1].TopY
 local rotation = 0
 local swirlBoost = 0
@@ -101,6 +105,49 @@ local function buildDuck()
 	add("ShineR", Vector3.new(0.5, 0.5, 0.4), CFrame.new(1.8, 7.95, -6.75), C.EyeShine)
 end
 
+local function buildFloaters()
+	local function floater(parts: { { any } }): Floater
+		local f: Floater = { Parts = {}, Offsets = {}, Base = {}, Slot = #floaters + 1, Spin = (math.random() - 0.5) * 0.4 }
+		for _, spec in parts do
+			local part = newPart("Junk", spec[1], spec[3], 0, spec[5])
+			part.Size = spec[2]
+			part.CastShadow = true
+			table.insert(f.Parts, part)
+			table.insert(f.Offsets, spec[4])
+			table.insert(f.Base, 0)
+		end
+		table.insert(floaters, f)
+		return f
+	end
+	local CYL = Enum.PartType.Cylinder
+	local BLOCK = Enum.PartType.Block
+	local metal = Enum.Material.Metal
+	for _, color in { C.BarrelRust, C.BarrelBlue, C.BarrelRust } do
+		floater({
+			{ CYL, Vector3.new(6.4, 5, 5), color, CFrame.new(0, 0.6, 0), metal },
+			{ CYL, Vector3.new(0.8, 5.2, 5.2), C.BarrelBand, CFrame.new(-1.6, 0.6, 0), metal },
+			{ CYL, Vector3.new(0.8, 5.2, 5.2), C.BarrelBand, CFrame.new(1.6, 0.6, 0), metal },
+		})
+	end
+	for _ = 1, 2 do
+		local ring = {}
+		for k = 0, 11 do
+			local a = k / 12 * math.pi * 2
+			table.insert(ring, { CYL, Vector3.new(1.8, 2.2, 2.2), C.Tyre, CFrame.new(math.cos(a) * 3, 0.3, math.sin(a) * 3) * CFrame.Angles(0, -a, 0), Enum.Material.SmoothPlastic })
+		end
+		floater(ring)
+	end
+	local wood = Color3.fromRGB(168, 140, 104)
+	floater({
+		{ BLOCK, Vector3.new(10, 0.6, 2.4), wood, CFrame.new(0, 0.9, -3.4), Enum.Material.WoodPlanks },
+		{ BLOCK, Vector3.new(10, 0.6, 2.4), wood, CFrame.new(0, 0.9, 0), Enum.Material.WoodPlanks },
+		{ BLOCK, Vector3.new(10, 0.6, 2.4), wood, CFrame.new(0, 0.9, 3.4), Enum.Material.WoodPlanks },
+		{ BLOCK, Vector3.new(1, 1, 9.6), wood:Lerp(Color3.new(0, 0, 0), 0.2), CFrame.new(-4, 0.2, 0), Enum.Material.WoodPlanks },
+		{ BLOCK, Vector3.new(1, 1, 9.6), wood:Lerp(Color3.new(0, 0, 0), 0.2), CFrame.new(4, 0.2, 0), Enum.Material.WoodPlanks },
+	})
+	floater({ { BLOCK, Vector3.new(4.4, 4, 4.4), C.Cardboard, CFrame.new(0, 0.8, 0) * CFrame.Angles(0.2, 0.4, 0.1), Enum.Material.SmoothPlastic } })
+end
+
 local function build()
 	local old = workspace:FindFirstChild("LocalWater")
 	if old then
@@ -132,6 +179,7 @@ local function build()
 		table.insert(foamParts, newPart("EdgeFoam", Enum.PartType.Block, C.Foam, 0.15))
 	end
 	buildDuck()
+	buildFloaters()
 end
 
 local function disk(part: Part, y: number, radius: number, thickness: number)
@@ -169,6 +217,14 @@ local currentZone = ""
 
 local function applyZone(zone: DrainMath.Zone)
 	currentZone = zone.Name
+	-- Junk only floats in the big underground rooms, not in the bowl or
+	-- the narrow pipes.
+	local junk = zone.Name == "Junction" or zone.Name == "Sewer"
+	for _, f in floaters do
+		for _, part in f.Parts do
+			part.Transparency = if junk then 0 else 1
+		end
+	end
 	local colors = ZONE_COLORS[zone.Name] or ZONE_COLORS.Bowl
 	surface.Color = colors[1]
 	deep.Color = colors[2]
@@ -235,6 +291,17 @@ local function placeRound(zone: DrainMath.Zone, y: number, resize: boolean)
 	local duckR = radius * 0.5
 	local duckPos = Vector3.new(CENTER.X + math.cos(duckAngle) * duckR, y + 1.6 + math.sin(clock * 1.7) * 0.35, CENTER.Z + math.sin(duckAngle) * duckR)
 	local heading = Vector3.new(-math.sin(duckAngle), 0, math.cos(duckAngle))
+	-- Junk drifts round more slowly than the duck, at different distances.
+	for i, f in floaters do
+		local a = (i / #floaters) * math.pi * 2 + rotation * 0.45
+		local r = radius * (0.35 + 0.45 * ((i * 0.618) % 1))
+		local pos = Vector3.new(CENTER.X + math.cos(a) * r, y + math.sin(clock * 1.4 + i) * 0.25, CENTER.Z + math.sin(a) * r)
+		local cf = CFrame.new(pos) * CFrame.Angles(math.sin(clock * 0.9 + i) * 0.06, clock * f.Spin + i, math.sin(clock * 1.1 + i) * 0.06)
+		for k, part in f.Parts do
+			table.insert(bulkParts, part)
+			table.insert(bulkCFrames, cf * f.Offsets[k])
+		end
+	end
 	return CFrame.lookAt(duckPos, duckPos + heading)
 end
 
@@ -295,6 +362,17 @@ local function placeTunnel(zone: DrainMath.Zone, y: number, resize: boolean)
 	-- vortex parts are hidden in the tunnel; park them on the surface
 	vortexOuter.CFrame = CFrame.new(duckPos)
 	vortexInner.CFrame = CFrame.new(duckPos)
+	-- Junk floats downstream and wraps round to the start.
+	for i, f in floaters do
+		local u = ((i / #floaters) + clock * FLOW_SPEED * 0.4 / length) % 1
+		local x = zone.MinX + 8 + u * (length - 16)
+		local z = CENTER.Z + (((i * 0.618) % 1) * 2 - 1) * (halfZ - 6)
+		local cf = CFrame.new(x, y + math.sin(clock * 1.4 + i) * 0.25, z) * CFrame.Angles(math.sin(clock * 0.9 + i) * 0.06, clock * f.Spin + i, math.sin(clock * 1.1 + i) * 0.06)
+		for k, part in f.Parts do
+			table.insert(bulkParts, part)
+			table.insert(bulkCFrames, cf * f.Offsets[k])
+		end
+	end
 	return CFrame.lookAt(duckPos, duckPos + Vector3.new(dir, 0, 0))
 end
 

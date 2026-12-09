@@ -1,7 +1,8 @@
 --!strict
 -- Small touches that depend on where the camera is:
---   * underground, exposure comes down a touch (the lamps are close to the
---     walls and would wash the colours out) and the outdoor haze thins out
+--   * underground, the air turns hazy and cool blue-teal (the bathroom's
+--     sunny haze fades out), and exposure dips a little so the lamps don't
+--     wash the colours out
 --   * textures marked with the attribute ScrollTexture (like the water
 --     pouring out of pipes) scroll downwards so they look like they flow
 
@@ -13,7 +14,18 @@ local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 local AmbienceController = {}
 
 local UNDERGROUND_BELOW_Y = Config.World.FloorY - 20
-local UNDERGROUND_EXPOSURE = -0.2
+
+-- What the air looks like underground.
+local UNDER = {
+	Exposure = -0.1,
+	Density = 0.4,
+	Haze = 2.2,
+	Offset = 0,
+	Color = Color3.fromRGB(128, 170, 178),
+	Decay = Color3.fromRGB(64, 96, 106),
+	Tint = Color3.fromRGB(214, 234, 240),
+	Saturation = 0.02,
+}
 
 local scrollers: { [Texture]: number } = {}
 local blend = 0
@@ -27,10 +39,19 @@ local function findScrollers()
 end
 
 function AmbienceController.Start()
-	local baseExposure = Lighting.ExposureCompensation
-	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
-	local baseDensity = atmosphere and atmosphere.Density or 0
-	local baseHaze = atmosphere and atmosphere.Haze or 0
+	-- Wait for the server's lighting to arrive, then remember it.
+	local atmosphere = Lighting:WaitForChild("DTT_Atmosphere", 10) :: Atmosphere?
+	local color = Lighting:WaitForChild("DTT_Color", 10) :: ColorCorrectionEffect?
+	local base = {
+		Exposure = Lighting.ExposureCompensation,
+		Density = if atmosphere then atmosphere.Density else 0,
+		Haze = if atmosphere then atmosphere.Haze else 0,
+		Offset = if atmosphere then atmosphere.Offset else 0,
+		Color = if atmosphere then atmosphere.Color else UNDER.Color,
+		Decay = if atmosphere then atmosphere.Decay else UNDER.Decay,
+		Tint = if color then color.TintColor else Color3.new(1, 1, 1),
+		Saturation = if color then color.Saturation else 0,
+	}
 
 	task.delay(2, findScrollers)
 	workspace.DescendantAdded:Connect(function(d)
@@ -43,14 +64,26 @@ function AmbienceController.Start()
 		end
 	end)
 
+	local lastBlend = -1
 	RunService.RenderStepped:Connect(function(dt)
 		local camera = workspace.CurrentCamera
 		local under = camera and camera.CFrame.Position.Y < UNDERGROUND_BELOW_Y
 		blend += ((if under then 1 else 0) - blend) * (1 - math.exp(-3 * dt))
-		Lighting.ExposureCompensation = baseExposure + UNDERGROUND_EXPOSURE * blend
-		if atmosphere then
-			atmosphere.Density = baseDensity * (1 - 0.8 * blend)
-			atmosphere.Haze = baseHaze * (1 - blend)
+		if math.abs(blend - lastBlend) > 0.002 then
+			lastBlend = blend
+			local t = blend
+			Lighting.ExposureCompensation = base.Exposure + (UNDER.Exposure - base.Exposure) * t
+			if atmosphere then
+				atmosphere.Density = base.Density + (UNDER.Density - base.Density) * t
+				atmosphere.Haze = base.Haze + (UNDER.Haze - base.Haze) * t
+				atmosphere.Offset = base.Offset + (UNDER.Offset - base.Offset) * t
+				atmosphere.Color = base.Color:Lerp(UNDER.Color, t)
+				atmosphere.Decay = base.Decay:Lerp(UNDER.Decay, t)
+			end
+			if color then
+				color.TintColor = base.Tint:Lerp(UNDER.Tint, t)
+				color.Saturation = base.Saturation + (UNDER.Saturation - base.Saturation) * t
+			end
 		end
 		for texture, speed in scrollers do
 			if texture.Parent then

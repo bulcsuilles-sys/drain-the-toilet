@@ -121,15 +121,15 @@ local function buildWallPipe(parent: Instance, spec: PipeSpec)
 	local center = Vector3.new(CX, spec.Y, CZ) + outward * mid
 	local cf = axisCFrame(center, outward)
 	local length = backR - mouthR
-	Build.Tube("Body", cf, spec.Radius, length, 1.6, 20, spec.Color, model, { Reflectance = 0.05 })
+	Build.Tube("Body", cf, spec.Radius, length, 1.6, 20, spec.Color, model, { Material = Enum.Material.Metal })
 
 	-- Chunky flange at the mouth, and one where it meets the wall.
 	local mouthCF = axisCFrame(Vector3.new(CX, spec.Y, CZ) + outward * (mouthR + 1.2), outward)
-	Build.Tube("MouthFlange", mouthCF, spec.Radius + 1.4, 2.4, 2.4, 20, spec.Color:Lerp(Color3.new(1, 1, 1), 0.18), model)
+	Build.Tube("MouthFlange", mouthCF, spec.Radius + 1.4, 2.4, 2.4, 20, spec.Color:Lerp(Color3.new(1, 1, 1), 0.12), model, { Material = Enum.Material.Metal })
 	Build.BoltRing(mouthCF * CFrame.new(0, -1.3, 0), spec.Radius + 2.6, 8, 1.4, C.Bolt, model)
 	if spec.Jut > 3 then
 		local wallCF = axisCFrame(Vector3.new(CX, spec.Y, CZ) + outward * (J.Radius - 1.6), outward)
-		Build.Tube("WallFlange", wallCF, spec.Radius + 1.4, 3, 3, 20, spec.Color:Lerp(Color3.new(0, 0, 0), 0.15), model)
+		Build.Tube("WallFlange", wallCF, spec.Radius + 1.4, 3, 3, 20, spec.Color:Lerp(Color3.new(0, 0, 0), 0.15), model, { Material = Enum.Material.Metal })
 	end
 
 	-- Dark inside, so the open end reads as a deep pipe.
@@ -154,9 +154,9 @@ local function buildWallPipe(parent: Instance, spec: PipeSpec)
 			Name = "Pour",
 			Size = Vector3.new(spec.Radius * 1.1, fall, 2.2),
 			CFrame = CFrame.lookAt(lip - Vector3.new(0, fall / 2, 0), lip - Vector3.new(0, fall / 2, 0) + outward),
-			Color = Color3.fromRGB(150, 232, 240),
+			Color = C.PourWater,
 			Material = Enum.Material.Glass,
-			Transparency = 0.35,
+			Transparency = 0.3,
 			CanCollide = false,
 			CastShadow = false,
 			Parent = model,
@@ -173,66 +173,229 @@ local function buildWallPipe(parent: Instance, spec: PipeSpec)
 	end
 end
 
-local function buildCatwalk(parent: Instance)
-	local model = folder("Catwalk", parent)
-	local fromDeg, toDeg = 252, 330
-	local inner, outer = J.Radius - 15, J.Radius
-	local topY = SECRET_PIPE_Y - SECRET_PIPE_RADIUS
-	local steps = 14
+-- Thin dark railing along an arc of the Junction (posts and a top rail).
+local function arcRailing(parent: Instance, fromDeg: number, toDeg: number, radius: number, floorY: number, steps: number)
+	local stepDeg = (toDeg - fromDeg) / steps
+	for i = 0, steps do
+		local post = onCircle(fromDeg + i * stepDeg, radius, floorY + 2.6)
+		Build.Part({ Name = "Post", Size = Vector3.new(0.45, 5.2, 0.45), CFrame = CFrame.new(post), Color = C.Rail, Material = Enum.Material.Metal, Parent = parent })
+		if i < steps then
+			for _, h in { 5.2, 2.8 } do
+				local r0 = onCircle(fromDeg + i * stepDeg, radius, floorY + h)
+				local r1 = onCircle(fromDeg + (i + 1) * stepDeg, radius, floorY + h)
+				Build.Part({ Name = "Rail", Shape = Enum.PartType.Cylinder, Size = Vector3.new((r1 - r0).Magnitude + 0.3, 0.5, 0.5), CFrame = CFrame.lookAt((r0 + r1) / 2, r1) * CFrame.Angles(0, math.pi / 2, 0), Color = C.Rail, Material = Enum.Material.Metal, Parent = parent })
+			end
+		end
+	end
+end
+
+-- A concrete ledge hugging the Junction wall between two angles.
+local function arcLedge(parent: Instance, name: string, fromDeg: number, toDeg: number, depth: number, topY: number, thickness: number)
+	local model = folder(name, parent)
+	local inner, outer = J.Radius - depth, J.Radius + 1
+	local steps = math.max(4, math.floor((toDeg - fromDeg) / 5))
 	local stepDeg = (toDeg - fromDeg) / steps
 	for i = 0, steps - 1 do
 		local deg = fromDeg + (i + 0.5) * stepDeg
-		local p = onCircle(deg, (inner + outer) / 2, topY - 0.6)
-		local chord = 2 * math.pi * outer * (stepDeg / 360) * 1.04
-		Build.Part({
-			Name = "Deck",
-			Size = Vector3.new(chord, 1.2, outer - inner),
-			CFrame = CFrame.lookAt(p, Vector3.new(CX, p.Y, CZ)),
-			Color = C.Catwalk,
-			Material = M.Grate,
-			Parent = model,
-		})
-		-- Brackets underneath, every other step.
-		if i % 2 == 0 then
-			local b = onCircle(deg, outer - 3, topY - 4)
-			Build.Part({
-				Name = "Bracket",
-				Size = Vector3.new(1.2, 6, 5),
-				CFrame = CFrame.lookAt(b, Vector3.new(CX, b.Y, CZ)) * CFrame.Angles(math.rad(35), 0, 0),
-				Color = C.LampCage,
-				Material = Enum.Material.Metal,
-				Parent = model,
-			})
-		end
-		-- Railing posts along the inside edge.
-		local post = onCircle(deg, inner + 0.8, topY + 2.4)
-		Build.Part({
-			Name = "Post",
-			Size = Vector3.new(0.8, 4.8, 0.8),
-			CFrame = CFrame.new(post),
-			Color = C.PipeRed,
-			Material = Enum.Material.Metal,
-			Parent = model,
-		})
-		local r0 = onCircle(fromDeg + i * stepDeg, inner + 0.8, topY + 4.6)
-		local r1 = onCircle(fromDeg + (i + 1) * stepDeg, inner + 0.8, topY + 4.6)
-		Build.Part({
-			Name = "Rail",
-			Size = Vector3.new(0.9, 0.9, (r1 - r0).Magnitude + 0.6),
-			CFrame = CFrame.lookAt((r0 + r1) / 2, r1),
-			Color = C.PipeRed,
-			Material = Enum.Material.Metal,
-			Parent = model,
-		})
+		local p = onCircle(deg, (inner + outer) / 2, topY - thickness / 2)
+		local chord = 2 * math.pi * outer * (stepDeg / 360) * 1.05
+		Build.Part({ Name = "Deck", Size = Vector3.new(chord, thickness, outer - inner), CFrame = CFrame.lookAt(p, Vector3.new(CX, p.Y, CZ)), Color = C.ConcreteLedge, Material = M.Concrete, Parent = model })
 	end
-	-- A ladder up from the floor at the near end.
+	arcRailing(model, fromDeg + 1, toDeg - 1, inner + 0.6, topY, steps)
+	return model
+end
+
+-- A pipe that runs up the Junction wall from floor to ceiling, bowing out
+-- sideways around the big round window. `offset` is its sideways distance
+-- (along the wall) from the window's centre line, `bowTo` how far out it
+-- bends at the window's height.
+local function wallPipe(parent: Instance, centerDeg: number, offset: number, bowTo: number, centerY: number, radius: number, color: Color3)
+	local model = folder("WallPipe", parent)
+	local wallR = J.Radius - radius - 0.4
+	local span = 40
+	local function pointAt(y: number): Vector3
+		local b = 1 - math.clamp(math.abs(y - centerY) / span, 0, 1)
+		b = b * b * (3 - 2 * b)
+		local x = offset + (bowTo - offset) * b
+		return onCircle(centerDeg + math.deg(x / wallR), wallR, y)
+	end
+	local y = J.FloorY
+	local prev = pointAt(y)
+	local band = 0
+	while y < J.CeilingY do
+		y = math.min(y + 3, J.CeilingY)
+		local p = pointAt(y)
+		Build.Part({ Name = "Segment", Shape = Enum.PartType.Cylinder, Size = Vector3.new((p - prev).Magnitude + 0.15, radius * 2, radius * 2), CFrame = CFrame.lookAt((p + prev) / 2, p) * CFrame.Angles(0, math.pi / 2, 0), Color = color, Material = Enum.Material.Metal, Parent = model })
+		Build.Part({ Name = "Joint", Shape = Enum.PartType.Ball, Size = Vector3.one * radius * 2, CFrame = CFrame.new(p), Color = color, Material = Enum.Material.Metal, Parent = model })
+		band += 1
+		if band % 5 == 0 then
+			Build.Part({ Name = "Clamp", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.4, radius * 2 + 0.7, radius * 2 + 0.7), CFrame = CFrame.lookAt(p, p + (p - prev)) * CFrame.Angles(0, math.pi / 2, 0), Color = C.PipeBand, Material = Enum.Material.Metal, Parent = model })
+		end
+		prev = p
+	end
+end
+
+-- The big round barred window with warm light behind it.
+local PORTAL_DEG = 90
+local PORTAL_Y = -76
+local PORTAL_R = 18
+local function buildPortal(parent: Instance)
+	local model = folder("Portal", parent)
+	local a = math.rad(PORTAL_DEG)
+	local outward = Vector3.new(math.cos(a), 0, math.sin(a))
+	local side = Vector3.new(-math.sin(a), 0, math.cos(a))
+	local center = Vector3.new(CX, PORTAL_Y, CZ) + outward * J.Radius
+
+	-- Flat concrete face behind the wall's gap, with a round hole in it.
+	local plateR = 27
+	local face = center + outward * 1.5
+	for x = -plateR, plateR - 1.5, 1.5 do
+		local xm = x + 0.75
+		local h = if math.abs(xm) < PORTAL_R + 0.5 then math.sqrt((PORTAL_R + 0.5) ^ 2 - xm * xm) else 0
+		for _, sign in { 1, -1 } do
+			local y0, y1 = h, plateR
+			if y1 - y0 > 0.05 then
+				local mid = face + side * xm + Vector3.new(0, sign * (y0 + y1) / 2, 0)
+				Build.Part({ Name = "Face", Size = Vector3.new(1.55, y1 - y0, 2), CFrame = CFrame.lookAt(mid, mid + outward), Color = C.ConcreteWall, Material = M.Concrete, CastShadow = false, Parent = model })
+			end
+		end
+	end
+
+	-- Stepped concrete rims, like a porthole set deep in the wall.
+	Build.Tube("Rim1", axisCFrame(center - outward * 1, outward), PORTAL_R, 7, 2.6, 40, C.ConcreteLedge, model, { Material = M.Concrete })
+	Build.Tube("Rim2", axisCFrame(center - outward * 2.5, outward), PORTAL_R + 2.6, 2.6, 2.4, 40, C.ConcreteWallAlt, model, { Material = M.Concrete })
+	Build.Tube("Rim3", axisCFrame(center - outward * 1.8, outward), PORTAL_R + 5, 1.6, 1.8, 40, C.ConcreteWall, model, { Material = M.Concrete })
+
+	-- Bars.
+	local barsAt = center + outward * 1.5
+	for x = -PORTAL_R + 1.4, PORTAL_R - 1.4, 1.9 do
+		local h = math.sqrt(math.max(PORTAL_R * PORTAL_R - x * x, 0)) * 2
+		Build.Part({ Name = "Bar", Size = Vector3.new(0.45, h, 0.45), CFrame = CFrame.lookAt(barsAt + side * x, barsAt + side * x + outward), Color = C.Rail, Material = Enum.Material.Metal, Parent = model })
+	end
+	for _, y in { -8, 3 } do
+		local w = math.sqrt(PORTAL_R * PORTAL_R - y * y) * 2
+		Build.Part({ Name = "CrossBar", Size = Vector3.new(w, 0.7, 0.7), CFrame = CFrame.lookAt(barsAt + Vector3.new(0, y, 0), barsAt + Vector3.new(0, y, 0) + outward), Color = C.Rail, Material = Enum.Material.Metal, Parent = model })
+	end
+	-- A little barred door in the middle (a way on, one day).
+	for _, x in { -3.6, 3.6 } do
+		Build.Part({ Name = "DoorFrame", Size = Vector3.new(0.8, 14, 0.8), CFrame = CFrame.lookAt(barsAt + side * x + Vector3.new(0, -PORTAL_R + 7.5, 0), barsAt + side * x + Vector3.new(0, -PORTAL_R + 7.5, 0) + outward), Color = C.Rail, Material = Enum.Material.Metal, Parent = model })
+	end
+
+	-- The warm room beyond: a short tunnel, a lit back wall, hanging lamps.
+	local roomLen = 26
+	Build.Tube("Room", axisCFrame(center + outward * (1.5 + roomLen / 2), outward), PORTAL_R, roomLen, 2, 32, C.PortalRoom, model, { Material = M.Concrete, CastShadow = false })
+	local back = center + outward * (1.5 + roomLen)
+	Build.Part({ Name = "BackWall", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, PORTAL_R * 2 + 2, PORTAL_R * 2 + 2), CFrame = CFrame.lookAt(back, back + outward) * CFrame.Angles(0, math.pi / 2, 0), Color = C.PortalBack, Material = M.Concrete, Parent = model })
+	Build.Part({ Name = "RoomFloor", Size = Vector3.new(PORTAL_R * 1.6, 1, roomLen), CFrame = CFrame.lookAt(center + outward * (1.5 + roomLen / 2) - Vector3.new(0, PORTAL_R - 3, 0), center + outward * 100 - Vector3.new(0, PORTAL_R - 3, 0)), Color = C.PortalRoom, Material = M.Concrete, Parent = model })
+	for k, depth in { 8, 18 } do
+		local lampPos = center + outward * depth + Vector3.new(0, PORTAL_R - 5, 0) + side * (if k == 1 then -4 else 5)
+		Build.Part({ Name = "Cord", Size = Vector3.new(0.2, 4, 0.2), CFrame = CFrame.new(lampPos + Vector3.new(0, 2.6, 0)), Color = C.Rail, CanCollide = false, Parent = model })
+		Build.Part({ Name = "Shade", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.2, 3.4, 3.4), CFrame = CFrame.new(lampPos + Vector3.new(0, 0.6, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color = C.Rail, Material = Enum.Material.Metal, CanCollide = false, Parent = model })
+		Build.Part({ Name = "Bulb", Shape = Enum.PartType.Ball, Size = Vector3.one * 1.6, CFrame = CFrame.new(lampPos), Color = C.PortalGlow, Material = Enum.Material.Neon, CanCollide = false, CastShadow = false, Parent = model })
+	end
+	-- The glow that spills through the bars (with shadows, for the stripes).
+	local glow = Build.Part({ Name = "GlowSource", Size = Vector3.one, CFrame = CFrame.new(center + outward * 14), Color = C.PortalGlow, Transparency = 1, CanCollide = false, CastShadow = false, Parent = model })
+	local light = Instance.new("PointLight")
+	light.Color = C.PortalGlow
+	light.Range = 60
+	light.Brightness = 3
+	light.Shadows = true
+	light.Parent = glow
+	local fill = Instance.new("SurfaceLight")
+	fill.Face = Enum.NormalId.Front
+	fill.Color = C.PortalGlow
+	fill.Range = 20
+	fill.Brightness = 2
+	fill.Angle = 120
+	fill.Parent = Build.Part({ Name = "RoomLight", Size = Vector3.new(PORTAL_R, PORTAL_R, 0.2), CFrame = CFrame.lookAt(back - outward * 1, back - outward * 10), Color = C.PortalGlow, Transparency = 1, CanCollide = false, CastShadow = false, Parent = model })
+
+	-- Pipes bowing around the window, three on each side.
+	for _, spec in { { 13, 28, 2.6 }, { 19, 34.5, 3 }, { 26, 41.5, 3.4 } } do
+		for _, sign in { -1, 1 } do
+			wallPipe(model, PORTAL_DEG, sign * spec[1], sign * spec[2], PORTAL_Y, spec[3], C.PipeBlue)
+		end
+	end
+
+	-- Ledge in front of the window, with a ladder up from the floor.
+	local ledgeTop = PORTAL_Y - PORTAL_R - 1.5
+	local ledge = arcLedge(model, "PortalLedge", PORTAL_DEG - 32, PORTAL_DEG + 32, 13, ledgeTop, 3)
+	local ladderPos = onCircle(PORTAL_DEG + 36, J.Radius - 1.4, J.FloorY + (ledgeTop - J.FloorY) / 2)
+	local ladder = Instance.new("TrussPart")
+	ladder.Name = "Ladder"
+	ladder.Anchored = true
+	ladder.Size = Vector3.new(2, math.floor((ledgeTop - J.FloorY) / 2 + 0.5) * 2, 2)
+	ladder.CFrame = CFrame.lookAt(ladderPos, Vector3.new(CX, ladderPos.Y, CZ))
+	ladder.Color = C.Rail
+	ladder.Material = Enum.Material.Metal
+	ladder.Parent = ledge
+	-- A step up onto the ledge beside the ladder.
+	local step = onCircle(PORTAL_DEG + 33.5, J.Radius - 4, ledgeTop - 0.5)
+	Build.Part({ Name = "Step", Size = Vector3.new(4, 1, 6), CFrame = CFrame.lookAt(step, Vector3.new(CX, step.Y, CZ)), Color = C.ConcreteLedge, Material = M.Concrete, Parent = ledge })
+
+	-- Clutter on the ledge: an old tyre, barrels, a shelf of boxes.
+	local function onLedge(deg: number, r: number): CFrame
+		local p = onCircle(deg, r, ledgeTop)
+		return CFrame.lookAt(p, Vector3.new(CX, p.Y, CZ))
+	end
+	local tyre = onLedge(PORTAL_DEG - 14, J.Radius - 5)
+	Build.Torus("Tyre", tyre.Position + Vector3.new(0, 1.2, 0), 2.6, 1.2, 14, C.Tyre, ledge)
+	for i, spec in { { -22, C.BarrelRust }, { -26, C.BarrelBlue } } do
+		local cf = onLedge(PORTAL_DEG + spec[1] :: number, J.Radius - 4)
+		local barrel = Build.UprightCylinder("Barrel", cf.Position + Vector3.new(0, 3, 0), 2.4, 6, spec[2] :: Color3, ledge, Enum.Material.Metal)
+		barrel.CanCollide = true
+		Build.UprightCylinder("BarrelBand", cf.Position + Vector3.new(0, 3.6 - i * 0.3, 0), 2.5, 0.9, C.BarrelBand, ledge, Enum.Material.Metal)
+	end
+	do
+		local cf = onLedge(PORTAL_DEG + 22, J.Radius - 3.5)
+		for _, h in { 0.3, 4.3 } do
+			Build.Part({ Name = "Shelf", Size = Vector3.new(9, 0.4, 4), CFrame = cf * CFrame.new(0, h, 0), Color = C.Rail, Material = Enum.Material.Metal, Parent = ledge })
+		end
+		for _, x in { -4.3, 4.3 } do
+			for _, z in { -1.8, 1.8 } do
+				Build.Part({ Name = "Leg", Size = Vector3.new(0.3, 8.6, 0.3), CFrame = cf * CFrame.new(x, 4.3, z), Color = C.Rail, Material = Enum.Material.Metal, Parent = ledge })
+			end
+		end
+		Build.Part({ Name = "Box", Size = Vector3.new(4, 3, 3.2), CFrame = cf * CFrame.new(-2, 2, 0) * CFrame.Angles(0, 0.1, 0), Color = C.Cardboard, Parent = ledge })
+		Build.Part({ Name = "Box", Size = Vector3.new(3, 2.4, 3), CFrame = cf * CFrame.new(2.2, 5.7, 0) * CFrame.Angles(0, -0.15, 0), Color = C.Cardboard, Parent = ledge })
+		Build.Part({ Name = "Box", Size = Vector3.new(3.4, 2.4, 3), CFrame = cf * CFrame.new(-2, 5.7, 0.2), Color = C.Cardboard:Lerp(Color3.new(1, 1, 1), 0.3), Parent = ledge })
+	end
+end
+
+-- Staple rungs climbing the wall (decoration, like a service ladder).
+local function buildRungs(parent: Instance, deg: number)
+	local model = folder("Rungs", parent)
+	for y = J.FloorY + 4, J.CeilingY - 4, 3.2 do
+		local p = onCircle(deg, J.Radius - 1.2, y)
+		local cf = CFrame.lookAt(p, Vector3.new(CX, y, CZ))
+		Build.Part({ Name = "Rung", Size = Vector3.new(3, 0.35, 0.35), CFrame = cf, Color = C.Rail, Material = Enum.Material.Metal, Parent = model })
+		for _, x in { -1.4, 1.4 } do
+			Build.Part({ Name = "Leg", Size = Vector3.new(0.3, 0.3, 1.4), CFrame = cf * CFrame.new(x, 0, 0.6), Color = C.Rail, Material = Enum.Material.Metal, Parent = model })
+		end
+	end
+end
+
+local function buildCatwalk(parent: Instance)
+	local fromDeg, toDeg = 252, 330
+	local topY = SECRET_PIPE_Y - SECRET_PIPE_RADIUS
+	local model = arcLedge(parent, "Catwalk", fromDeg, toDeg, 15, topY, 1.2)
+	for _, d in model:GetChildren() do
+		if d.Name == "Deck" and d:IsA("BasePart") then
+			d.Material = M.Grate
+			d.Color = C.Rail:Lerp(C.ConcreteLedge, 0.4)
+		end
+	end
+	-- Brackets underneath.
+	for deg = fromDeg + 4, toDeg - 4, 10 do
+		local b = onCircle(deg, J.Radius - 3, topY - 4)
+		Build.Part({ Name = "Bracket", Size = Vector3.new(1, 6, 5), CFrame = CFrame.lookAt(b, Vector3.new(CX, b.Y, CZ)) * CFrame.Angles(math.rad(35), 0, 0), Color = C.Rail, Material = Enum.Material.Metal, Parent = model })
+	end
 	local ladderPos = onCircle(fromDeg - 2.5, J.Radius - 1.4, J.FloorY + (topY - J.FloorY) / 2)
 	local ladder = Instance.new("TrussPart")
 	ladder.Name = "Ladder"
 	ladder.Anchored = true
 	ladder.Size = Vector3.new(2, math.floor((topY - J.FloorY) / 2 + 0.5) * 2, 2)
 	ladder.CFrame = CFrame.lookAt(ladderPos, Vector3.new(CX, ladderPos.Y, CZ))
-	ladder.Color = C.Catwalk
+	ladder.Color = C.Rail
 	ladder.Material = Enum.Material.Metal
 	ladder.Parent = model
 end
@@ -241,137 +404,107 @@ local function buildJunction(parent: Instance): Model
 	local model = folder("PipeJunction", parent)
 	local height = J.CeilingY - J.FloorY
 
-	-- Tiled wall in bands, with a gap for the walk-in pipe.
+	-- Weathered concrete wall in bands, with gaps for the walk-in pipe and
+	-- the big window.
 	local bands = 8
 	local band = height / bands
-	local bandColors = { C.JunctionTileAlt, C.JunctionTile, C.JunctionTile, C.JunctionTileAlt, C.JunctionTile, C.JunctionTile, C.JunctionTileAlt, C.JunctionTile }
 	local secretA = math.rad(SECRET_PIPE_ANGLE)
+	local portalA = math.rad(PORTAL_DEG)
+	local function angleGap(a: number, b: number): number
+		return math.abs(((a - b + math.pi) % (math.pi * 2)) - math.pi)
+	end
 	for i = 0, bands - 1 do
 		local y0 = J.FloorY + i * band
 		local y1 = y0 + band
 		local hitsSecret = y1 > SECRET_PIPE_Y - SECRET_PIPE_RADIUS + 0.5 and y0 < SECRET_PIPE_Y + SECRET_PIPE_RADIUS + 1.6
-		Build.Tube("WallBand", CFrame.new(CX, (y0 + y1) / 2, CZ), J.Radius, band + 0.05, 4, 72, bandColors[i + 1], model, {
-			Skip = if hitsSecret
-				then function(a: number): boolean
-					local d = math.abs(((a - secretA + math.pi) % (math.pi * 2)) - math.pi)
-					return d < math.rad(6)
-				end
-				else nil,
-			CastShadow = false,
-		})
-	end
-	-- Orange trim stripes.
-	for _, y in { J.FloorY + 30, J.FloorY + 60 } do
-		Build.Tube("Trim", CFrame.new(CX, y, CZ), J.Radius - 0.7, 1.4, 0.8, 72, C.JunctionStripe, model, {
+		local hitsPortal = y1 > PORTAL_Y - 24 and y0 < PORTAL_Y + 24
+		Build.Tube("WallBand", CFrame.new(CX, (y0 + y1) / 2, CZ), J.Radius, band + 0.05, 4, 72, if i % 3 == 1 then C.ConcreteWallAlt else C.ConcreteWall, model, {
+			Material = M.Concrete,
 			Skip = function(a: number): boolean
-				local d = math.abs(((a - secretA + math.pi) % (math.pi * 2)) - math.pi)
-				return d < math.rad(8) and math.abs(y - SECRET_PIPE_Y) < 12
+				return (hitsSecret and angleGap(a, secretA) < math.rad(6)) or (hitsPortal and angleGap(a, portalA) < math.rad(17))
 			end,
 			CastShadow = false,
-			CanCollide = false,
 		})
 	end
-	-- Skirting where the wall meets the floor.
-	Build.Tube("Skirting", CFrame.new(CX, J.FloorY + 1, CZ), J.Radius - 1.2, 2, 1.2, 72, C.JunctionStripe, model, { CastShadow = false })
+	-- A darker damp band along the bottom, and a waterline stain.
+	Build.Tube("DampBand", CFrame.new(CX, J.FloorY + 5, CZ), J.Radius - 0.3, 10, 0.4, 72, C.ConcreteDark, model, {
+		Material = M.Concrete,
+		CanCollide = false,
+		CastShadow = false,
+		Skip = function(a: number): boolean
+			return angleGap(a, portalA) < math.rad(17)
+		end,
+	})
+	Build.Tube("Stain", CFrame.new(CX, J.CeilingY - 8, CZ), J.Radius - 0.3, 1.2, 0.4, 72, C.ConcreteDark, model, {
+		Material = M.Concrete,
+		CanCollide = false,
+		CastShadow = false,
+		Skip = function(a: number): boolean
+			return angleGap(a, portalA) < math.rad(19)
+		end,
+	})
 
-	-- Floor: concentric rings like a giant drain, grate in the middle.
+	-- Concrete floor in rings, the grate in the middle.
 	local floorCF = CFrame.new(CX, J.FloorY - 3, CZ)
 	Build.Annulus("FloorInner", floorCF, U.ShaftRadius, 30, 6, 28, C.JunctionFloorAlt, model, M.Concrete)
-	Build.Annulus("FloorMiddle", floorCF, 30, 56, 6, 44, C.JunctionFloor, model, M.Concrete)
-	Build.Annulus("FloorOuter", floorCF, 56, J.Radius + 4, 6, 60, C.JunctionFloorAlt, model, M.Concrete)
-	Build.Torus("GrateCollar", Vector3.new(CX, J.FloorY + 0.2, CZ), U.ShaftRadius + 2.2, 2, 32, C.JunctionStripe, model)
-	Build.Grate("JunctionGrate", Vector3.new(CX, J.FloorY + 0.9, CZ), U.ShaftRadius, C.Chrome, model)
+	Build.Annulus("FloorOuter", floorCF, 30, J.Radius + 4, 6, 60, C.JunctionFloor, model, M.Concrete)
+	Build.Torus("GrateCollar", Vector3.new(CX, J.FloorY + 0.2, CZ), U.ShaftRadius + 2.2, 2, 32, C.ConcreteLedge, model, M.Concrete)
+	Build.Grate("JunctionGrate", Vector3.new(CX, J.FloorY + 0.9, CZ), U.ShaftRadius, C.Rail:Lerp(C.Bolt, 0.4), model)
 
 	-- Ceiling with the drain pipe coming through.
-	Build.Annulus("Ceiling", CFrame.new(CX, J.CeilingY + 2, CZ), U.DrainPipeRadius, J.Radius + 4, 4, 60, C.Concrete, model, M.Concrete)
+	Build.Annulus("Ceiling", CFrame.new(CX, J.CeilingY + 2, CZ), U.DrainPipeRadius, J.Radius + 4, 4, 60, C.ConcreteDark, model, M.Concrete)
 	local flangeY = J.CeilingY - 1.6
-	Build.Tube("CeilingFlange", CFrame.new(CX, flangeY, CZ), U.DrainPipeRadius, 3.2, 3, 24, C.PipeOrange, model)
+	Build.Tube("CeilingFlange", CFrame.new(CX, flangeY, CZ), U.DrainPipeRadius, 3.2, 3, 24, C.PipeBlue, model, { Material = Enum.Material.Metal })
 	Build.BoltRing(CFrame.new(CX, flangeY - 1.7, CZ), U.DrainPipeRadius + 1.5, 10, 1.5, C.Bolt, model)
-	local drip = Build.Part({
-		Name = "DripPoint",
-		Size = Vector3.new(1, 0.2, 1),
-		CFrame = CFrame.new(CX + 20, J.CeilingY - 0.2, CZ - 34),
-		Color = C.Concrete,
-		Transparency = 1,
-		CanCollide = false,
-		Parent = model,
-	})
-	addDrips(drip, 2)
+	for _, spot in { Vector3.new(20, 0, -34), Vector3.new(-40, 0, 10), Vector3.new(30, 0, 44) } do
+		local drip = Build.Part({ Name = "DripPoint", Size = Vector3.new(1, 0.2, 1), CFrame = CFrame.new(CX + spot.X, J.CeilingY - 0.2, CZ + spot.Z), Color = C.Concrete, Transparency = 1, CanCollide = false, Parent = model })
+		addDrips(drip, 2)
+	end
 
-	-- Candy-coloured pipes coming out of the walls.
+	buildPortal(model)
+
+	-- Pipes coming out of the walls.
 	local pipes = folder("Pipes", model)
-	buildWallPipe(pipes, { Angle = 25, Y = -66, Radius = 9, Jut = 16, Color = C.PipeOrange, Pour = true })
-	buildWallPipe(pipes, { Angle = 128, Y = -108, Radius = 7, Jut = 12, Color = C.PipeTeal })
-	buildWallPipe(pipes, { Angle = 200, Y = -76, Radius = 10, Jut = 20, Color = C.PipeYellow })
-	buildWallPipe(pipes, { Angle = 160, Y = -52, Radius = 6, Jut = 10, Color = C.PipeRed })
-	buildWallPipe(pipes, { Angle = SECRET_PIPE_ANGLE, Y = SECRET_PIPE_Y, Radius = SECRET_PIPE_RADIUS, Jut = 3, Color = C.PipePurple, Behind = 34 })
+	buildWallPipe(pipes, { Angle = 25, Y = -66, Radius = 9, Jut = 16, Color = C.PipeBlue, Pour = true })
+	buildWallPipe(pipes, { Angle = 150, Y = -108, Radius = 7, Jut = 12, Color = C.PipeBlueDark })
+	buildWallPipe(pipes, { Angle = 205, Y = -76, Radius = 10, Jut = 20, Color = C.PipeBlue })
+	buildWallPipe(pipes, { Angle = 172, Y = -52, Radius = 6, Jut = 10, Color = C.PipeBlueDark })
+	buildWallPipe(pipes, { Angle = SECRET_PIPE_ANGLE, Y = SECRET_PIPE_Y, Radius = SECRET_PIPE_RADIUS, Jut = 3, Color = C.PipeBlueDark, Behind = 34 })
 
-	-- A big red valve wheel on top of the yellow pipe.
+	-- A rusty valve wheel on top of the big pipe.
 	do
-		local base = onCircle(200, J.Radius - 12, -76 + 10)
+		local base = onCircle(205, J.Radius - 12, -76 + 10)
 		Build.UprightCylinder("ValveStem", base + Vector3.new(0, 4, 0), 1.4, 8, C.Bolt, pipes, Enum.Material.Metal)
 		local wheelCenter = base + Vector3.new(0, 8.5, 0)
-		Build.Torus("ValveWheel", wheelCenter, 6, 1.1, 20, C.PipeRed, pipes, Enum.Material.SmoothPlastic, 0.05)
+		Build.Torus("ValveWheel", wheelCenter, 6, 1.1, 20, C.Rust, pipes, Enum.Material.Metal)
 		for k = 0, 2 do
-			Build.Part({
-				Name = "Spoke",
-				Size = Vector3.new(12, 0.9, 0.9),
-				CFrame = CFrame.new(wheelCenter) * CFrame.Angles(0, k * math.pi / 3, 0),
-				Color = C.PipeRed,
-				Parent = pipes,
-			})
+			Build.Part({ Name = "Spoke", Size = Vector3.new(12, 0.9, 0.9), CFrame = CFrame.new(wheelCenter) * CFrame.Angles(0, k * math.pi / 3, 0), Color = C.Rust, Material = Enum.Material.Metal, Parent = pipes })
 		end
 		Build.Part({ Name = "Hub", Shape = Enum.PartType.Ball, Size = Vector3.one * 2.6, CFrame = CFrame.new(wheelCenter), Color = C.Bolt, Material = Enum.Material.Metal, Parent = pipes })
 	end
 
-	-- Vertical service pipes up the wall, with brackets.
-	for _, spec in { { 68, C.PipeTeal, 3 }, { 150, C.PipeOrange, 2.4 }, { 242, C.PipeRed, 3 }, { 345, C.PipeYellow, 2.4 } } do
-		local deg, color, r = spec[1] :: number, spec[2] :: Color3, spec[3] :: number
-		local p = onCircle(deg, J.Radius - r - 1.6, (J.FloorY + J.CeilingY) / 2)
-		Build.UprightCylinder("ServicePipe", p, r, height, color, pipes)
-		for y = J.FloorY + 12, J.CeilingY - 6, 20 do
-			local b = onCircle(deg, J.Radius - r - 1.6, y)
-			Build.Part({
-				Name = "Clamp",
-				Shape = Enum.PartType.Cylinder,
-				Size = Vector3.new(2, r * 2 + 1.2, r * 2 + 1.2),
-				CFrame = CFrame.new(b) * CFrame.Angles(0, 0, math.pi / 2),
-				Color = C.LampCage,
-				Material = Enum.Material.Metal,
-				Parent = pipes,
-			})
-		end
+	-- Thick vertical pipes elsewhere around the room.
+	for _, spec in { { 8, 4 }, { 140, 3.4 }, { 238, 4 }, { 344, 3.4 } } do
+		wallPipe(pipes, spec[1], 0, 0, 0, spec[2], C.PipeBlue)
 	end
 
-	-- Pressure gauge.
-	do
-		local p = onCircle(176, J.Radius - 0.8, -62)
-		local face = CFrame.lookAt(p, Vector3.new(CX, p.Y, CZ))
-		Build.Part({ Name = "GaugeRim", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.6, 10, 10), CFrame = face * CFrame.Angles(0, math.pi / 2, 0), Color = C.PipeRed, Parent = pipes })
-		Build.Part({ Name = "GaugeFace", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.8, 8.4, 8.4), CFrame = face * CFrame.new(0, 0, -0.1) * CFrame.Angles(0, math.pi / 2, 0), Color = Color3.fromRGB(250, 250, 244), Parent = pipes })
-		Build.Part({ Name = "GaugeNeedle", Size = Vector3.new(0.5, 3.6, 0.3), CFrame = face * CFrame.new(0, 0, -1.1) * CFrame.Angles(0, 0, math.rad(-50)) * CFrame.new(0, 1.4, 0), Color = C.Eye, CanCollide = false, Parent = pipes })
-	end
-
+	buildRungs(model, 45)
+	buildRungs(model, 222)
 	buildCatwalk(model)
 
-	-- Lamps: a ring up high and a ring down low.
+	-- Cool, dim work lights high up. The warm light comes from the window.
 	local lamps = folder("Lamps", model)
-	for i = 0, 7 do
-		local deg = i * 45 + 8
-		local p = onCircle(deg, J.Radius - 0.4, J.CeilingY - 14)
-		Build.Lamp(CFrame.lookAt(p, Vector3.new(CX, p.Y, CZ)), C.LampGlow, C.LampCage, 40, lamps)
-	end
-	for _, deg in { 15, 75, 105, 170, 225, 355 } do
-		local p = onCircle(deg, J.Radius - 0.4, J.FloorY + 16)
-		Build.Lamp(CFrame.lookAt(p, Vector3.new(CX, p.Y, CZ)), C.LampGlow, C.LampCage, 34, lamps)
+	for _, deg in { 0, 50, 130, 185, 250, 310 } do
+		local p = onCircle(deg, J.Radius - 0.4, J.CeilingY - 12)
+		Build.Lamp(CFrame.lookAt(p, Vector3.new(CX, p.Y - 20, CZ)), C.WorkLight, C.Rail, 46, lamps)
 	end
 
-	-- Signs.
+	-- Stencilled signs.
 	do
-		local p = onCircle(96, J.Radius - 0.6, J.CeilingY - 26)
-		Build.Sign("PIPE JUNCTION", CFrame.lookAt(p, Vector3.new(CX, p.Y, CZ)), Vector2.new(40, 8), C.SignBack, C.SignText, model)
 		local q = onCircle(316, J.Radius - 0.6, J.FloorY + 9)
-		Build.Sign("SEWER  \u{25BC}", CFrame.lookAt(q, Vector3.new(CX, q.Y, CZ)), Vector2.new(20, 5), C.PipeRed, C.SignText, model)
+		Build.Sign("SEWER  \u{25BC}", CFrame.lookAt(q, Vector3.new(CX, q.Y, CZ)), Vector2.new(20, 5), C.SignBack, C.SignText, model)
+		local p = onCircle(32, J.Radius - 0.6, J.CeilingY - 24)
+		Build.Sign("JUNCTION 7", CFrame.lookAt(p, Vector3.new(CX, p.Y, CZ)), Vector2.new(24, 5), C.SignBack, C.SignText, model)
 	end
 
 	return model
