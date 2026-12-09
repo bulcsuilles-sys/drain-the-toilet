@@ -253,6 +253,30 @@ local function applyZone(zone: DrainMath.Zone)
 		end
 	end
 	local colors = ZONE_COLORS[zone.Name] or ZONE_COLORS.Bowl
+	-- Lobby water styles from the shop.
+	local waterStyle = Remotes.GetStateFolder():GetAttribute("WaterStyle")
+	if waterStyle == "WaterNeon" then
+		colors = { Color3.fromRGB(60, 255, 230), Color3.fromRGB(20, 140, 200), Color3.fromRGB(10, 60, 120), Color3.fromRGB(200, 255, 250) }
+	end
+	surface.Material = if waterStyle == "WaterNeon" then Enum.Material.Neon else Enum.Material.SmoothPlastic
+	surface.Transparency = if waterStyle == "WaterNeon" then 0.45 else 0.3
+	local glitter = surface:FindFirstChild("Glitter") :: ParticleEmitter?
+	if waterStyle == "WaterGlitter" and not glitter then
+		local e = Instance.new("ParticleEmitter")
+		e.Name = "Glitter"
+		e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		e.Color = ColorSequence.new(Color3.fromRGB(255, 240, 255), Color3.fromRGB(200, 230, 255))
+		e.LightEmission = 1
+		e.Size = NumberSequence.new(0.8, 0)
+		e.Lifetime = NumberRange.new(0.8, 1.6)
+		e.Rate = 120
+		e.Speed = NumberRange.new(1, 3)
+		e.SpreadAngle = Vector2.new(30, 30)
+		e.EmissionDirection = Enum.NormalId.Right -- the cylinder's top
+		e.Parent = surface
+	elseif waterStyle ~= "WaterGlitter" and glitter then
+		glitter:Destroy()
+	end
 	surface.Color = colors[1]
 	deep.Color = colors[2]
 	vortexOuter.Color = colors[2]
@@ -496,6 +520,10 @@ function WaterController.Start()
 	build()
 	task.spawn(watchFollowers)
 	RunService.Heartbeat:Connect(update)
+	-- Redraw colours when the lobby's water style changes.
+	Remotes.GetStateFolder():GetAttributeChangedSignal("WaterStyle"):Connect(function()
+		currentZone = ""
+	end)
 end
 
 return WaterController

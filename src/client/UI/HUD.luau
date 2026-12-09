@@ -391,6 +391,11 @@ function HUD.Banner(title: string, sub: string)
 	end)
 end
 
+-- The ScreenGui the menus are built into (shares the screen scaling).
+function HUD.GetGui(): ScreenGui
+	return gui
+end
+
 function HUD.Start(water: any, plunger: any)
 	Water = water
 	Plunger = plunger

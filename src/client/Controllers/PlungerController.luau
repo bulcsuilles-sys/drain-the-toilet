@@ -11,6 +11,8 @@ local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Economy = require(ReplicatedStorage.Shared.Economy)
+local Profile = require(script.Parent.ProfileController)
 
 local PlungerController = {}
 
@@ -31,7 +33,11 @@ local strokeHit = true -- false when plunging thin air (smaller, limp stroke)
 local function cooldown(): number
 	local id = player:GetAttribute("EquippedPlunger") :: string?
 	local def = Config.Plungers[id or Config.DefaultPlunger] or Config.Plungers[Config.DefaultPlunger]
-	return def.Cooldown
+	-- The Plunge Speed upgrade makes it quicker (same maths as the server).
+	local profile = Profile.Get()
+	local level = if profile and profile.Upgrades then profile.Upgrades.Speed or 0 else 0
+	local speed = Economy.GetUpgrade("Speed")
+	return def.Cooldown * (1 - (if speed then speed.PerLevel else 0) * level)
 end
 
 local function rootPart(): BasePart?
@@ -84,6 +90,16 @@ local function animate()
 		return
 	end
 	local t = os.clock() - strokeStart
+	local total = PUSH + RETURN
+	local style = player:GetAttribute("PlungeAnim")
+	local spin = if style == "AnimSpin" and t < total then CFrame.Angles(0, t / total * math.pi * 2, 0) else CFrame.identity
+	if style == "AnimDouble" and t < total then
+		-- Two quick pumps in the time of one.
+		t = (t % (total / 2)) * 2
+		if os.clock() - strokeStart >= total then
+			t = total
+		end
+	end
 	local s: number
 	if t < PUSH then
 		s = t / PUSH
@@ -93,10 +109,12 @@ local function animate()
 		s = 1 - (1 - (1 - u) ^ 3) - math.sin(u * math.pi) * 0.12
 	else
 		s = 0
+	end
+	if os.clock() - strokeStart >= total then
 		strokeStart = -1
 	end
 	local depth = if strokeHit then 1 else 0.45
-	tool.Grip = CFrame.new(0, s * Config.Plunge.StrokeLength * depth, 0) * restGrip
+	tool.Grip = CFrame.new(0, s * Config.Plunge.StrokeLength * depth, 0) * spin * restGrip
 	local mesh = cupMesh()
 	if mesh then
 		local squash = math.max(s, 0) * depth
