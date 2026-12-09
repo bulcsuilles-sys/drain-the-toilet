@@ -621,7 +621,7 @@ local function buildJunction(parent: Instance): Model
 
 	-- Pale sunlit concrete: the plain Concrete material reads cleaner than
 	-- the dark wet texture here.
-	mark(model, { M.Concrete })
+	mark(model, { M.Concrete, M.Metal, M.CorrodedMetal })
 
 	-- Cool, dim work lights high up. The warm light comes from the window.
 	local lamps = folder("Lamps", model)
@@ -914,18 +914,19 @@ local function buildSewer(parent: Instance): Model
 		Build.UprightCylinder("BarrelBand", Vector3.new(x, S.WalkwayY + 4.2, z), 2.5, 0.8, C.BarrelBand, extras, Enum.Material.Metal)
 	end
 
-	-- Dark old brick everywhere, rusty steel pipes.
-	mark(model, { M.Brick })
+	-- Dark old brick everywhere, rusty painted pipes (plain materials: the
+	-- generated rust texture made them look like red wood).
 	for _, name in { "Pipes", "Ends" } do
 		local f = model:FindFirstChild(name)
 		if f then
 			for _, d in f:GetDescendants() do
 				if d:IsA("BasePart") and d.Transparency < 1 and d.Name ~= "Darkness" and d.Name ~= "Sign" and d.Material ~= Enum.Material.Brick and d.Material ~= Enum.Material.Neon and d:GetAttribute("Variant") == nil then
-					d.Material = Enum.Material.CorrodedMetal
+					d.Material = Enum.Material.Metal
 				end
 			end
 		end
 	end
+	mark(model, { M.Brick, M.Metal, M.CorrodedMetal })
 
 	-- Big friendly sign where you drop in (high up, so it shows early).
 	Build.Sign("SEWER \u{2022} LEVEL 1", CFrame.lookAt(Vector3.new(CX + 16, S.WallTopY - 4, CZ - S.HalfWidth + 0.6), Vector3.new(CX + 16, S.WallTopY - 4, CZ)), Vector2.new(26, 5.5), C.SignBack, C.SignText, model)

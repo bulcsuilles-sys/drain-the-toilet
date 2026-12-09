@@ -397,17 +397,17 @@ function Build.Stairs(bottom: Vector3, top: Vector3, width: number, color: Color
 	local stepDepth = run.Magnitude / steps
 	for i = 1, steps do
 		local p = bottom + forward * (stepDepth * (i - 0.5)) + Vector3.new(0, rise * i / steps, 0)
-		Build.Part({ Name = "Step", Size = Vector3.new(width, 0.5, stepDepth + 0.2), CFrame = CFrame.lookAt(p - Vector3.new(0, 0.25, 0), p - Vector3.new(0, 0.25, 0) + forward), Color = opts.StepColor or color, Material = material, Parent = model })
+		Build.Part({ Name = "Step", Size = Vector3.new(width, 1, stepDepth + 0.2), CFrame = CFrame.lookAt(p - Vector3.new(0, 0.5, 0), p - Vector3.new(0, 0.5, 0) + forward), Color = opts.StepColor or color, Material = material, Parent = model })
 	end
 	-- A smooth invisible ramp so walking up feels good.
 	local mid = (bottom + top) / 2
 	local slope = (top - bottom)
 	Build.Part({ Name = "Ramp", Size = Vector3.new(width, 0.4, slope.Magnitude), CFrame = CFrame.lookAt(mid - Vector3.new(0, 0.2, 0), top - Vector3.new(0, 0.2, 0)), Color = color, Transparency = 1, CastShadow = false, Parent = model })
 	for _, side in { -1, 1 } do
-		local off = right * side * (width / 2 + 0.3)
-		Build.Part({ Name = "Stringer", Size = Vector3.new(0.5, 1.6, slope.Magnitude + 1), CFrame = CFrame.lookAt(mid + off - Vector3.new(0, 0.9, 0), top + off - Vector3.new(0, 0.9, 0)), Color = color, Material = material, CastShadow = false, Parent = model })
+		local off = right * side * (width / 2 + 0.5)
+		Build.Part({ Name = "Stringer", Size = Vector3.new(1, 2.6, slope.Magnitude + 1), CFrame = CFrame.lookAt(mid + off - Vector3.new(0, 1.2, 0), top + off - Vector3.new(0, 1.2, 0)), Color = color, Material = material, CastShadow = false, Parent = model })
 		if opts.Rails ~= false then
-			Build.Railing(bottom + off, top + off, 3.2, color, model, { Spacing = 6, Thickness = 0.35, Material = material })
+			Build.Railing(bottom + off, top + off, 3.4, color, model, { Spacing = 6, Thickness = 0.6, Material = material })
 		end
 	end
 	model.Parent = parent
@@ -426,9 +426,9 @@ function Build.Catwalk(a: Vector3, b: Vector3, width: number, color: Color3, dec
 	Build.Part({ Name = "Deck", Size = Vector3.new(width, 0.6, length), CFrame = CFrame.lookAt((a + b) / 2 - Vector3.new(0, 0.3, 0), b - Vector3.new(0, 0.3, 0)), Color = deckColor, Material = opts.Material or Enum.Material.DiamondPlate, Parent = model })
 	for _, side in { -1, 1 } do
 		local off = right * side * (width / 2 - 0.3)
-		Build.Part({ Name = "Edge", Size = Vector3.new(0.6, 1.2, length), CFrame = CFrame.lookAt((a + b) / 2 + off - Vector3.new(0, 0.6, 0), b + off - Vector3.new(0, 0.6, 0)), Color = color, Material = Enum.Material.Metal, CastShadow = false, Parent = model })
+		Build.Part({ Name = "Edge", Size = Vector3.new(0.8, 2, length), CFrame = CFrame.lookAt((a + b) / 2 + off - Vector3.new(0, 0.4, 0), b + off - Vector3.new(0, 0.4, 0)), Color = color, Material = Enum.Material.Metal, CastShadow = false, Parent = model })
 		if opts.Rails ~= false then
-			Build.Railing(a + off, b + off, 3.4, color, model, { Spacing = 6, Thickness = 0.4 })
+			Build.Railing(a + off, b + off, 3.4, color, model, { Spacing = 6, Thickness = 0.6 })
 		end
 	end
 	model.Parent = parent
@@ -443,7 +443,7 @@ function Build.ScaffoldLeg(top: Vector3, floorY: number, color: Color3, parent: 
 	end
 	local s = spread or 3
 	for _, dx in { -s, s } do
-		Build.Part({ Name = "Leg", Size = Vector3.new(0.6, h, 0.6), CFrame = CFrame.new(top.X + dx, floorY + h / 2, top.Z), Color = color, Material = Enum.Material.Metal, CanCollide = false, CastShadow = false, Parent = parent })
+		Build.Part({ Name = "Leg", Size = Vector3.new(1.4, h, 1.4), CFrame = CFrame.new(top.X + dx, floorY + h / 2, top.Z), Color = color, Material = Enum.Material.Metal, CanCollide = false, CastShadow = false, Parent = parent })
 	end
 	local seg = s * 3
 	local n = math.max(1, math.floor(h / seg))
@@ -452,8 +452,8 @@ function Build.ScaffoldLeg(top: Vector3, floorY: number, color: Color3, parent: 
 		local y1 = floorY + (i + 1) * h / n
 		local p0 = Vector3.new(top.X - s, y0, top.Z)
 		local p1 = Vector3.new(top.X + s, y1, top.Z)
-		Build.Part({ Name = "Brace", Size = Vector3.new(0.3, 0.3, (p1 - p0).Magnitude), CFrame = CFrame.lookAt((p0 + p1) / 2, p1), Color = color, Material = Enum.Material.Metal, CanCollide = false, CastShadow = false, Parent = parent })
-		Build.Part({ Name = "Tie", Size = Vector3.new(s * 2, 0.3, 0.3), CFrame = CFrame.new(top.X, y1, top.Z), Color = color, Material = Enum.Material.Metal, CanCollide = false, CastShadow = false, Parent = parent })
+		Build.Part({ Name = "Brace", Size = Vector3.new(0.7, 0.7, (p1 - p0).Magnitude), CFrame = CFrame.lookAt((p0 + p1) / 2, p1), Color = color, Material = Enum.Material.Metal, CanCollide = false, CastShadow = false, Parent = parent })
+		Build.Part({ Name = "Tie", Size = Vector3.new(s * 2, 0.7, 0.7), CFrame = CFrame.new(top.X, y1, top.Z), Color = color, Material = Enum.Material.Metal, CanCollide = false, CastShadow = false, Parent = parent })
 	end
 end
 

@@ -799,6 +799,250 @@ local CROSS_PIPES = {
 	{ 100, -52, -506, 6, C.GiantPipeAlt },
 }
 
+---------------------------------------------------------------------------
+-- Deep Drainage art pass: grim industrial. Rusty pipes overhead, chains
+-- and hooks, cone lamps, red warning lights, sparks, steam leaks, oil
+-- stains and rust streaks, barrels, tyres and cages.
+---------------------------------------------------------------------------
+
+local OVERHEAD_PIPES = {
+	-- direction (deg), sideways offset, axis height, radius
+	{ 30, 22, -489, 4 },
+	{ 150, -30, -490, 3.5 },
+	{ 84, 62, -492, 3 },
+}
+
+local function ironChain(parent: Instance, top: Vector3, length: number, hook: boolean)
+	local model = folder("Chain", parent)
+	local links = math.max(2, math.floor(length / 1.8))
+	for k = 0, links - 1 do
+		local p = top - Vector3.new(0, k * 1.8 + 0.9, 0)
+		local link = Build.Part({ Name = "Link", Size = Vector3.new(0.45, 2.3, 1.2), CFrame = CFrame.new(p) * CFrame.Angles(0, if k % 2 == 0 then 0 else math.pi / 2, 0), Color = C.ChainIron, Material = Enum.Material.CorrodedMetal, CanCollide = false, CastShadow = false, Parent = model })
+		link.CanQuery = false
+	end
+	local endY = top.Y - links * 1.8
+	if hook then
+		local base = Vector3.new(top.X, endY, top.Z)
+		local function piece(size: Vector3, cf: CFrame)
+			local p = Build.Part({ Name = "Hook", Size = size, CFrame = cf, Color = C.ChainIron, Material = Enum.Material.CorrodedMetal, CanCollide = false, CastShadow = false, Parent = model })
+			p.CanQuery = false
+		end
+		piece(Vector3.new(0.9, 3, 0.9), CFrame.new(base - Vector3.new(0, 1.5, 0)))
+		piece(Vector3.new(3, 0.9, 0.9), CFrame.new(base + Vector3.new(1.1, -3, 0)) * CFrame.Angles(0, 0, math.rad(-15)))
+		piece(Vector3.new(0.9, 2, 0.9), CFrame.new(base + Vector3.new(2.4, -2, 0)) * CFrame.Angles(0, 0, math.rad(-20)))
+	end
+	return endY
+end
+
+-- An industrial cone lamp hanging on a chain, throwing warm light down.
+local function coneLamp(parent: Instance, top: Vector3, hangY: number)
+	local model = folder("ConeLamp", parent)
+	ironChain(model, top, top.Y - hangY, false)
+	for k, spec in { { 1.6, 1.2 }, { 3, 1 }, { 4.6, 0.8 } } do
+		local p = Vector3.new(top.X, hangY - k * 0.9, top.Z)
+		Build.Part({ Name = "Shade", Shape = Enum.PartType.Cylinder, Size = Vector3.new(spec[2], spec[1] * 2, spec[1] * 2), CFrame = CFrame.new(p) * CFrame.Angles(0, 0, math.pi / 2), Color = C.LampShade, Material = Enum.Material.Metal, CanCollide = false, CastShadow = false, Parent = model }):SetAttribute("NoDress", true)
+	end
+	local bulb = Build.Part({ Name = "Bulb", Shape = Enum.PartType.Ball, Size = Vector3.one * 1.8, CFrame = CFrame.new(top.X, hangY - 3.4, top.Z), Color = C.SodiumLight, Material = Enum.Material.Neon, CanCollide = false, CastShadow = false, Parent = model })
+	bulb:SetAttribute("NoDress", true)
+	local spot = Instance.new("SpotLight")
+	spot.Face = Enum.NormalId.Bottom
+	spot.Color = C.SodiumLight
+	spot.Range = 44
+	spot.Angle = 80
+	spot.Brightness = 2.2
+	spot.Shadows = true
+	spot.Parent = bulb
+	pointLight(bulb, C.SodiumLight, 12, 0.5)
+end
+
+local function sparks(part: BasePart)
+	local e = Instance.new("ParticleEmitter")
+	e.Name = "Sparks"
+	e.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	e.Color = ColorSequence.new(C.Spark, C.Warning)
+	e.LightEmission = 1
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 0) })
+	e.Lifetime = NumberRange.new(0.4, 0.9)
+	e.Rate = 14
+	e.Speed = NumberRange.new(10, 18)
+	e.SpreadAngle = Vector2.new(40, 40)
+	e.Acceleration = Vector3.new(0, -60, 0)
+	e.Drag = 1
+	e.EmissionDirection = Enum.NormalId.Front
+	e.Parent = part
+end
+
+local function dressDeep(model: Model, R: number, top: number, bottom: number)
+	local rng = Random.new(55)
+	local secretA = math.rad(SECRET_DEG)
+	local dress = folder("Grime", model)
+
+	-- Spots to keep clear: ladders, the golden valve, the shaft.
+	local keepClear: { Vector3 } = { Vector3.new(300, 0, 34) }
+	for _, d in model:GetDescendants() do
+		if d:IsA("TrussPart") then
+			table.insert(keepClear, Vector3.new(d.Position.X, 0, d.Position.Z))
+		end
+	end
+	local function clear(p: Vector3, gap: number): boolean
+		local flat = Vector3.new(p.X, 0, p.Z)
+		for _, q in keepClear do
+			if (flat - q).Magnitude < gap then
+				return false
+			end
+		end
+		return angleGap(math.atan2(p.Z - CZ, p.X - CX), secretA) > math.rad(12)
+	end
+
+	-- Rusty pipes running under the roof, hung on rods.
+	for _, spec in OVERHEAD_PIPES do
+		local a = math.rad(spec[1])
+		local offset, y, r = spec[2], spec[3], spec[4]
+		local d = Vector3.new(math.cos(a), 0, math.sin(a))
+		local n = Vector3.new(-d.Z, 0, d.X)
+		local center = Vector3.new(CX, y, CZ) + n * offset
+		local half = math.sqrt(R * R - offset * offset)
+		local along = CFrame.lookAt(center, center + d) * CFrame.Angles(0, math.pi / 2, 0)
+		Build.Part({ Name = "OverheadPipe", Shape = Enum.PartType.Cylinder, Size = Vector3.new(half * 2 + 4, r * 2, r * 2), CFrame = along, Color = C.GiantPipe, Material = Enum.Material.CorrodedMetal, CastShadow = false, Parent = dress })
+		local t = -half + 10
+		while t < half - 6 do
+			local p = center + d * t
+			Build.Part({ Name = "Band", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.2, r * 2 + 0.8, r * 2 + 0.8), CFrame = along * CFrame.new(t, 0, 0), Color = C.SteelRib, Material = Enum.Material.Metal, CastShadow = false, Parent = dress })
+			beam("Hanger", p + Vector3.new(0, r, 0), Vector3.new(p.X, top, p.Z), 0.5, C.SteelRib, Enum.Material.Metal, dress, false)
+			t += 18
+		end
+	end
+
+	-- Chains and hooks dangling from the roof.
+	for _ = 1, 14 do
+		local deg = rng:NextNumber(0, 360)
+		local r = rng:NextNumber(SHAFT_R + 8, R - 16)
+		local p = onCircle(deg, r, top)
+		if clear(p, 10) then
+			ironChain(dress, p, rng:NextNumber(14, 40), rng:NextNumber() < 0.7)
+		end
+	end
+
+	-- Cone lamps over the catwalk.
+	for k = 0, 5 do
+		local deg = k * 60 + 30
+		coneLamp(dress, onCircle(deg, R - 6, top), CATWALK_Y + 20)
+	end
+
+	-- Red warning lights on the wall at catwalk level.
+	for k = 0, 7 do
+		local deg = k * 45
+		if angleGap(math.rad(deg), secretA) < math.rad(10) then
+			continue
+		end
+		local p = onCircle(deg, R - 0.8, CATWALK_Y + 9)
+		local cage = Build.Part({ Name = "WarningCage", Size = Vector3.new(2.6, 2.6, 1.6), CFrame = facingCenter(p), Color = C.SteelRib, Material = Enum.Material.Metal, CastShadow = false, Parent = dress })
+		cage:SetAttribute("NoDress", true)
+		local bulb = Build.Part({ Name = "WarningLight", Shape = Enum.PartType.Ball, Size = Vector3.one * 2, CFrame = facingCenter(p) * CFrame.new(0, 0, -1.2), Color = C.Warning, Material = Enum.Material.Neon, CanCollide = false, CastShadow = false, Parent = dress })
+		bulb:SetAttribute("NoDress", true)
+		bulb:SetAttribute("Blink", 1.2 + (k % 3) * 0.3)
+		pointLight(bulb, C.Warning, 26, 1.4)
+	end
+
+	-- Broken junction boxes spitting sparks.
+	for _, deg in { 100, 250, 15 } do
+		local p = onCircle(deg, R - 1.5, CATWALK_Y + 14)
+		local box = Build.Part({ Name = "JunctionBox", Size = Vector3.new(5, 6, 2.4), CFrame = facingCenter(p), Color = C.Steel, Material = Enum.Material.CorrodedMetal, Parent = dress })
+		local stripe = Build.Part({ Name = "Stripe", Size = Vector3.new(5.1, 1, 2.5), CFrame = facingCenter(p) * CFrame.new(0, 2.2, 0), Color = C.Hazard, Material = Enum.Material.SmoothPlastic, CanCollide = false, Parent = dress })
+		stripe:SetAttribute("NoDress", true)
+		local spark = anchor("SparkPoint", (facingCenter(p) * CFrame.new(0, -1.5, -1.4)).Position, dress)
+		spark.CFrame = facingCenter(spark.Position)
+		sparks(spark)
+		pointLight(spark, C.Spark, 12, 0.8)
+		beam("Cable", box.Position - Vector3.new(0, 3, 0), Vector3.new(box.Position.X, CATWALK_Y + 0.5, box.Position.Z), 0.4, C.Tyre, Enum.Material.Rubber, dress, true)
+	end
+
+	-- Steam leaking from wall pipes.
+	for _, spec in { { 70, -560 }, { 160, -505 }, { 280, -575 }, { 335, -545 } } do
+		local p = onCircle(spec[1], R - 2, spec[2])
+		local stub = Build.Part({ Name = "LeakPipe", Shape = Enum.PartType.Cylinder, Size = Vector3.new(4, 2.4, 2.4), CFrame = facingCenter(p) * CFrame.Angles(0, math.pi / 2, 0), Color = C.GiantPipe, Material = Enum.Material.CorrodedMetal, Parent = dress })
+		local puff = anchor("Leak", (facingCenter(p) * CFrame.new(0, 0, -2.2)).Position, dress)
+		puff.CFrame = facingCenter(puff.Position) * CFrame.Angles(math.rad(-90), 0, 0)
+		Fx.Steam(puff, 5, 3)
+		stub.CastShadow = false
+	end
+
+	-- Rust streaks running down the walls, oil stains on the floor.
+	for k = 0, 15 do
+		local deg = k * 22.5 + rng:NextNumber(-6, 6)
+		local len = rng:NextNumber(14, 44)
+		local y = rng:NextNumber(bottom + len / 2, top - len / 2)
+		if math.abs(y - CATWALK_Y) < len / 2 + 2 and angleGap(math.rad(deg), secretA) < math.rad(10) then
+			continue
+		end
+		local p = onCircle(deg, R - 0.15, y)
+		local streak = Build.Part({ Name = "RustStreak", Size = Vector3.new(rng:NextNumber(1.5, 4), len, 0.2), CFrame = facingCenter(p), Color = C.RustStreak, Material = Enum.Material.SmoothPlastic, Transparency = 0.35, CanCollide = false, CastShadow = false, Parent = dress })
+		streak.CanQuery = false
+		streak:SetAttribute("NoDress", true)
+	end
+	for _ = 1, 12 do
+		local p = onCircle(rng:NextNumber(0, 360), rng:NextNumber(SHAFT_R + 6, R - 6), bottom + 0.06)
+		local size = rng:NextNumber(6, 16)
+		local stain = Build.Part({ Name = "OilStain", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.1, size, size * rng:NextNumber(0.6, 1)), CFrame = CFrame.new(p) * CFrame.Angles(0, rng:NextNumber(0, 3), math.pi / 2), Color = C.OilStain, Material = Enum.Material.SmoothPlastic, Reflectance = 0.15, Transparency = 0.25, CanCollide = false, CastShadow = false, Parent = dress })
+		stain.CanQuery = false
+		stain:SetAttribute("NoDress", true)
+	end
+
+	-- Junk on the floor: barrels, tyres, cages with crates.
+	local junk = folder("Junk", dress)
+	local barrelColors = { C.BarrelRust, C.BarrelYellow, C.BarrelBlue, C.PipeRed }
+	for g = 0, 4 do
+		local deg = g * 72 + 50
+		for b = 1, rng:NextInteger(2, 4) do
+			local p = onCircle(deg + rng:NextNumber(-7, 7), rng:NextNumber(R - 16, R - 9), bottom)
+			if not clear(p, 8) then
+				continue
+			end
+			local color = barrelColors[rng:NextInteger(1, #barrelColors)]
+			local tipped = rng:NextNumber() < 0.25
+			local cf = if tipped then CFrame.new(p + Vector3.new(0, 2, 0)) * CFrame.Angles(0, rng:NextNumber(0, 3), 0) else CFrame.new(p + Vector3.new(0, 3, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+			Build.Part({ Name = "Barrel", Shape = Enum.PartType.Cylinder, Size = Vector3.new(6, 4, 4), CFrame = cf, Color = color, Material = Enum.Material.CorrodedMetal, Parent = junk })
+			for _, off in { -1.8, 1.8 } do
+				Build.Part({ Name = "Hoop", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 4.3, 4.3), CFrame = cf * CFrame.new(off, 0, 0), Color = color:Lerp(Color3.new(0, 0, 0), 0.4), Material = Enum.Material.Metal, CanCollide = false, Parent = junk })
+			end
+		end
+	end
+	for _, deg in { 120, 265, 345 } do
+		local p = onCircle(deg, R - 12, bottom)
+		if not clear(p, 8) then
+			continue
+		end
+		for t = 0, rng:NextInteger(1, 3) do
+			local cf = CFrame.new(p + Vector3.new(rng:NextNumber(-0.5, 0.5), 0.9 + t * 1.8, rng:NextNumber(-0.5, 0.5))) * CFrame.Angles(0, 0, math.pi / 2)
+			Build.Part({ Name = "Tyre", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.8, 6, 6), CFrame = cf, Color = C.Tyre, Material = Enum.Material.Rubber, Parent = junk })
+			Build.Part({ Name = "Rim", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.9, 3, 3), CFrame = cf, Color = C.SteelRib, Material = Enum.Material.Metal, CanCollide = false, Parent = junk })
+		end
+	end
+	for _, deg in { 195, 75 } do
+		local p = onCircle(deg, R - 15, bottom)
+		if not clear(p, 9) then
+			continue
+		end
+		local cf = facingCenter(p + Vector3.new(0, 4, 0))
+		Build.Part({ Name = "Crate", Size = Vector3.new(6, 6, 6), CFrame = cf * CFrame.new(0, -1, 0) * CFrame.Angles(0, 0.3, 0), Color = C.PlankDark, Material = Enum.Material.WoodPlanks, Parent = junk })
+		-- The cage: bars on four sides and a lid.
+		for i = -3, 3 do
+			for _, face in { -1, 1 } do
+				Build.Part({ Name = "Bar", Size = Vector3.new(0.3, 8, 0.3), CFrame = cf * CFrame.new(i * 1.4, 0, face * 4.4), Color = C.ChainIron, Material = Enum.Material.CorrodedMetal, CastShadow = false, Parent = junk })
+				Build.Part({ Name = "Bar", Size = Vector3.new(0.3, 8, 0.3), CFrame = cf * CFrame.new(face * 4.4, 0, i * 1.4), Color = C.ChainIron, Material = Enum.Material.CorrodedMetal, CastShadow = false, Parent = junk })
+			end
+		end
+		Build.Part({ Name = "Lid", Size = Vector3.new(9.2, 0.5, 9.2), CFrame = cf * CFrame.new(0, 4.2, 0), Color = C.ChainIron, Material = Enum.Material.DiamondPlate, Parent = junk })
+		ironChain(junk, Vector3.new(cf.Position.X, top, cf.Position.Z), top - (cf.Position.Y + 4.4), false)
+	end
+
+	-- Danger signs.
+	for _, spec in { { 90, "HIGH PRESSURE" }, { 270, "KEEP OFF PIPES" } } do
+		local p = onCircle(spec[1] :: number, R - 1.2, CATWALK_Y + 6)
+		Build.Sign("\u{26A0} " .. (spec[2] :: string), facingCenter(p), Vector2.new(18, 4), C.Hazard, C.SignBack, dress)
+	end
+end
+
 local function buildDeep(parent: Instance): Model
 	local K = U.Deep
 	local R, top, bottom = K.Radius, K.CeilingY, K.FloorY
@@ -921,7 +1165,7 @@ local function buildDeep(parent: Instance): Model
 			continue
 		end
 		local p = onCircle(deg, R - 0.4, if k % 2 == 0 then -500 else -560)
-		Build.Lamp(facingCenter(p) * CFrame.Angles(math.rad(-20), 0, 0), C.ColdLight, C.Rail, 48, lamps)
+		Build.Lamp(facingCenter(p) * CFrame.Angles(math.rad(-20), 0, 0), C.SodiumLight, C.Rail, 48, lamps)
 	end
 	for k = 0, 5 do
 		local p = onCircle(k * 60, R - 1.2, top - 6)
@@ -944,6 +1188,8 @@ local function buildDeep(parent: Instance): Model
 		local q = onCircle(SECRET_DEG + 14, R - 1, CATWALK_Y + 8)
 		Build.Sign("DANGER: STEAM", facingCenter(q), Vector2.new(16, 4), C.Hazard, C.SignBack, model)
 	end
+
+	dressDeep(model, R, top, bottom)
 	return model
 end
 

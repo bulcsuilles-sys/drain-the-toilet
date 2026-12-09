@@ -73,7 +73,7 @@ Style.Colors = {
 	PipeBlueDark = Color3.fromRGB(86, 104, 116),
 	PipeBand = Color3.fromRGB(70, 62, 56),
 	-- Older names still used by the sewer.
-	PipeOrange = Color3.fromRGB(132, 78, 54),
+	PipeOrange = Color3.fromRGB(124, 70, 50),
 	PipeTeal = Color3.fromRGB(112, 72, 54),
 	PipeYellow = Color3.fromRGB(196, 160, 70),
 	PipePurple = Color3.fromRGB(42, 86, 102),
@@ -159,13 +159,23 @@ Style.Colors = {
 
 	-- Stage 5, Deep Drainage: riveted dark steel, huge green-grey pipes,
 	-- red warning lights, cold blue work lamps.
-	Steel = Color3.fromRGB(70, 84, 90),
-	SteelAlt = Color3.fromRGB(58, 70, 76),
-	SteelRib = Color3.fromRGB(40, 48, 54),
-	GiantPipe = Color3.fromRGB(86, 120, 104),
-	GiantPipeAlt = Color3.fromRGB(110, 96, 72),
+	Steel = Color3.fromRGB(64, 62, 60),
+	SteelAlt = Color3.fromRGB(54, 52, 50),
+	SteelRib = Color3.fromRGB(36, 34, 34),
+	GiantPipe = Color3.fromRGB(96, 72, 58),
+	GiantPipeAlt = Color3.fromRGB(74, 76, 72),
 	Warning = Color3.fromRGB(255, 70, 50),
 	ColdLight = Color3.fromRGB(170, 210, 255),
+	-- Deep Drainage art pass: grim industrial (rust and oil, no gore).
+	SodiumLight = Color3.fromRGB(255, 168, 92),
+	LampShade = Color3.fromRGB(46, 44, 42),
+	ChainIron = Color3.fromRGB(60, 56, 52),
+	OilStain = Color3.fromRGB(20, 18, 16),
+	RustStreak = Color3.fromRGB(112, 56, 34),
+	Tyre = Color3.fromRGB(28, 28, 30),
+	BarrelYellow = Color3.fromRGB(176, 140, 40),
+	BarrelBlue = Color3.fromRGB(48, 70, 96),
+	Spark = Color3.fromRGB(255, 190, 90),
 	DeepWater = Color3.fromRGB(78, 92, 64),
 	DeepWaterDeep = Color3.fromRGB(34, 40, 28),
 
