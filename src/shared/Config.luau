@@ -89,7 +89,7 @@ Config.Plungers = {
 		Cooldown = 0.38,
 		CoinMultiplier = 1,
 		StickColor = Color3.fromRGB(176, 120, 74),
-		CupColor = Color3.fromRGB(228, 62, 74),
+		CupColor = Color3.fromRGB(236, 48, 64),
 		StickMaterial = Enum.Material.Wood,
 	},
 } :: { [string]: PlungerDef }
@@ -110,9 +110,9 @@ Config.Plunge = {
 	EdgeSlack = 6,
 	ServerSlack = 6,
 	-- How far the plunger pushes down when you plunge (studs).
-	StrokeLength = 1.4,
+	StrokeLength = 1.8,
 	-- Plunger tilt: 0 = straight down, 1 = 45 degrees forward.
-	ForwardLean = 0.7,
+	ForwardLean = 1,
 }
 
 -- Sounds. These use sounds that ship with every Roblox client so they work

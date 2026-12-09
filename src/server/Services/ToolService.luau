@@ -63,24 +63,28 @@ function ToolService.BuildPlunger(def: Config.PlungerDef): Tool
 	handle.CFrame = CFrame.new()
 	handle.Parent = tool
 
+	-- K scales the whole plunger. Bigger than life so it reads clearly in
+	-- third person and on small phone screens.
+	local K = 1.35
 	local upright = CFrame.Angles(0, 0, math.pi / 2) -- cylinders run along X; turn them to Y
-	visualPart("Stick", Enum.PartType.Cylinder, Vector3.new(4.8, 0.38, 0.38), CFrame.new(0, -1.75, 0) * upright, def.StickColor, def.StickMaterial, handle, tool)
-	visualPart("Knob", Enum.PartType.Ball, Vector3.one * 0.55, CFrame.new(0, 0.65, 0), def.StickColor, def.StickMaterial, handle, tool)
-	visualPart("Collar", Enum.PartType.Cylinder, Vector3.new(0.45, 0.75, 0.75), CFrame.new(0, -4.0, 0) * upright, def.CupColor, Enum.Material.SmoothPlastic, handle, tool)
+	local rubber = Enum.Material.SmoothPlastic
+	visualPart("Stick", Enum.PartType.Cylinder, Vector3.new(4.8, 0.42, 0.42) * K, CFrame.new(0, -1.75 * K, 0) * upright, def.StickColor, def.StickMaterial, handle, tool)
+	visualPart("Knob", Enum.PartType.Ball, Vector3.one * 0.62 * K, CFrame.new(0, 0.65 * K, 0), def.CupColor, rubber, handle, tool)
+	visualPart("Collar", Enum.PartType.Cylinder, Vector3.new(0.5, 0.85, 0.85) * K, CFrame.new(0, -4.0 * K, 0) * upright, def.CupColor, rubber, handle, tool)
 
-	local cup = visualPart("Cup", Enum.PartType.Block, Vector3.new(2.4, 1.7, 2.4), CFrame.new(0, -4.75, 0), def.CupColor, Enum.Material.SmoothPlastic, handle, tool)
-	cup.Reflectance = 0.08
+	local cup = visualPart("Cup", Enum.PartType.Block, Vector3.new(2.5, 1.8, 2.5) * K, CFrame.new(0, -4.75 * K, 0), def.CupColor, rubber, handle, tool)
+	cup.Reflectance = 0.12
 	local mesh = Instance.new("SpecialMesh")
 	mesh.Name = "CupMesh"
 	mesh.MeshType = Enum.MeshType.Sphere
 	mesh.Scale = Vector3.one
 	mesh.Parent = cup
 
-	visualPart("Lip", Enum.PartType.Cylinder, Vector3.new(0.3, 2.3, 2.3), CFrame.new(0, -5.35, 0) * upright, def.CupColor:Lerp(Color3.new(0, 0, 0), 0.25), Enum.Material.SmoothPlastic, handle, tool)
+	visualPart("Lip", Enum.PartType.Cylinder, Vector3.new(0.35, 2.4, 2.4) * K, CFrame.new(0, -5.4 * K, 0) * upright, def.CupColor:Lerp(Color3.new(0, 0, 0), 0.3), rubber, handle, tool)
 
 	local tip = Instance.new("Attachment")
 	tip.Name = "Tip"
-	tip.Position = Vector3.new(0, -5.5, 0)
+	tip.Position = Vector3.new(0, -5.6 * K, 0)
 	tip.Parent = handle
 
 	return tool

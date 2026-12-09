@@ -119,6 +119,69 @@ local function buildBowlSegments(parent: Instance)
 	model.Parent = parent
 end
 
+-- A thin band that hugs the inside of the bowl at a given depth.
+local function wallBand(parent: Instance, name: string, depth: number, height: number, color: Color3, transparency: number)
+	local R = W.BowlRadius
+	local center = W.BowlCenter
+	local phi = math.asin(math.clamp(depth / R, 0, 0.999))
+	local radius = math.sqrt(R * R - depth * depth) - 0.12
+	local segments = 72
+	local chord = 2 * math.pi * radius / segments * 1.04
+	local model = Instance.new("Model")
+	model.Name = name
+	for i = 0, segments - 1 do
+		local a = (i / segments) * math.pi * 2
+		local cf = Build.RingCFrame(Vector3.new(center.X, center.Y - depth, center.Z), radius, a) * CFrame.Angles(-phi, 0, 0)
+		Build.Part({
+			Name = "Band",
+			Size = Vector3.new(chord, height, 0.3),
+			CFrame = cf,
+			Color = color,
+			Transparency = transparency,
+			CanCollide = false,
+			CastShadow = false,
+			Parent = model,
+		})
+	end
+	model.Parent = parent
+end
+
+-- Details that sell the scale: flush holes under the rim, a shadowed lip,
+-- and old waterline stains revealed as the water drops.
+local function buildBowlDetails(parent: Instance)
+	local details = Instance.new("Model")
+	details.Name = "BowlDetails"
+	local R = W.BowlRadius
+	local center = W.BowlCenter
+
+	-- Shadowed lip just under the rim.
+	Build.Torus("RimLip", center - Vector3.new(0, 2.5, 0), R + 1.2, 2.2, 72, C.PorcelainShade, details, M.Porcelain)
+
+	-- Flush holes all the way round, each about as tall as a player's head.
+	local holes = 44
+	for i = 0, holes - 1 do
+		local a = (i / holes) * math.pi * 2
+		local cf = Build.RingCFrame(center, R + 0.6, a, center.Y - 4.6)
+		Build.Part({
+			Name = "FlushHole",
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(2.2, 3.6, 3.6),
+			CFrame = cf * CFrame.Angles(0, math.pi / 2, 0),
+			Color = C.FlushHole,
+			Material = M.Porcelain,
+			CanCollide = false,
+			CastShadow = false,
+			Parent = details,
+		})
+	end
+
+	-- Waterline stains: a strong one where the water starts, fainter ones lower.
+	wallBand(details, "WaterlineStain", Config.Water.StartDepth + 1.2, 3, C.PorcelainStain, 0.15)
+	wallBand(details, "OldStainA", 34, 2, C.PorcelainStain, 0.55)
+	wallBand(details, "OldStainB", 58, 2.5, C.PorcelainStain, 0.45)
+	details.Parent = parent
+end
+
 local function buildTank(parent: Instance)
 	local tank = Instance.new("Model")
 	tank.Name = "Tank"
@@ -323,6 +386,7 @@ function ToiletBuilder.Build(): CFrame
 	end
 	log("Bowl built")
 
+	buildBowlDetails(toilet)
 	Build.Torus("Rim", W.BowlCenter, W.BowlRadius + W.BowlThickness / 2, W.RimTubeRadius, 72, C.Porcelain, toilet, M.Porcelain, Style.PorcelainReflectance)
 	local tankFrontZ = buildTank(toilet)
 	local seatTop = buildSeatAndLid(toilet, tankFrontZ)

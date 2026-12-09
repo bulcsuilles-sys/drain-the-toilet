@@ -103,12 +103,6 @@ scripts with the file contents.
 | Splashes, sounds, coin pop-ups | `src/client/Controllers/EffectsController.luau` |
 | The on-screen UI | `src/client/UI/HUD.luau` |
 
-### One Studio setting to flip
-
-Scripts can't change the lighting engine, so do this once in Studio and save
-your place: click **Lighting** in the Explorer, then in Properties set
-**Technology** to **Future**. Shadows and reflections look much better.
-
 ## How changes get in
 
 Every change arrives as a pull request (PR) on GitHub. You read it, and when

@@ -31,10 +31,11 @@ function LightingSetup.Apply()
 
 	Lighting.ClockTime = 14.6
 	Lighting.GeographicLatitude = 28
-	Lighting.Brightness = 3.2
-	Lighting.ExposureCompensation = 0.15
-	Lighting.Ambient = Color3.fromRGB(84, 88, 110)
-	Lighting.OutdoorAmbient = Color3.fromRGB(150, 156, 182)
+	Lighting.Brightness = 2.4
+	Lighting.ExposureCompensation = -0.15
+	-- Lower ambient = deeper shading, so the giant curved shapes read.
+	Lighting.Ambient = Color3.fromRGB(60, 64, 86)
+	Lighting.OutdoorAmbient = Color3.fromRGB(110, 118, 148)
 	Lighting.ColorShift_Top = Color3.fromRGB(255, 236, 210)
 	Lighting.ColorShift_Bottom = Color3.fromRGB(190, 210, 255)
 	Lighting.EnvironmentDiffuseScale = 1
@@ -57,22 +58,22 @@ function LightingSetup.Apply()
 	sky.StarCount = 0
 
 	local atmosphere = getOrCreate("Atmosphere", "DTT_Atmosphere") :: Atmosphere
-	atmosphere.Density = 0.32
-	atmosphere.Offset = 0.18
-	atmosphere.Color = Color3.fromRGB(206, 226, 246)
-	atmosphere.Decay = Color3.fromRGB(150, 160, 196)
-	atmosphere.Glare = 0.25
-	atmosphere.Haze = 1.2
+	atmosphere.Density = 0.24
+	atmosphere.Offset = 0.1
+	atmosphere.Color = Color3.fromRGB(190, 214, 240)
+	atmosphere.Decay = Color3.fromRGB(120, 134, 180)
+	atmosphere.Glare = 0
+	atmosphere.Haze = 0.5
 
 	local bloom = getOrCreate("BloomEffect", "DTT_Bloom") :: BloomEffect
-	bloom.Intensity = 0.55
-	bloom.Size = 28
-	bloom.Threshold = 1.4
+	bloom.Intensity = 0.3
+	bloom.Size = 24
+	bloom.Threshold = 2
 
 	local color = getOrCreate("ColorCorrectionEffect", "DTT_Color") :: ColorCorrectionEffect
-	color.Saturation = 0.16
-	color.Contrast = 0.06
-	color.Brightness = 0.02
+	color.Saturation = 0.2
+	color.Contrast = 0.12
+	color.Brightness = 0
 	color.TintColor = Color3.fromRGB(255, 251, 246)
 
 	local rays = getOrCreate("SunRaysEffect", "DTT_SunRays") :: SunRaysEffect

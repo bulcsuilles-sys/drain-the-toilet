@@ -9,15 +9,18 @@
 local Style = {}
 
 Style.Colors = {
-	Porcelain = Color3.fromRGB(246, 247, 251),
-	PorcelainShade = Color3.fromRGB(222, 228, 238),
+	-- Slightly off-white so sunlight doesn't blow it out to pure white.
+	Porcelain = Color3.fromRGB(232, 237, 245),
+	PorcelainShade = Color3.fromRGB(196, 206, 222),
+	PorcelainStain = Color3.fromRGB(214, 206, 170), -- old waterline ring
+	FlushHole = Color3.fromRGB(70, 84, 104),
 	Seat = Color3.fromRGB(255, 186, 152), -- warm peach
 	Chrome = Color3.fromRGB(206, 212, 222),
 	DrainDark = Color3.fromRGB(26, 32, 44),
 
-	Water = Color3.fromRGB(70, 204, 226),
-	WaterDeep = Color3.fromRGB(30, 122, 176),
-	WaterVortex = Color3.fromRGB(18, 78, 128),
+	Water = Color3.fromRGB(40, 158, 206),
+	WaterDeep = Color3.fromRGB(18, 82, 140),
+	WaterVortex = Color3.fromRGB(10, 46, 92),
 	Foam = Color3.fromRGB(242, 253, 255),
 
 	FloorA = Color3.fromRGB(252, 243, 226), -- cream
@@ -30,9 +33,12 @@ Style.Colors = {
 	BathMat = Color3.fromRGB(255, 150, 178),
 	PaperRoll = Color3.fromRGB(250, 250, 246),
 
-	Duck = Color3.fromRGB(255, 214, 58),
-	DuckBeak = Color3.fromRGB(255, 136, 36),
-	Eye = Color3.fromRGB(24, 26, 34),
+	Duck = Color3.fromRGB(255, 204, 40),
+	DuckShade = Color3.fromRGB(250, 176, 30),
+	DuckBeak = Color3.fromRGB(255, 118, 30),
+	DuckCheek = Color3.fromRGB(255, 150, 120),
+	Eye = Color3.fromRGB(20, 22, 30),
+	EyeShine = Color3.fromRGB(255, 255, 255),
 }
 
 Style.Materials = {
@@ -43,7 +49,7 @@ Style.Materials = {
 	Fabric = Enum.Material.Fabric,
 }
 
-Style.PorcelainReflectance = 0.06
+Style.PorcelainReflectance = 0.1
 
 -- UI palette
 Style.UI = {

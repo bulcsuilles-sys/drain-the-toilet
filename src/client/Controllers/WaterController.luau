@@ -66,27 +66,37 @@ local function newPart(name: string, shape: Enum.PartType, color: Color3, transp
 	return part
 end
 
+-- A classic toy rubber duck made of smooth ellipsoids (block parts with a
+-- sphere mesh stretch into any egg shape), so it reads as one rounded toy.
 local function buildDuck()
-	local S = 1.8 -- duck scale; a default character is about 5 studs tall
-	local function add(name: string, shape: Enum.PartType, size: Vector3, offset: CFrame, color: Color3)
-		local part = newPart(name, shape, color, 0)
+	local S = 2.4 -- duck scale; a default character is about 5 studs tall
+	local function add(name: string, size: Vector3, offset: CFrame, color: Color3, reflectance: number?)
+		local part = newPart(name, Enum.PartType.Block, color, 0)
 		part.Size = size * S
 		part.CastShadow = true
-		part.Reflectance = 0.04
+		part.Reflectance = reflectance or 0.06
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Parent = part
 		table.insert(duckParts, part)
 		table.insert(duckOffsets, CFrame.new(offset.Position * S) * offset.Rotation)
 	end
 	-- The duck faces -Z.
-	add("DuckBody", Enum.PartType.Ball, Vector3.one * 9, CFrame.new(0, 0, 0), C.Duck)
-	add("DuckChest", Enum.PartType.Ball, Vector3.one * 7.4, CFrame.new(0, 0.6, -2), C.Duck)
-	add("DuckTail", Enum.PartType.Ball, Vector3.one * 4.2, CFrame.new(0, 2.2, 4), C.Duck)
-	add("DuckHead", Enum.PartType.Ball, Vector3.one * 6, CFrame.new(0, 5.2, -2.8), C.Duck)
-	add("DuckBeak", Enum.PartType.Block, Vector3.new(2.8, 0.9, 2.6), CFrame.new(0, 4.6, -6.2), C.DuckBeak)
-	add("DuckBeakTop", Enum.PartType.Block, Vector3.new(2.6, 0.7, 2.3), CFrame.new(0, 5.3, -6.0) * CFrame.Angles(math.rad(8), 0, 0), C.DuckBeak)
-	add("DuckEyeL", Enum.PartType.Ball, Vector3.one * 1.1, CFrame.new(-1.6, 6.1, -5.2), C.Eye)
-	add("DuckEyeR", Enum.PartType.Ball, Vector3.one * 1.1, CFrame.new(1.6, 6.1, -5.2), C.Eye)
-	add("DuckWingL", Enum.PartType.Ball, Vector3.new(2.4, 2.4, 2.4) * 2, CFrame.new(-3.4, 0.8, 0.6), C.Duck:Lerp(C.DuckBeak, 0.12))
-	add("DuckWingR", Enum.PartType.Ball, Vector3.new(2.4, 2.4, 2.4) * 2, CFrame.new(3.4, 0.8, 0.6), C.Duck:Lerp(C.DuckBeak, 0.12))
+	add("Body", Vector3.new(10, 7, 13), CFrame.new(0, 0, 0), C.Duck)
+	add("Chest", Vector3.new(8.6, 6.6, 7.4), CFrame.new(0, 0.9, -3.6), C.Duck)
+	add("Tail", Vector3.new(4.6, 3, 6.4), CFrame.new(0, 2.2, 5.4) * CFrame.Angles(math.rad(-38), 0, 0), C.Duck)
+	add("WingL", Vector3.new(1.8, 3.8, 6.4), CFrame.new(-4.6, 1, 0.8) * CFrame.Angles(math.rad(-14), 0, math.rad(-6)), C.DuckShade)
+	add("WingR", Vector3.new(1.8, 3.8, 6.4), CFrame.new(4.6, 1, 0.8) * CFrame.Angles(math.rad(-14), 0, math.rad(6)), C.DuckShade)
+	add("Head", Vector3.new(7.2, 7, 7), CFrame.new(0, 6.6, -3.4), C.Duck)
+	add("Tuft", Vector3.new(1.2, 2.4, 2.6), CFrame.new(0, 10.2, -3) * CFrame.Angles(math.rad(-20), 0, 0), C.Duck)
+	add("BeakTop", Vector3.new(4.8, 1.6, 3.8), CFrame.new(0, 5.9, -7.3), C.DuckBeak, 0.1)
+	add("BeakBottom", Vector3.new(4, 1.1, 3), CFrame.new(0, 5.1, -6.9), C.DuckBeak:Lerp(C.Eye, 0.12))
+	add("CheekL", Vector3.new(1.8, 1.2, 0.8), CFrame.new(-2.7, 5.6, -5.8) * CFrame.Angles(0, math.rad(-35), 0), C.DuckCheek)
+	add("CheekR", Vector3.new(1.8, 1.2, 0.8), CFrame.new(2.7, 5.6, -5.8) * CFrame.Angles(0, math.rad(35), 0), C.DuckCheek)
+	add("EyeL", Vector3.new(1.2, 1.7, 0.9), CFrame.new(-1.6, 7.5, -6.3) * CFrame.Angles(0, math.rad(-18), 0), C.Eye, 0.2)
+	add("EyeR", Vector3.new(1.2, 1.7, 0.9), CFrame.new(1.6, 7.5, -6.3) * CFrame.Angles(0, math.rad(18), 0), C.Eye, 0.2)
+	add("ShineL", Vector3.new(0.5, 0.5, 0.4), CFrame.new(-1.4, 7.95, -6.75), C.EyeShine)
+	add("ShineR", Vector3.new(0.5, 0.5, 0.4), CFrame.new(1.8, 7.95, -6.75), C.EyeShine)
 end
 
 local function build()
@@ -98,9 +108,11 @@ local function build()
 	folder.Name = "LocalWater"
 	folder.Parent = workspace
 
-	surface = newPart("Surface", Enum.PartType.Cylinder, C.Water, 0.28, Enum.Material.Glass)
-	surface.Reflectance = 0.12
-	deep = newPart("Deep", Enum.PartType.Cylinder, C.WaterDeep, 0.04)
+	-- Glass looked milky and washed everything out, so the surface is a
+	-- tinted see-through layer over an opaque deep-blue layer below the feet.
+	surface = newPart("Surface", Enum.PartType.Cylinder, C.Water, 0.3)
+	surface.Reflectance = 0.18
+	deep = newPart("Deep", Enum.PartType.Cylinder, C.WaterDeep, 0)
 	vortexOuter = newPart("VortexOuter", Enum.PartType.Cylinder, C.WaterDeep, 0.15)
 	vortexInner = newPart("VortexInner", Enum.PartType.Cylinder, C.WaterVortex, 0.05)
 
@@ -112,10 +124,10 @@ local function build()
 	end
 	for i = 1, ARMS * ARM_SEGMENTS do
 		local t = ((i - 1) % ARM_SEGMENTS) / ARM_SEGMENTS
-		armParts[i].Transparency = 0.25 + 0.6 * t
+		armParts[i].Transparency = 0.1 + 0.55 * t
 	end
 	for _ = 1, FOAM_SEGMENTS do
-		table.insert(foamParts, newPart("EdgeFoam", Enum.PartType.Block, C.Foam, 0.3))
+		table.insert(foamParts, newPart("EdgeFoam", Enum.PartType.Block, C.Foam, 0.15))
 	end
 	buildDuck()
 end
@@ -155,7 +167,8 @@ local function update(dt: number)
 	if resize then
 		sizedRadius = radius
 		disk(surface, y, radius, 0.4)
-		disk(deep, y - 2.3, DrainMath.BowlRadiusAtY(y - 2.3) + 0.4, 0.3)
+		local deepY = y - WaterCfg.WadeDepth - 0.8
+		disk(deep, deepY, DrainMath.BowlRadiusAtY(deepY) + 0.4, 0.3)
 		local floorTop = y - WaterCfg.WadeDepth
 		disk(floorPart, floorTop - 1, math.max(DrainMath.BowlRadiusAtY(floorTop - 1) - 0.6, 1), 2)
 	end
@@ -199,8 +212,8 @@ local function update(dt: number)
 
 	-- The rubber duck rides the current.
 	local duckAngle = rotation * 0.7 + 1.3
-	local duckR = radius * 0.55
-	local duckPos = Vector3.new(CENTER.X + math.cos(duckAngle) * duckR, y + 1.4 + math.sin(clock * 1.7) * 0.35, CENTER.Z + math.sin(duckAngle) * duckR)
+	local duckR = radius * 0.5
+	local duckPos = Vector3.new(CENTER.X + math.cos(duckAngle) * duckR, y + 1.6 + math.sin(clock * 1.7) * 0.35, CENTER.Z + math.sin(duckAngle) * duckR)
 	local heading = Vector3.new(-math.sin(duckAngle), 0, math.cos(duckAngle))
 	local duckCF = CFrame.lookAt(duckPos, duckPos + heading) * CFrame.Angles(math.sin(clock * 1.3) * 0.05, 0, math.sin(clock * 1.7) * 0.07)
 	for i, part in duckParts do
