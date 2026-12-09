@@ -218,7 +218,7 @@ function Build.Lamp(cf: CFrame, glow: Color3, cage: Color3, range: number, paren
 	local light = Instance.new("PointLight")
 	light.Color = glow
 	light.Range = range
-	light.Brightness = 1.6
+	light.Brightness = 0.6
 	light.Shadows = false
 	light.Parent = bulb
 	lamp.Parent = parent

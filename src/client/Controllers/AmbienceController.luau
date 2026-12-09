@@ -1,7 +1,7 @@
 --!strict
 -- Small touches that depend on where the camera is:
---   * underground, the picture brightens a little and the outdoor haze
---     thins out, so the tunnels read as cosy rather than murky
+--   * underground, exposure comes down a touch (the lamps are close to the
+--     walls and would wash the colours out) and the outdoor haze thins out
 --   * textures marked with the attribute ScrollTexture (like the water
 --     pouring out of pipes) scroll downwards so they look like they flow
 
@@ -13,6 +13,7 @@ local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 local AmbienceController = {}
 
 local UNDERGROUND_BELOW_Y = Config.World.FloorY - 20
+local UNDERGROUND_EXPOSURE = -0.2
 
 local scrollers: { [Texture]: number } = {}
 local blend = 0
@@ -46,7 +47,7 @@ function AmbienceController.Start()
 		local camera = workspace.CurrentCamera
 		local under = camera and camera.CFrame.Position.Y < UNDERGROUND_BELOW_Y
 		blend += ((if under then 1 else 0) - blend) * (1 - math.exp(-3 * dt))
-		Lighting.ExposureCompensation = baseExposure + 0.45 * blend
+		Lighting.ExposureCompensation = baseExposure + UNDERGROUND_EXPOSURE * blend
 		if atmosphere then
 			atmosphere.Density = baseDensity * (1 - 0.8 * blend)
 			atmosphere.Haze = baseHaze * (1 - blend)

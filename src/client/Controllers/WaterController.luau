@@ -177,6 +177,11 @@ local function applyZone(zone: DrainMath.Zone)
 	local round = zone.Kind ~= "Box"
 	vortexOuter.Transparency = if round then 0.15 else 1
 	vortexInner.Transparency = if round then 0.05 else 1
+	-- Flowing streaks in the tunnel are fainter than the swirl arms.
+	for i, part in armParts do
+		local t = ((i - 1) % ARM_SEGMENTS) / ARM_SEGMENTS
+		part.Transparency = if round then 0.1 + 0.55 * t else 0.45 + 0.3 * t
+	end
 	sizedY = math.huge -- force a resize
 end
 
@@ -252,9 +257,12 @@ local function placeTunnel(zone: DrainMath.Zone, y: number, resize: boolean)
 	for i = 1, count do
 		local lane = (i - 1) % lanes
 		local k = math.floor((i - 1) / lanes)
-		local u = ((k / (count / lanes)) + clock * FLOW_SPEED / length + lane * 0.37) % 1
+		-- A fixed "random" offset per streak so they don't line up in rows.
+		local jitter = math.sin(i * 12.9898) * 43758.5453 % 1
+		local u = ((k / (count / lanes)) + clock * FLOW_SPEED / length + jitter * 0.5) % 1
 		local x = zone.MinX + 4 + u * (length - 8)
-		local z = CENTER.Z + ((lane + 0.5) / lanes * 2 - 1) * (halfZ - 3) + math.sin(clock * 0.8 + i) * 0.6
+		local laneZ = ((lane + 0.5) / lanes * 2 - 1) + (jitter - 0.5) * 0.2
+		local z = CENTER.Z + laneZ * (halfZ - 3) + math.sin(clock * 0.8 + i) * 0.8
 		local part = armParts[i]
 		if resize then
 			part.Size = Vector3.new(0.7 + (i % 3) * 0.35, 0.12, 4 + (i % 4) * 1.5)

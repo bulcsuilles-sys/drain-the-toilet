@@ -85,9 +85,33 @@ scripts with the file contents.
 - The whole server shares one water level. It drops as everyone plunges and
   the water swirls faster with each plunge. A rubber duck rides the current.
 - Every 10% a clog chunk breaks loose: banner, rumble, big swirl, bonus coins.
-- At 100% the toilet is drained, everyone gets a bonus, and it refills after
-  45 seconds so you can test again.
 - Coins and plunge counts show on the left and in the player list.
+
+## Phase 2: under the toilet
+
+- The water drains through **3 stages**, one after another: **The Bowl**,
+  the **Pipe Junction** and **The Sewer**. The bar at the top shows the
+  current stage.
+- When a stage is drained, the grate at its bottom bursts open and the water
+  rushes down. Jump down the hole after it. Everything is one connected
+  place, with no teleports.
+- **Pipe Junction:** a round tiled chamber with candy-coloured pipes, a
+  catwalk with a ladder, a valve wheel and a waterfall pipe.
+- **The Sewer:** a long brick tunnel with walkways, ladders, lamps, and a
+  sealed vault door to the deeper sewers (a later phase).
+- **7 lost treasures** show up as the water drops. 2 of them are hidden.
+  Touch one to keep it (+coins). The count is on the left.
+- When the last stage is drained, everything floods again after 45 seconds
+  and everyone is flushed back up to the seat. (In Phase 3 progress is saved
+  instead.)
+
+### Testing shortcuts (Studio only)
+
+- **Jump to any stage:** while playing, select `ReplicatedStorage > LobbyState`
+  and add a **string** attribute `DevJump` with the value `stage,progress`,
+  for example `2,0.5` (halfway through the Pipe Junction). `1,1` clears
+  stage 1 at once, with the grate burst and everything.
+- **Plunge faster:** set `StudioPowerMultiplier` in `Config.luau` to `10`.
 
 ### Where to change things
 
@@ -98,7 +122,10 @@ scripts with the file contents.
 | Lighting, sky, haze, bloom | `src/server/World/LightingSetup.luau` |
 | The toilet's shape | `src/server/World/ToiletBuilder.luau` |
 | The bathroom around it | `src/server/World/BathroomBuilder.luau` |
-| Water, swirl and the duck | `src/client/Controllers/WaterController.luau` |
+| Stages, their water levels, treasures | `src/shared/Config.luau` (`Config.Stages`, `Config.Treasures`) |
+| The pipes, Junction and Sewer | `src/server/World/UndergroundBuilder.luau` |
+| What the treasures look like | `src/server/World/TreasureBuilder.luau` |
+| Water, swirl, sewer flow and the duck | `src/client/Controllers/WaterController.luau` |
 | Plunging feel and animation | `src/client/Controllers/PlungerController.luau` |
 | Splashes, sounds, coin pop-ups | `src/client/Controllers/EffectsController.luau` |
 | The on-screen UI | `src/client/UI/HUD.luau` |

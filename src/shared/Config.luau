@@ -87,8 +87,8 @@ export type StageDef = {
 }
 Config.Stages = {
 	{ Name = "The Bowl", TopY = 140, EndY = 66, Work = 1200, Gate = "BowlGrate" },
-	{ Name = "Pipe Junction", TopY = -45, EndY = -116.5, Work = 1600, Gate = "JunctionGrate" },
-	{ Name = "The Sewer", TopY = -151, EndY = -222.5, Work = 2200 },
+	{ Name = "Pipe Junction", TopY = -45, EndY = -118, Work = 1600, Gate = "JunctionGrate" },
+	{ Name = "The Sewer", TopY = -151, EndY = -224, Work = 2200 },
 } :: { StageDef }
 
 -- How the water looks and moves. Where it is comes from Config.Stages.

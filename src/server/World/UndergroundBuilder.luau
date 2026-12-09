@@ -359,11 +359,11 @@ local function buildJunction(parent: Instance): Model
 	for i = 0, 7 do
 		local deg = i * 45 + 8
 		local p = onCircle(deg, J.Radius - 0.4, J.CeilingY - 14)
-		Build.Lamp(CFrame.lookAt(p, Vector3.new(CX, p.Y, CZ)), C.LampGlow, C.LampCage, 60, lamps)
+		Build.Lamp(CFrame.lookAt(p, Vector3.new(CX, p.Y, CZ)), C.LampGlow, C.LampCage, 40, lamps)
 	end
 	for _, deg in { 15, 75, 105, 170, 225, 355 } do
 		local p = onCircle(deg, J.Radius - 0.4, J.FloorY + 16)
-		Build.Lamp(CFrame.lookAt(p, Vector3.new(CX, p.Y, CZ)), C.LampGlow, C.LampCage, 46, lamps)
+		Build.Lamp(CFrame.lookAt(p, Vector3.new(CX, p.Y, CZ)), C.LampGlow, C.LampCage, 34, lamps)
 	end
 
 	-- Signs.
@@ -545,7 +545,7 @@ local function buildSewer(parent: Instance): Model
 				continue
 			end
 			local p = Vector3.new(x, S.WalkwayY + 18, CZ + side * (S.HalfWidth - 0.2))
-			Build.Lamp(CFrame.lookAt(p, Vector3.new(x, p.Y, CZ)), C.LampGlow, C.LampCage, 44, lamps)
+			Build.Lamp(CFrame.lookAt(p, Vector3.new(x, p.Y, CZ)), C.LampGlow, C.LampCage, 36, lamps)
 		end
 	end
 
@@ -570,8 +570,8 @@ local function buildSewer(parent: Instance): Model
 		addDrips(lip, 4)
 	end
 
-	-- Big friendly sign where you drop in.
-	Build.Sign("SEWER \u{2022} LEVEL 1", CFrame.lookAt(Vector3.new(CX + 16, S.WalkwayY + 13, CZ + S.HalfWidth - 0.6), Vector3.new(CX + 16, S.WalkwayY + 13, CZ)), Vector2.new(26, 5.5), C.SignBack, C.SignText, model)
+	-- Big friendly sign where you drop in (high up, so it shows early).
+	Build.Sign("SEWER \u{2022} LEVEL 1", CFrame.lookAt(Vector3.new(CX + 16, S.WallTopY - 4, CZ - S.HalfWidth + 0.6), Vector3.new(CX + 16, S.WallTopY - 4, CZ)), Vector2.new(26, 5.5), C.SignBack, C.SignText, model)
 
 	return model
 end

@@ -195,7 +195,8 @@ end
 
 -- Studio-only shortcut for testing: set the attribute DevJump on
 -- ReplicatedStorage.LobbyState to "stage,progress" (for example "2,0.5")
--- from the command bar and the water jumps straight there.
+-- from the command bar and the water jumps straight there. A progress of
+-- 1 (for example "1,1") clears that stage, gate burst and all.
 local function listenForDevJump()
 	if not RunService:IsStudio() then
 		return
@@ -207,12 +208,18 @@ local function listenForDevJump()
 		end
 		local stageText, progressText = string.match(value, "^%s*(%d+)%s*,?%s*([%d%.]*)")
 		local stage = math.clamp(tonumber(stageText) or 1, 1, #Config.Stages)
+		local progress = tonumber(progressText) or 0
 		state.Stage = stage
-		state.Work = required() * math.clamp(tonumber(progressText) or 0, 0, 0.999)
+		state.Work = required() * math.clamp(progress, 0, 0.999)
 		state.Phase = "Draining"
 		publish()
 		fire(stageSetListeners, stage)
 		stateFolder:SetAttribute("DevJump", "")
+		-- "2,1" clears stage 2 for real: gate burst and all.
+		if progress >= 1 then
+			state.Work = required()
+			clearStage()
+		end
 	end)
 end
 

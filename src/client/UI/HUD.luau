@@ -271,7 +271,8 @@ local function currentHint(phase: string?, root: BasePart?): string
 	elseif phase == "Cleared" then
 		return "The drain is bursting open!"
 	end
-	if root and root.Position.Y > Water.GetWaterY() + 14 and Water.GetWaterY() < Config.Underground.DrainPipeTopY then
+	local waterY = Water.GetWaterY()
+	if root and root.Position.Y > waterY + 14 and DrainMath.ZoneAt(root.Position.Y).Name ~= DrainMath.ZoneAt(waterY).Name then
 		return "Jump down the drain to follow the water!"
 	end
 	if not Plunger.IsEquipped() then
@@ -302,7 +303,7 @@ local function update(dt: number)
 	end
 	shownProgress += (progress - shownProgress) * (1 - math.exp(-8 * dt))
 	barFill.Size = UDim2.fromScale(shownProgress, 1)
-	percentLabel.Text = `{math.floor(shownProgress * 100)}%`
+	percentLabel.Text = `{math.floor(shownProgress * 100 + 0.5)}%`
 
 	if phase == "Drained" then
 		titleLabel.Text = "ALL DRAINED!"
