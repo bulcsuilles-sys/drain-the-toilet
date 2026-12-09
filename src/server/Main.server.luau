@@ -114,6 +114,22 @@ Players.PlayerRemoving:Connect(function(player)
 	lastClimb[player] = nil
 end)
 
+-- Studio only: the DEV panel's stage buttons. Jumps the water to a stage
+-- (same as the DevJump attribute), then dives you there.
+if game:GetService("RunService"):IsStudio() then
+	EconomyService.RegisterAction("DevJump", function(player, value)
+		if typeof(value) ~= "string" then
+			return false, nil
+		end
+		Remotes.GetStateFolder():SetAttribute("DevJump", value)
+		task.delay(0.6, function()
+			lastClimb[player] = 0
+			EconomyService.RunAction(player, "Dive")
+		end)
+		return true, nil
+	end)
+end
+
 -- "Dive" button: jump straight to the water, wherever it has got to.
 EconomyService.RegisterAction("Dive", function(player)
 	local character = player.Character
@@ -126,7 +142,8 @@ EconomyService.RegisterAction("Dive", function(player)
 		return false, nil
 	end
 	lastClimb[player] = now
-	local y = DrainMath.WaterYFromState(Remotes.GetStateFolder())
+	-- Fully drained: the water is gone, so land on the very bottom.
+	local y = math.max(DrainMath.WaterYFromState(Remotes.GetStateFolder()), Config.Underground.Bottom.FloorY + 1)
 	local zone = DrainMath.ZoneAt(y)
 	local spot: Vector3
 	if zone.Kind == "Box" then

@@ -397,6 +397,15 @@ function EconomyService.RegisterAction(name: string, handler: (player: Player, .
 	actions[name] = handler
 end
 
+-- Runs an action for a player from the server.
+function EconomyService.RunAction(player: Player, name: string, ...: any): (boolean, string?)
+	local handler = actions[name]
+	if not handler then
+		return false, "Unknown action"
+	end
+	return handler(player, ...)
+end
+
 ---------------------------------------------------------------------------
 -- Gear on the character: faster boots, a headlamp
 ---------------------------------------------------------------------------
