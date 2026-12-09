@@ -1,7 +1,7 @@
 --!strict
 -- The on-screen UI, built in code:
 --   top centre   drain progress bar with 10% clog markers
---   left middle  coins and plunge count
+--   left middle  coins, plunge count and treasures found
 --   bottom       a context hint ("Jump into the water...")
 --   right        Climb Out button when you're down in the bowl
 --   centre       big banners for clog breaks and the full drain
@@ -33,6 +33,8 @@ local subLabel: TextLabel
 local coinsLabel: TextLabel
 local coinsScale: UIScale
 local plungesLabel: TextLabel
+local treasureLabel: TextLabel
+local treasureScale: UIScale
 local hintLabel: TextLabel
 local hintScale: UIScale
 local climbButton: TextButton
@@ -204,6 +206,14 @@ local function build()
 	plungesLabel.Position = UDim2.fromOffset(14, 0)
 	plungesLabel.TextXAlignment = Enum.TextXAlignment.Left
 
+	local treasurePanel = panel(gui, UDim2.fromOffset(210, 44), UDim2.new(0, 16, 0.5, 88), Vector2.new(0, 0.5))
+	treasureScale = Instance.new("UIScale")
+	treasureScale.Parent = treasurePanel
+	treasureLabel = label(treasurePanel, "Treasures: 0/0", 20, UI.Gold)
+	treasureLabel.Size = UDim2.new(1, -24, 1, 0)
+	treasureLabel.Position = UDim2.fromOffset(14, 0)
+	treasureLabel.TextXAlignment = Enum.TextXAlignment.Left
+
 	-- Hint
 	hintLabel = label(gui, "", 26)
 	hintLabel.Size = UDim2.new(0.8, 0, 0, 34)
@@ -255,9 +265,15 @@ end
 
 local function currentHint(phase: string?, root: BasePart?): string
 	if phase == "Drained" then
-		return "The toilet is drained! Enjoy the view..."
+		return "Everything is drained! Explore and hunt for treasure..."
 	elseif phase == "Refilling" then
 		return "Here comes the water!"
+	elseif phase == "Cleared" then
+		return "The drain is bursting open!"
+	end
+	local waterY = Water.GetWaterY()
+	if root and root.Position.Y > waterY + 14 and DrainMath.ZoneAt(root.Position.Y).Name ~= DrainMath.ZoneAt(waterY).Name then
+		return "Jump down the drain to follow the water!"
 	end
 	if not Plunger.IsEquipped() then
 		return if isTouch() then "Tap the plunger below to hold it" else "Press 1 to hold your plunger"
@@ -270,24 +286,37 @@ end
 
 local function update(dt: number)
 	local state = Remotes.GetStateFolder()
+	local stage = (state:GetAttribute("Stage") :: number?) or 1
+	local stageCount = #Config.Stages
 	local work = (state:GetAttribute("Work") :: number?) or 0
-	local required = (state:GetAttribute("WorkRequired") :: number?) or Config.Drain.WorkRequired
+	local required = (state:GetAttribute("WorkRequired") :: number?) or Config.Stages[1].Work
 	local phase = state:GetAttribute("Phase") :: string?
-	local progress = math.clamp(work / required, 0, 1)
+	local progress = math.clamp(work / math.max(required, 1), 0, 1)
+	if phase == "Cleared" or phase == "Drained" then
+		progress = 1
+	end
+	local stageDef = Config.Stages[math.clamp(stage, 1, stageCount)]
 
+	-- Snap the bar back to empty when a new stage starts.
+	if progress < shownProgress - 0.5 then
+		shownProgress = 0
+	end
 	shownProgress += (progress - shownProgress) * (1 - math.exp(-8 * dt))
 	barFill.Size = UDim2.fromScale(shownProgress, 1)
-	percentLabel.Text = `{math.floor(shownProgress * 100)}%`
+	percentLabel.Text = `{math.floor(shownProgress * 100 + 0.5)}%`
 
 	if phase == "Drained" then
-		titleLabel.Text = "TOILET DRAINED!"
+		titleLabel.Text = "ALL DRAINED!"
 		local left = math.max(0, math.ceil(refillAt - os.clock()))
-		subLabel.Text = `Refills in {left}s. The drain opens in a future update!`
+		subLabel.Text = `Everything floods again in {left}s`
 	elseif phase == "Refilling" then
-		titleLabel.Text = "REFILLING..."
+		titleLabel.Text = "FLUSHING..."
 		subLabel.Text = "Get ready to plunge again"
+	elseif phase == "Cleared" then
+		titleLabel.Text = `{string.upper(stageDef.Name)} CLEARED!`
+		subLabel.Text = "Follow the water down!"
 	else
-		titleLabel.Text = "DRAIN THE TOILET"
+		titleLabel.Text = `STAGE {stage}/{stageCount}: {string.upper(stageDef.Name)}`
 		local step = Config.Drain.MilestoneEvery
 		local nextMilestone = math.min(1, (math.floor(progress / step + 1e-6) + 1) * step)
 		subLabel.Text = `Next clog breaks at {math.floor(nextMilestone * 100 + 0.5)}%`
@@ -300,18 +329,24 @@ local function update(dt: number)
 	end
 	coinsLabel.Text = tostring(math.floor(shownCoins + 0.5))
 	plungesLabel.Text = `Plunges: {(player:GetAttribute("Plunges") :: number?) or 0}`
+	treasureLabel.Text = `Treasures: {(player:GetAttribute("TreasureCount") :: number?) or 0}/{#Config.Treasures}`
 
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	hintLabel.Text = currentHint(phase, root)
 	local seatY = Config.World.BowlCenter.Y
-	climbButton.Visible = root ~= nil and DrainMath.IsInsideBowl(root.Position) and root.Position.Y < seatY - 6
+	climbButton.Visible = root ~= nil and DrainMath.IsInPlayArea(root.Position) and root.Position.Y < seatY - 6
 end
 
 -- Small bounce on the coin counter when coins come in.
 function HUD.BumpCoins()
 	coinsScale.Scale = 1.12
 	TweenService:Create(coinsScale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+end
+
+function HUD.BumpTreasures()
+	treasureScale.Scale = 1.25
+	TweenService:Create(treasureScale, TweenInfo.new(0.5, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 end
 
 -- Wiggle the hint when you plunge somewhere that doesn't count.

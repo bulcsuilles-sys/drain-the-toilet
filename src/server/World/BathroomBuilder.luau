@@ -20,34 +20,67 @@ local MIN_Z, MAX_Z = -760, 480
 local WALL_HEIGHT = 760
 local WAINSCOT = 300
 
+-- Splits a rectangle (x0..x1, z0..z1) into the pieces left over after
+-- cutting out a square hole of half-size h centred on (cx, cz).
+local function rectMinusHole(x0: number, x1: number, z0: number, z1: number, cx: number, cz: number, h: number): { { number } }
+	local hx0, hx1, hz0, hz1 = cx - h, cx + h, cz - h, cz + h
+	if x1 <= hx0 or x0 >= hx1 or z1 <= hz0 or z0 >= hz1 then
+		return { { x0, x1, z0, z1 } }
+	end
+	local pieces = {}
+	if z0 < hz0 then
+		table.insert(pieces, { x0, x1, z0, hz0 })
+	end
+	if z1 > hz1 then
+		table.insert(pieces, { x0, x1, hz1, z1 })
+	end
+	local mz0, mz1 = math.max(z0, hz0), math.min(z1, hz1)
+	if x0 < hx0 then
+		table.insert(pieces, { x0, hx0, mz0, mz1 })
+	end
+	if x1 > hx1 then
+		table.insert(pieces, { hx1, x1, mz0, mz1 })
+	end
+	return pieces
+end
+
 local function buildFloor(parent: Instance)
 	local floor = Instance.new("Model")
 	floor.Name = "Floor"
 	local y = W.FloorY
+	-- A square hole under the toilet for the drain pipe to go through.
+	-- The pedestal hides it.
+	local cx, cz = W.BowlCenter.X, W.BowlCenter.Z
+	local hole = Config.Underground.DrainPipeRadius + 3
 	-- Grout bed underneath.
-	Build.Part({
-		Name = "Grout",
-		Size = Vector3.new(MAX_X - MIN_X, 4, MAX_Z - MIN_Z),
-		CFrame = CFrame.new((MIN_X + MAX_X) / 2, y - 2.6, (MIN_Z + MAX_Z) / 2),
-		Color = C.Grout,
-		Material = M.Floor,
-		Parent = floor,
-	})
+	for _, r in rectMinusHole(MIN_X, MAX_X, MIN_Z, MAX_Z, cx, cz, hole) do
+		Build.Part({
+			Name = "Grout",
+			Size = Vector3.new(r[2] - r[1], 4, r[4] - r[3]),
+			CFrame = CFrame.new((r[1] + r[2]) / 2, y - 2.6, (r[3] + r[4]) / 2),
+			Color = C.Grout,
+			Material = M.Floor,
+			Parent = floor,
+		})
+	end
 	local nx = math.floor((MAX_X - MIN_X) / TILE)
 	local nz = math.floor((MAX_Z - MIN_Z) / TILE)
 	for ix = 0, nx - 1 do
 		for iz = 0, nz - 1 do
-			local cx = MIN_X + (ix + 0.5) * TILE
-			local cz = MIN_Z + (iz + 0.5) * TILE
-			Build.Part({
-				Name = "Tile",
-				Size = Vector3.new(TILE - GROUT, 2, TILE - GROUT),
-				CFrame = CFrame.new(cx, y - 1, cz),
-				Color = if (ix + iz) % 2 == 0 then C.FloorA else C.FloorB,
-				Material = M.Floor,
-				Reflectance = 0.04,
-				Parent = floor,
-			})
+			local cxTile = MIN_X + (ix + 0.5) * TILE
+			local czTile = MIN_Z + (iz + 0.5) * TILE
+			local half = (TILE - GROUT) / 2
+			for _, r in rectMinusHole(cxTile - half, cxTile + half, czTile - half, czTile + half, cx, cz, hole) do
+				Build.Part({
+					Name = "Tile",
+					Size = Vector3.new(r[2] - r[1], 2, r[4] - r[3]),
+					CFrame = CFrame.new((r[1] + r[2]) / 2, y - 1, (r[3] + r[4]) / 2),
+					Color = if (ix + iz) % 2 == 0 then C.FloorA else C.FloorB,
+					Material = M.Floor,
+					Reflectance = 0.04,
+					Parent = floor,
+				})
+			end
 		end
 	end
 	floor.Parent = parent

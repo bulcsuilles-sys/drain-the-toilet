@@ -13,10 +13,13 @@ local Services = script.Parent.Services
 local LightingSetup = require(World.LightingSetup)
 local BathroomBuilder = require(World.BathroomBuilder)
 local ToiletBuilder = require(World.ToiletBuilder)
+local UndergroundBuilder = require(World.UndergroundBuilder)
 local LobbyService = require(Services.LobbyService)
 local PlayerDataService = require(Services.PlayerDataService)
 local ToolService = require(Services.ToolService)
 local PlungeService = require(Services.PlungeService)
+local GateService = require(Services.GateService)
+local TreasureService = require(Services.TreasureService)
 
 -- Hold characters back until the toilet exists, so nobody falls into the void.
 Players.CharacterAutoLoads = false
@@ -37,9 +40,12 @@ end
 LightingSetup.Apply()
 BathroomBuilder.Build()
 local spawnCFrame = ToiletBuilder.Build()
+UndergroundBuilder.Build()
 
+GateService.Init()
 ToolService.Init()
 PlungeService.Init()
+TreasureService.Init()
 
 Players.CharacterAutoLoads = true
 for _, player in Players:GetPlayers() do
@@ -74,14 +80,22 @@ Players.PlayerRemoving:Connect(function(player)
 	lastClimb[player] = nil
 end)
 
--- Fell off the toilet onto the bathroom floor? Back to the seat.
+-- When everything floods again, flush everyone back up to the seat.
+LobbyService.OnRefill(function()
+	for _, player in Players:GetPlayers() do
+		returnToSeat(player)
+	end
+end)
+
+-- Fell off the toilet onto the bathroom floor, or out of the world?
+-- Back to the seat. Anywhere in the bowl or underground is fine.
 task.spawn(function()
 	while true do
 		task.wait(0.5)
 		for _, player in Players:GetPlayers() do
 			local character = player.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-			if root and root.Position.Y < Config.World.ReturnBelowY and not DrainMath.IsInsideBowl(root.Position) then
+			if root and root.Position.Y < Config.World.ReturnBelowY and not DrainMath.IsInPlayArea(root.Position) then
 				returnToSeat(player)
 			end
 		end

@@ -5,6 +5,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
@@ -12,6 +13,7 @@ local DrainMath = require(ReplicatedStorage.Shared.DrainMath)
 local LobbyService = require(script.Parent.LobbyService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local ToolService = require(script.Parent.ToolService)
+local GateService = require(script.Parent.GateService)
 
 local PlungeService = {}
 
@@ -30,7 +32,7 @@ local function rootOf(player: Player): BasePart?
 end
 
 local function currentWaterY(): number
-	return DrainMath.WaterY(DrainMath.DepthForProgress(LobbyService.GetProgress()))
+	return DrainMath.StageWaterY(LobbyService.GetStage(), LobbyService.GetProgress())
 end
 
 local function onPlunge(player: Player)
@@ -56,7 +58,11 @@ local function onPlunge(player: Player)
 	end
 	lastPlunge[player] = now
 
-	if not LobbyService.AddWork(def.Power, player) then
+	local power = def.Power
+	if RunService:IsStudio() then
+		power *= Config.Debug.StudioPowerMultiplier
+	end
+	if not LobbyService.AddWork(power, player) then
 		return
 	end
 	PlayerDataService.AddPlunge(player)
@@ -85,6 +91,16 @@ function PlungeService.Init()
 			PlayerDataService.AddCoins(player, bonus)
 		end
 		Remotes.Get("Milestone"):FireAllClients(milestone, bonus)
+	end)
+
+	LobbyService.OnStageCleared(function(stage)
+		local bonus = Config.Rewards.StageBonus
+		for _, player in Players:GetPlayers() do
+			PlayerDataService.AddCoins(player, bonus)
+		end
+		local nextStage = Config.Stages[stage + 1]
+		local gatePos = GateService.GetPosition(stage) or Vector3.new(Config.World.BowlCenter.X, Config.Stages[stage].EndY, Config.World.BowlCenter.Z)
+		Remotes.Get("StageCleared"):FireAllClients(stage, bonus, gatePos, if nextStage then nextStage.Name else nil)
 	end)
 
 	LobbyService.OnDrained(function()

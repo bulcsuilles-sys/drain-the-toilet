@@ -1,7 +1,9 @@
 --!strict
--- Draws the toilet water on this player's screen and keeps it moving:
---   * the surface follows the lobby's drain progress smoothly
---   * foam spiral arms swirl around a dark vortex in the middle
+-- Draws the water on this player's screen and keeps it moving:
+--   * the surface follows the lobby's water level smoothly, down through
+--     the bowl, the drain pipe, the Pipe Junction and the Sewer
+--   * in round areas foam spiral arms swirl around a dark vortex; in the
+--     sewer tunnel foam streaks flow downstream instead
 --   * a ring of foam hugs the porcelain at the waterline
 --   * a giant rubber duck bobs along with the current
 --   * an invisible floor under the surface lets players wade waist-deep
@@ -41,10 +43,14 @@ local foamParts: { Part } = {}
 local duckParts: { Part } = {}
 local duckOffsets: { CFrame } = {}
 
-local currentDepth = WaterCfg.StartDepth
+-- Junk floating in the murky underground water: barrels, tyres, a pallet.
+type Floater = { Parts: { Part }, Offsets: { CFrame }, Base: { number }, Slot: number, Spin: number }
+local floaters: { Floater } = {}
+
+local currentY = Config.Stages[1].TopY
 local rotation = 0
 local swirlBoost = 0
-local sizedRadius = -1
+local sizedY = math.huge
 local clock = 0
 
 local function newPart(name: string, shape: Enum.PartType, color: Color3, transparency: number, material: Enum.Material?): Part
@@ -99,6 +105,49 @@ local function buildDuck()
 	add("ShineR", Vector3.new(0.5, 0.5, 0.4), CFrame.new(1.8, 7.95, -6.75), C.EyeShine)
 end
 
+local function buildFloaters()
+	local function floater(parts: { { any } }): Floater
+		local f: Floater = { Parts = {}, Offsets = {}, Base = {}, Slot = #floaters + 1, Spin = (math.random() - 0.5) * 0.4 }
+		for _, spec in parts do
+			local part = newPart("Junk", spec[1], spec[3], 0, spec[5])
+			part.Size = spec[2]
+			part.CastShadow = true
+			table.insert(f.Parts, part)
+			table.insert(f.Offsets, spec[4])
+			table.insert(f.Base, 0)
+		end
+		table.insert(floaters, f)
+		return f
+	end
+	local CYL = Enum.PartType.Cylinder
+	local BLOCK = Enum.PartType.Block
+	local metal = Enum.Material.Metal
+	for _, color in { C.BarrelRust, C.BarrelBlue, C.BarrelRust } do
+		floater({
+			{ CYL, Vector3.new(6.4, 5, 5), color, CFrame.new(0, 0.6, 0), metal },
+			{ CYL, Vector3.new(0.8, 5.2, 5.2), C.BarrelBand, CFrame.new(-1.6, 0.6, 0), metal },
+			{ CYL, Vector3.new(0.8, 5.2, 5.2), C.BarrelBand, CFrame.new(1.6, 0.6, 0), metal },
+		})
+	end
+	for _ = 1, 2 do
+		local ring = {}
+		for k = 0, 11 do
+			local a = k / 12 * math.pi * 2
+			table.insert(ring, { CYL, Vector3.new(1.8, 2.2, 2.2), C.Tyre, CFrame.new(math.cos(a) * 3, 0.3, math.sin(a) * 3) * CFrame.Angles(0, -a, 0), Enum.Material.SmoothPlastic })
+		end
+		floater(ring)
+	end
+	local wood = Color3.fromRGB(168, 140, 104)
+	floater({
+		{ BLOCK, Vector3.new(10, 0.6, 2.4), wood, CFrame.new(0, 0.9, -3.4), Enum.Material.WoodPlanks },
+		{ BLOCK, Vector3.new(10, 0.6, 2.4), wood, CFrame.new(0, 0.9, 0), Enum.Material.WoodPlanks },
+		{ BLOCK, Vector3.new(10, 0.6, 2.4), wood, CFrame.new(0, 0.9, 3.4), Enum.Material.WoodPlanks },
+		{ BLOCK, Vector3.new(1, 1, 9.6), wood:Lerp(Color3.new(0, 0, 0), 0.2), CFrame.new(-4, 0.2, 0), Enum.Material.WoodPlanks },
+		{ BLOCK, Vector3.new(1, 1, 9.6), wood:Lerp(Color3.new(0, 0, 0), 0.2), CFrame.new(4, 0.2, 0), Enum.Material.WoodPlanks },
+	})
+	floater({ { BLOCK, Vector3.new(4.4, 4, 4.4), C.Cardboard, CFrame.new(0, 0.8, 0) * CFrame.Angles(0.2, 0.4, 0.1), Enum.Material.SmoothPlastic } })
+end
+
 local function build()
 	local old = workspace:FindFirstChild("LocalWater")
 	if old then
@@ -130,11 +179,21 @@ local function build()
 		table.insert(foamParts, newPart("EdgeFoam", Enum.PartType.Block, C.Foam, 0.15))
 	end
 	buildDuck()
+	buildFloaters()
 end
 
 local function disk(part: Part, y: number, radius: number, thickness: number)
+	part.Shape = Enum.PartType.Cylinder
 	part.Size = Vector3.new(thickness, radius * 2, radius * 2)
 	part.CFrame = CFrame.new(CENTER.X, y, CENTER.Z) * UPRIGHT
+end
+
+-- A long flat slab filling the sewer tunnel at height y.
+local function slab(part: Part, y: number, halfZ: number, thickness: number, inset: number)
+	local zone = DrainMath.Zones.Sewer
+	part.Shape = Enum.PartType.Block
+	part.Size = Vector3.new(zone.MaxX - zone.MinX - inset * 2, thickness, math.max(halfZ - inset, 0.5) * 2)
+	part.CFrame = CFrame.new((zone.MinX + zone.MaxX) / 2, y, CENTER.Z)
 end
 
 local function spiralPoint(arm: number, t: number, radius: number, y: number): Vector3
@@ -146,41 +205,81 @@ end
 local bulkParts: { BasePart } = {}
 local bulkCFrames: { CFrame } = {}
 
-local function update(dt: number)
-	clock += dt
-	local state = Remotes.GetStateFolder()
-	local work = (state:GetAttribute("Work") :: number?) or 0
-	local required = (state:GetAttribute("WorkRequired") :: number?) or Config.Drain.WorkRequired
-	local targetDepth = DrainMath.DepthForProgress(work / required)
+-- Water colours for each area.
+-- Surface, deep, vortex, foam.
+local MURKY_FOAM = Color3.fromRGB(176, 166, 136)
+local ZONE_COLORS: { [string]: { Color3 } } = {
+	Bowl = { C.Water, C.WaterDeep, C.WaterVortex, C.Foam },
+	DrainPipe = { C.Water, C.WaterDeep, C.WaterVortex, C.Foam },
+	Junction = { C.PipeWater, C.PipeWaterDeep, C.PipeWaterDeep:Lerp(Color3.new(0, 0, 0), 0.4), MURKY_FOAM },
+	Shaft = { C.PipeWater, C.PipeWaterDeep, C.PipeWaterDeep:Lerp(Color3.new(0, 0, 0), 0.4), MURKY_FOAM },
+	Sewer = { C.SewerWater, C.SewerWaterDeep, C.SewerWaterDeep, MURKY_FOAM },
+}
+local currentZone = ""
 
-	local rising = targetDepth < currentDepth
-	local follow = if rising then WaterCfg.RefillFollowSpeed else WaterCfg.FollowSpeed
-	currentDepth += (targetDepth - currentDepth) * (1 - math.exp(-follow * dt))
+-- Parts the server marked FollowWater (like splashes under pouring pipes)
+-- ride the water surface, but never go below their FloorY.
+local followers: { BasePart } = {}
+local function watchFollowers()
+	local function check(d: Instance)
+		if d:IsA("BasePart") and d:GetAttribute("FollowWater") then
+			table.insert(followers, d)
+		end
+	end
+	for _, d in workspace:GetDescendants() do
+		check(d)
+	end
+	workspace.DescendantAdded:Connect(check)
+end
 
-	swirlBoost *= math.exp(-WaterCfg.SwirlDecay * dt)
-	rotation += (WaterCfg.SwirlBase + swirlBoost) * dt
+local function applyZone(zone: DrainMath.Zone)
+	currentZone = zone.Name
+	-- Junk only floats in the big underground rooms, not in the bowl or
+	-- the narrow pipes.
+	local junk = zone.Name == "Junction" or zone.Name == "Sewer"
+	for _, f in floaters do
+		for _, part in f.Parts do
+			part.Transparency = if junk then 0 else 1
+		end
+	end
+	local colors = ZONE_COLORS[zone.Name] or ZONE_COLORS.Bowl
+	surface.Color = colors[1]
+	deep.Color = colors[2]
+	vortexOuter.Color = colors[2]
+	vortexInner.Color = colors[3]
+	for _, part in armParts do
+		part.Color = colors[4]
+	end
+	for _, part in foamParts do
+		part.Color = colors[4]
+	end
+	local round = zone.Kind ~= "Box"
+	vortexOuter.Transparency = if round then 0.15 else 1
+	vortexInner.Transparency = if round then 0.05 else 1
+	-- Flowing streaks in the tunnel are fainter than the swirl arms.
+	for i, part in armParts do
+		local t = ((i - 1) % ARM_SEGMENTS) / ARM_SEGMENTS
+		part.Transparency = if round then 0.1 + 0.55 * t else 0.62 + 0.3 * t
+	end
+	sizedY = math.huge -- force a resize
+end
 
-	local y = DrainMath.WaterY(currentDepth)
-	local radius = DrainMath.BowlRadiusAtY(y) + 0.6 -- tuck the edge into the porcelain
-	local resize = math.abs(radius - sizedRadius) > 0.05
-
+local function placeRound(zone: DrainMath.Zone, y: number, resize: boolean)
+	local isBowl = zone.Kind == "Bowl"
+	local radius = DrainMath.RadiusAt(zone, y) + (if isBowl then 0.6 else 0.3) -- tuck the edge into the wall
 	if resize then
-		sizedRadius = radius
 		disk(surface, y, radius, 0.4)
 		local deepY = y - WaterCfg.WadeDepth - 0.8
-		disk(deep, deepY, DrainMath.BowlRadiusAtY(deepY) + 0.4, 0.3)
-		local floorTop = y - WaterCfg.WadeDepth
-		disk(floorPart, floorTop - 1, math.max(DrainMath.BowlRadiusAtY(floorTop - 1) - 0.6, 1), 2)
+		disk(deep, deepY, DrainMath.RadiusAt(DrainMath.ZoneAt(deepY), deepY) + 0.4, 0.3)
+		local floorY = y - WaterCfg.WadeDepth - 1
+		disk(floorPart, floorY, math.max(DrainMath.RadiusAt(zone, floorY) - 0.6, 1), 2)
 	end
 	disk(vortexOuter, y + 0.12, radius * 0.17, 0.2)
 	disk(vortexInner, y + 0.16, radius * 0.08, 0.2)
 
-	table.clear(bulkParts)
-	table.clear(bulkCFrames)
-
 	-- Spiral foam arms.
 	local foamY = y + 0.25
-	local scale = math.clamp(radius / 70, 0.45, 1.3)
+	local scale = math.clamp(radius / 70, 0.2, 1.3)
 	for arm = 0, ARMS - 1 do
 		for i = 0, ARM_SEGMENTS - 1 do
 			local t0 = i / ARM_SEGMENTS
@@ -204,7 +303,7 @@ local function update(dt: number)
 		local tangent = Vector3.new(-math.sin(a), 0, math.cos(a))
 		local part = foamParts[k + 1]
 		if resize then
-			part.Size = Vector3.new(2.6, 0.14, 2 * math.pi * r / FOAM_SEGMENTS * 0.72)
+			part.Size = Vector3.new(2.6 * math.clamp(radius / 40, 0.5, 1), 0.14, math.max(2 * math.pi * r / FOAM_SEGMENTS * 0.72, 0.3))
 		end
 		table.insert(bulkParts, part)
 		table.insert(bulkCFrames, CFrame.lookAt(pos, pos + tangent))
@@ -215,21 +314,143 @@ local function update(dt: number)
 	local duckR = radius * 0.5
 	local duckPos = Vector3.new(CENTER.X + math.cos(duckAngle) * duckR, y + 1.6 + math.sin(clock * 1.7) * 0.35, CENTER.Z + math.sin(duckAngle) * duckR)
 	local heading = Vector3.new(-math.sin(duckAngle), 0, math.cos(duckAngle))
-	local duckCF = CFrame.lookAt(duckPos, duckPos + heading) * CFrame.Angles(math.sin(clock * 1.3) * 0.05, 0, math.sin(clock * 1.7) * 0.07)
+	-- Junk drifts round more slowly than the duck, at different distances.
+	for i, f in floaters do
+		local a = (i / #floaters) * math.pi * 2 + rotation * 0.45
+		local r = radius * (0.35 + 0.45 * ((i * 0.618) % 1))
+		local pos = Vector3.new(CENTER.X + math.cos(a) * r, y + math.sin(clock * 1.4 + i) * 0.25, CENTER.Z + math.sin(a) * r)
+		local cf = CFrame.new(pos) * CFrame.Angles(math.sin(clock * 0.9 + i) * 0.06, clock * f.Spin + i, math.sin(clock * 1.1 + i) * 0.06)
+		for k, part in f.Parts do
+			table.insert(bulkParts, part)
+			table.insert(bulkCFrames, cf * f.Offsets[k])
+		end
+	end
+	return CFrame.lookAt(duckPos, duckPos + heading)
+end
+
+-- In the sewer the water flows along the tunnel instead of swirling.
+local FLOW_SPEED = 9 -- studs per second
+local function placeTunnel(zone: DrainMath.Zone, y: number, resize: boolean)
+	local halfZ = DrainMath.SewerHalfWidthAtY(y)
+	local length = zone.MaxX - zone.MinX
+	if resize then
+		slab(surface, y, halfZ + 0.3, 0.4, 0)
+		local deepY = y - WaterCfg.WadeDepth - 0.8
+		slab(deep, deepY, DrainMath.SewerHalfWidthAtY(deepY) + 0.3, 0.3, 0)
+		local floorY = y - WaterCfg.WadeDepth - 1
+		slab(floorPart, floorY, DrainMath.SewerHalfWidthAtY(floorY), 2, 0.6)
+	end
+
+	-- Foam streaks drifting downstream in lanes.
+	local lanes = 8
+	local count = #armParts
+	for i = 1, count do
+		local lane = (i - 1) % lanes
+		local k = math.floor((i - 1) / lanes)
+		-- A fixed "random" offset per streak so they don't line up in rows.
+		local jitter = math.sin(i * 12.9898) * 43758.5453 % 1
+		local u = ((k / (count / lanes)) + clock * FLOW_SPEED / length + jitter * 0.5) % 1
+		local x = zone.MinX + 4 + u * (length - 8)
+		local laneZ = ((lane + 0.5) / lanes * 2 - 1) + (jitter - 0.5) * 0.2
+		local z = CENTER.Z + laneZ * (halfZ - 3) + math.sin(clock * 0.8 + i) * 0.8
+		local part = armParts[i]
+		if resize then
+			part.Size = Vector3.new(0.5 + (i % 3) * 0.5, 0.12, 2 + (i % 5) * 1.3)
+		end
+		table.insert(bulkParts, part)
+		table.insert(bulkCFrames, CFrame.new(x, y + 0.25, z) * CFrame.Angles(0, math.pi / 2, 0))
+	end
+
+	-- Foam along both walls.
+	local perSide = math.floor(FOAM_SEGMENTS / 2)
+	for k = 0, FOAM_SEGMENTS - 1 do
+		local side = if k < perSide then 1 else -1
+		local j = k % perSide
+		local u = ((j / perSide) + clock * FLOW_SPEED * 0.6 / length) % 1
+		local x = zone.MinX + 2 + u * (length - 4)
+		local part = foamParts[k + 1]
+		if resize then
+			part.Size = Vector3.new(1.8, 0.14, length / perSide * 0.7)
+		end
+		table.insert(bulkParts, part)
+		table.insert(bulkCFrames, CFrame.new(x, y + 0.22 + math.sin(clock * 2 + k) * 0.05, CENTER.Z + side * (halfZ - 1)) * CFrame.Angles(0, math.pi / 2, 0))
+	end
+
+	-- The duck drifts up and down the tunnel.
+	local swing = (length / 2 - 30)
+	local phase = clock * 0.035
+	local duckX = (zone.MinX + zone.MaxX) / 2 + math.sin(phase) * swing
+	local dir = if math.cos(phase) >= 0 then 1 else -1
+	local duckPos = Vector3.new(duckX, y + 1.6 + math.sin(clock * 1.7) * 0.35, CENTER.Z + math.sin(clock * 0.21) * halfZ * 0.3)
+	-- vortex parts are hidden in the tunnel; park them on the surface
+	vortexOuter.CFrame = CFrame.new(duckPos)
+	vortexInner.CFrame = CFrame.new(duckPos)
+	-- Junk floats downstream and wraps round to the start.
+	for i, f in floaters do
+		local u = ((i / #floaters) + clock * FLOW_SPEED * 0.4 / length) % 1
+		local x = zone.MinX + 8 + u * (length - 16)
+		local z = CENTER.Z + (((i * 0.618) % 1) * 2 - 1) * (halfZ - 6)
+		local cf = CFrame.new(x, y + math.sin(clock * 1.4 + i) * 0.25, z) * CFrame.Angles(math.sin(clock * 0.9 + i) * 0.06, clock * f.Spin + i, math.sin(clock * 1.1 + i) * 0.06)
+		for k, part in f.Parts do
+			table.insert(bulkParts, part)
+			table.insert(bulkCFrames, cf * f.Offsets[k])
+		end
+	end
+	return CFrame.lookAt(duckPos, duckPos + Vector3.new(dir, 0, 0))
+end
+
+local function update(dt: number)
+	clock += dt
+	local state = Remotes.GetStateFolder()
+	local targetY = DrainMath.WaterYFromState(state)
+
+	local rising = targetY > currentY
+	local follow = if rising then WaterCfg.RefillFollowSpeed else WaterCfg.FollowSpeed
+	currentY += (targetY - currentY) * (1 - math.exp(-follow * dt))
+
+	swirlBoost *= math.exp(-WaterCfg.SwirlDecay * dt)
+	rotation += (WaterCfg.SwirlBase + swirlBoost) * dt
+
+	local y = currentY
+	local zone = DrainMath.ZoneAt(y)
+	if zone.Name ~= currentZone then
+		applyZone(zone)
+	end
+	local resize = math.abs(y - sizedY) > 0.05
+	if resize then
+		sizedY = y
+	end
+
+	table.clear(bulkParts)
+	table.clear(bulkCFrames)
+
+	local duckCF = if zone.Kind == "Box" then placeTunnel(zone, y, resize) else placeRound(zone, y, resize)
+	duckCF *= CFrame.Angles(math.sin(clock * 1.3) * 0.05, 0, math.sin(clock * 1.7) * 0.07)
 	for i, part in duckParts do
 		table.insert(bulkParts, part)
 		table.insert(bulkCFrames, duckCF * duckOffsets[i])
 	end
 
+	for i = #followers, 1, -1 do
+		local part = followers[i]
+		if not part.Parent then
+			table.remove(followers, i)
+			continue
+		end
+		local floorY = (part:GetAttribute("FloorY") :: number?) or -math.huge
+		local p = part.Position
+		table.insert(bulkParts, part)
+		table.insert(bulkCFrames, CFrame.new(p.X, math.max(y, floorY) + 0.2, p.Z))
+	end
+
 	workspace:BulkMoveTo(bulkParts, bulkCFrames, Enum.BulkMoveMode.FireCFrameChanged)
 
-	-- If the water rose past us (refill), lift our character back on top.
+	-- If the water rose past us, lift our character back on top.
 	local character = Players.LocalPlayer.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if root then
 		local floorTop = y - WaterCfg.WadeDepth
-		local flat = Vector3.new(root.Position.X - CENTER.X, 0, root.Position.Z - CENTER.Z).Magnitude
-		if flat < DrainMath.BowlRadiusAtY(floorTop) - 2 and root.Position.Y < floorTop - 0.5 and root.Position.Y > floorTop - 25 then
+		if root.Position.Y < floorTop - 0.5 and root.Position.Y > floorTop - 25 and DrainMath.IsOverWater(root.Position, floorTop, -2) then
 			root.CFrame += Vector3.new(0, floorTop + 3.2 - root.Position.Y, 0)
 		end
 	end
@@ -242,7 +463,12 @@ end
 
 -- The water surface height as currently drawn.
 function WaterController.GetWaterY(): number
-	return DrainMath.WaterY(currentDepth)
+	return currentY
+end
+
+-- Which area the water is in right now ("Bowl", "Junction", "Sewer"...).
+function WaterController.GetZoneName(): string
+	return DrainMath.ZoneAt(currentY).Name
 end
 
 function WaterController.IsInPlungeZone(position: Vector3): boolean
@@ -250,11 +476,9 @@ function WaterController.IsInPlungeZone(position: Vector3): boolean
 end
 
 function WaterController.Start()
-	local state = Remotes.GetStateFolder()
-	local work = (state:GetAttribute("Work") :: number?) or 0
-	local required = (state:GetAttribute("WorkRequired") :: number?) or Config.Drain.WorkRequired
-	currentDepth = DrainMath.DepthForProgress(work / required)
+	currentY = DrainMath.WaterYFromState(Remotes.GetStateFolder())
 	build()
+	task.spawn(watchFollowers)
 	RunService.Heartbeat:Connect(update)
 end
 
