@@ -10,11 +10,11 @@ local Style = {}
 
 Style.Colors = {
 	-- Slightly off-white so sunlight doesn't blow it out to pure white.
-	Porcelain = Color3.fromRGB(232, 237, 245),
-	PorcelainShade = Color3.fromRGB(196, 206, 222),
+	Porcelain = Color3.fromRGB(240, 240, 237),
+	PorcelainShade = Color3.fromRGB(204, 206, 208),
 	PorcelainStain = Color3.fromRGB(214, 206, 170), -- old waterline ring
 	FlushHole = Color3.fromRGB(70, 84, 104),
-	Seat = Color3.fromRGB(255, 186, 152), -- warm peach
+	Seat = Color3.fromRGB(240, 240, 237), -- white, like the bowl
 	Chrome = Color3.fromRGB(206, 212, 222),
 	DrainDark = Color3.fromRGB(26, 32, 44),
 
@@ -26,12 +26,33 @@ Style.Colors = {
 	FloorA = Color3.fromRGB(252, 243, 226), -- cream
 	FloorB = Color3.fromRGB(150, 216, 196), -- mint
 	Grout = Color3.fromRGB(196, 200, 206),
-	WallTile = Color3.fromRGB(176, 220, 244), -- sky tile
-	WallTileAlt = Color3.fromRGB(160, 208, 238),
-	WallPaint = Color3.fromRGB(255, 238, 206), -- warm cream
+	WallTile = Color3.fromRGB(246, 246, 244), -- white subway tile
+	WallTileAlt = Color3.fromRGB(236, 236, 234),
+	WallPaint = Color3.fromRGB(236, 226, 206), -- warm beige
 	Skirting = Color3.fromRGB(255, 255, 255),
-	BathMat = Color3.fromRGB(255, 150, 178),
+	BathMat = Color3.fromRGB(150, 150, 146),
 	PaperRoll = Color3.fromRGB(250, 250, 246),
+
+	-- The realistic bathroom (level 1): white subway tile, warm beige floor
+	-- tiles, warm white paint, chrome, a red plunger, grey steel scaffolding.
+	BathFloor = Color3.fromRGB(214, 200, 178),
+	Ceiling = Color3.fromRGB(244, 240, 232),
+	LightWarm = Color3.fromRGB(255, 246, 226),
+	Daylight = Color3.fromRGB(236, 244, 255),
+	Blind = Color3.fromRGB(238, 234, 224),
+	DoorPanel = Color3.fromRGB(246, 246, 244),
+	Hall = Color3.fromRGB(150, 140, 126),
+	Soap = Color3.fromRGB(214, 140, 60),
+	Cup = Color3.fromRGB(226, 220, 206),
+	BrushA = Color3.fromRGB(80, 170, 230),
+	BrushB = Color3.fromRGB(240, 110, 120),
+	Mirror = Color3.fromRGB(190, 206, 214),
+	Towel = Color3.fromRGB(190, 182, 168),
+	Curtain = Color3.fromRGB(236, 236, 232),
+	PlungerRed = Color3.fromRGB(176, 40, 34),
+	Wood = Color3.fromRGB(196, 150, 100),
+	Scaffold = Color3.fromRGB(96, 100, 106),
+	ScaffoldDeck = Color3.fromRGB(120, 124, 128),
 
 	Duck = Color3.fromRGB(255, 204, 40),
 	DuckShade = Color3.fromRGB(250, 176, 30),
@@ -223,6 +244,106 @@ Style.Variants = {
 		Normal = "rbxassetid://117678335070451",
 		Roughness = "rbxassetid://96061886329622",
 		Metalness = "rbxassetid://106769782378130",
+	},
+	SubwayTile = {
+		Name = "DTT_SubwayTile",
+		Base = Enum.Material.CeramicTiles,
+		StudsPerTile = 40,
+		Pattern = Enum.MaterialPattern.Regular,
+		Color = "rbxassetid://118119295563900",
+		Normal = "rbxassetid://96284942263837",
+		Roughness = "rbxassetid://134225287489237",
+		Metalness = "rbxassetid://110289903796809",
+	},
+	BathFloor = {
+		Name = "DTT_BathFloor",
+		Base = Enum.Material.Slate,
+		StudsPerTile = 120,
+		Pattern = Enum.MaterialPattern.Regular,
+		Color = "rbxassetid://134593189927366",
+		Normal = "rbxassetid://118603856494518",
+		Roughness = "rbxassetid://133862049783425",
+		Metalness = "rbxassetid://107528414362277",
+	},
+	Grating = {
+		Name = "DTT_Grating",
+		Base = Enum.Material.DiamondPlate,
+		StudsPerTile = 4,
+		Pattern = Enum.MaterialPattern.Regular,
+		Color = "rbxassetid://72893502369875",
+		Normal = "rbxassetid://124328586071848",
+		Roughness = "rbxassetid://73596393333017",
+		Metalness = "rbxassetid://90949974801812",
+	},
+	PaleConcrete = {
+		Name = "DTT_PaleConcrete",
+		Base = Enum.Material.Limestone,
+		StudsPerTile = 40,
+		Pattern = Enum.MaterialPattern.Organic,
+		Color = "rbxassetid://83945873394223",
+		Normal = "rbxassetid://84225690581027",
+		Roughness = "rbxassetid://116369604416610",
+		Metalness = "rbxassetid://114396177708408",
+	},
+	OldBrick = {
+		Name = "DTT_OldBrick",
+		Base = Enum.Material.Cobblestone,
+		StudsPerTile = 16,
+		Pattern = Enum.MaterialPattern.Regular,
+		Color = "rbxassetid://125361030941194",
+		Normal = "rbxassetid://74443055850624",
+		Roughness = "rbxassetid://111718803509119",
+		Metalness = "rbxassetid://122871040650004",
+	},
+	RuinStone = {
+		Name = "DTT_RuinStone",
+		Base = Enum.Material.Slate,
+		StudsPerTile = 30,
+		Pattern = Enum.MaterialPattern.Regular,
+		Color = "rbxassetid://79367129594540",
+		Normal = "rbxassetid://125561016607463",
+		Roughness = "rbxassetid://90130078480681",
+		Metalness = "rbxassetid://77279441607882",
+	},
+	OldPlanks = {
+		Name = "DTT_OldPlanks",
+		Base = Enum.Material.WoodPlanks,
+		StudsPerTile = 10,
+		Pattern = Enum.MaterialPattern.Regular,
+		Color = "rbxassetid://88285622270144",
+		Normal = "rbxassetid://111279233752515",
+		Roughness = "rbxassetid://70488959412183",
+		Metalness = "rbxassetid://87498233851460",
+	},
+	GoldOrnate = {
+		Name = "DTT_GoldOrnate",
+		Base = Enum.Material.Foil,
+		StudsPerTile = 12,
+		Pattern = Enum.MaterialPattern.Regular,
+		Color = "rbxassetid://138456514719468",
+		Normal = "rbxassetid://119270963023567",
+		Roughness = "rbxassetid://71610422745943",
+		Metalness = "rbxassetid://110573633982089",
+	},
+	SandBlock = {
+		Name = "DTT_SandBlock",
+		Base = Enum.Material.Sandstone,
+		StudsPerTile = 24,
+		Pattern = Enum.MaterialPattern.Regular,
+		Color = "rbxassetid://137422166139432",
+		Normal = "rbxassetid://133073668117518",
+		Roughness = "rbxassetid://124864956963388",
+		Metalness = "rbxassetid://112229867564031",
+	},
+	GrimeConcrete = {
+		Name = "DTT_GrimeConcrete",
+		Base = Enum.Material.Basalt,
+		StudsPerTile = 30,
+		Pattern = Enum.MaterialPattern.Organic,
+		Color = "rbxassetid://133155545367971",
+		Normal = "rbxassetid://132358563457472",
+		Roughness = "rbxassetid://95661610861901",
+		Metalness = "rbxassetid://134633801411585",
 	},
 } :: { [string]: VariantDef }
 
