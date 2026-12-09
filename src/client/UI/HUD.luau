@@ -1,0 +1,370 @@
+--!strict
+-- The on-screen UI, built in code:
+--   top centre   drain progress bar with 10% clog markers
+--   left middle  coins and plunge count
+--   bottom       a context hint ("Jump into the water...")
+--   right        Climb Out button when you're down in the bowl
+--   centre       big banners for clog breaks and the full drain
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Style = require(ReplicatedStorage.Shared.Style)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local DrainMath = require(ReplicatedStorage.Shared.DrainMath)
+
+local HUD = {}
+
+local player = Players.LocalPlayer
+local UI = Style.UI
+
+local Water: any
+local Plunger: any
+
+local gui: ScreenGui
+local barFill: Frame
+local percentLabel: TextLabel
+local titleLabel: TextLabel
+local subLabel: TextLabel
+local coinsLabel: TextLabel
+local coinsScale: UIScale
+local plungesLabel: TextLabel
+local hintLabel: TextLabel
+local hintScale: UIScale
+local climbButton: TextButton
+local bannerFrame: Frame
+local bannerTitle: TextLabel
+local bannerSub: TextLabel
+local bannerScale: UIScale
+
+local shownProgress = 0
+local shownCoins = 0
+local refillAt = 0
+
+local function corner(parent: Instance, radius: number)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, radius)
+	c.Parent = parent
+end
+
+local function stroke(parent: Instance, thickness: number, color: Color3, mode: Enum.ApplyStrokeMode?)
+	local s = Instance.new("UIStroke")
+	s.Thickness = thickness
+	s.Color = color
+	s.ApplyStrokeMode = mode or Enum.ApplyStrokeMode.Contextual
+	s.Parent = parent
+	return s
+end
+
+local function label(parent: Instance, text: string, size: number, color: Color3?): TextLabel
+	local l = Instance.new("TextLabel")
+	l.BackgroundTransparency = 1
+	l.Font = Style.Font
+	l.Text = text
+	l.TextSize = size
+	l.TextColor3 = color or UI.Text
+	l.Parent = parent
+	stroke(l, math.max(1.5, size / 12), UI.TextStroke)
+	return l
+end
+
+local function panel(parent: Instance, size: UDim2, position: UDim2, anchor: Vector2): Frame
+	local f = Instance.new("Frame")
+	f.Size = size
+	f.Position = position
+	f.AnchorPoint = anchor
+	f.BackgroundColor3 = UI.Panel
+	f.BackgroundTransparency = 0.12
+	f.Parent = parent
+	corner(f, 18)
+	stroke(f, 3, UI.PanelStroke, Enum.ApplyStrokeMode.Border)
+	local g = Instance.new("UIGradient")
+	g.Rotation = 90
+	g.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(190, 200, 220))
+	g.Parent = f
+	return f
+end
+
+local function build()
+	gui = Instance.new("ScreenGui")
+	gui.Name = "DrainHUD"
+	gui.ResetOnSpawn = false
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	gui.Parent = player:WaitForChild("PlayerGui")
+
+	-- Scale the whole UI to the screen so it fits phones and big monitors.
+	local scale = Instance.new("UIScale")
+	scale.Parent = gui
+	local function rescale()
+		local camera = workspace.CurrentCamera
+		if camera then
+			local v = camera.ViewportSize
+			scale.Scale = math.clamp(math.min(v.X / 1100, v.Y / 720), 0.55, 1.25)
+		end
+	end
+	rescale()
+	if workspace.CurrentCamera then
+		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
+	end
+
+	-- Progress card
+	local card = panel(gui, UDim2.fromOffset(520, 92), UDim2.new(0.5, 0, 0, 12), Vector2.new(0.5, 0))
+	titleLabel = label(card, "DRAIN THE TOILET", 22)
+	titleLabel.Size = UDim2.new(1, -120, 0, 28)
+	titleLabel.Position = UDim2.fromOffset(18, 8)
+	titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+	percentLabel = label(card, "0%", 30, UI.BarFillA)
+	percentLabel.Size = UDim2.fromOffset(110, 32)
+	percentLabel.Position = UDim2.new(1, -18, 0, 6)
+	percentLabel.AnchorPoint = Vector2.new(1, 0)
+	percentLabel.TextXAlignment = Enum.TextXAlignment.Right
+
+	local barBack = Instance.new("Frame")
+	barBack.Size = UDim2.new(1, -36, 0, 32)
+	barBack.Position = UDim2.fromOffset(18, 44)
+	barBack.BackgroundColor3 = UI.BarBack
+	barBack.ClipsDescendants = true
+	barBack.Parent = card
+	corner(barBack, 16)
+	stroke(barBack, 2.5, UI.PanelStroke, Enum.ApplyStrokeMode.Border)
+
+	barFill = Instance.new("Frame")
+	barFill.Size = UDim2.fromScale(0, 1)
+	barFill.BackgroundColor3 = Color3.new(1, 1, 1)
+	barFill.Parent = barBack
+	corner(barFill, 16)
+	local fillGradient = Instance.new("UIGradient")
+	fillGradient.Color = ColorSequence.new(UI.BarFillB, UI.BarFillA)
+	fillGradient.Parent = barFill
+	local shine = Instance.new("Frame")
+	shine.Size = UDim2.new(1, -12, 0.32, 0)
+	shine.Position = UDim2.new(0, 6, 0, 4)
+	shine.BackgroundColor3 = Color3.new(1, 1, 1)
+	shine.BackgroundTransparency = 0.6
+	shine.Parent = barFill
+	corner(shine, 6)
+
+	-- A marker for every clog chunk.
+	local step = Config.Drain.MilestoneEvery
+	local count = math.floor(1 / step + 0.5)
+	for i = 1, count - 1 do
+		local marker = Instance.new("Frame")
+		marker.Size = UDim2.new(0, 3, 1, -10)
+		marker.Position = UDim2.new(i * step, -1, 0, 5)
+		marker.BackgroundColor3 = Color3.new(1, 1, 1)
+		marker.BackgroundTransparency = 0.7
+		marker.BorderSizePixel = 0
+		marker.ZIndex = 3
+		marker.Parent = barBack
+	end
+
+	subLabel = label(gui, "", 18, Color3.fromRGB(220, 240, 255))
+	subLabel.Size = UDim2.fromOffset(520, 24)
+	subLabel.Position = UDim2.new(0.5, 0, 0, 110)
+	subLabel.AnchorPoint = Vector2.new(0.5, 0)
+
+	-- Coins
+	local coinPanel = panel(gui, UDim2.fromOffset(210, 62), UDim2.new(0, 16, 0.5, -36), Vector2.new(0, 0.5))
+	coinsScale = Instance.new("UIScale")
+	coinsScale.Parent = coinPanel
+	local coin = Instance.new("Frame")
+	coin.Size = UDim2.fromOffset(44, 44)
+	coin.Position = UDim2.fromOffset(10, 9)
+	coin.BackgroundColor3 = UI.Gold
+	coin.Parent = coinPanel
+	corner(coin, 22)
+	stroke(coin, 3, UI.GoldDark, Enum.ApplyStrokeMode.Border)
+	local coinInner = Instance.new("Frame")
+	coinInner.Size = UDim2.fromOffset(24, 24)
+	coinInner.Position = UDim2.fromScale(0.5, 0.5)
+	coinInner.AnchorPoint = Vector2.new(0.5, 0.5)
+	coinInner.BackgroundTransparency = 1
+	coinInner.Parent = coin
+	corner(coinInner, 12)
+	stroke(coinInner, 3, UI.GoldDark, Enum.ApplyStrokeMode.Border)
+	local coinShine = Instance.new("Frame")
+	coinShine.Size = UDim2.fromOffset(9, 9)
+	coinShine.Position = UDim2.fromOffset(8, 7)
+	coinShine.BackgroundColor3 = Color3.new(1, 1, 1)
+	coinShine.BackgroundTransparency = 0.25
+	coinShine.Parent = coin
+	corner(coinShine, 5)
+	coinsLabel = label(coinPanel, "0", 32, UI.Gold)
+	coinsLabel.Size = UDim2.new(1, -70, 1, 0)
+	coinsLabel.Position = UDim2.fromOffset(62, 0)
+	coinsLabel.TextXAlignment = Enum.TextXAlignment.Left
+
+	local plungePanel = panel(gui, UDim2.fromOffset(210, 44), UDim2.new(0, 16, 0.5, 36), Vector2.new(0, 0.5))
+	plungesLabel = label(plungePanel, "Plunges: 0", 20)
+	plungesLabel.Size = UDim2.new(1, -24, 1, 0)
+	plungesLabel.Position = UDim2.fromOffset(14, 0)
+	plungesLabel.TextXAlignment = Enum.TextXAlignment.Left
+
+	-- Hint
+	hintLabel = label(gui, "", 26)
+	hintLabel.Size = UDim2.new(0.8, 0, 0, 34)
+	hintLabel.Position = UDim2.new(0.5, 0, 1, -104)
+	hintLabel.AnchorPoint = Vector2.new(0.5, 1)
+	hintScale = Instance.new("UIScale")
+	hintScale.Parent = hintLabel
+
+	-- Climb out
+	climbButton = Instance.new("TextButton")
+	climbButton.Size = UDim2.fromOffset(180, 58)
+	climbButton.Position = UDim2.new(1, -16, 0.5, 0)
+	climbButton.AnchorPoint = Vector2.new(1, 0.5)
+	climbButton.BackgroundColor3 = UI.Accent
+	climbButton.Font = Style.Font
+	climbButton.Text = "CLIMB OUT"
+	climbButton.TextSize = 26
+	climbButton.TextColor3 = UI.Text
+	climbButton.AutoButtonColor = true
+	climbButton.Visible = false
+	climbButton.Parent = gui
+	corner(climbButton, 18)
+	stroke(climbButton, 3, UI.PanelStroke, Enum.ApplyStrokeMode.Border)
+	stroke(climbButton, 2, UI.TextStroke)
+	climbButton.Activated:Connect(function()
+		Remotes.Get("ClimbOut"):FireServer()
+	end)
+
+	-- Banner
+	bannerFrame = Instance.new("Frame")
+	bannerFrame.Size = UDim2.fromOffset(700, 140)
+	bannerFrame.Position = UDim2.fromScale(0.5, 0.3)
+	bannerFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+	bannerFrame.BackgroundTransparency = 1
+	bannerFrame.Visible = false
+	bannerFrame.Parent = gui
+	bannerScale = Instance.new("UIScale")
+	bannerScale.Parent = bannerFrame
+	bannerTitle = label(bannerFrame, "", 72, UI.Gold)
+	bannerTitle.Size = UDim2.new(1, 0, 0, 84)
+	bannerSub = label(bannerFrame, "", 30)
+	bannerSub.Size = UDim2.new(1, 0, 0, 40)
+	bannerSub.Position = UDim2.fromOffset(0, 88)
+end
+
+local function isTouch(): boolean
+	return UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+end
+
+local function currentHint(phase: string?, root: BasePart?): string
+	if phase == "Drained" then
+		return "The toilet is drained! Enjoy the view..."
+	elseif phase == "Refilling" then
+		return "Here comes the water!"
+	end
+	if not Plunger.IsEquipped() then
+		return if isTouch() then "Tap the plunger below to hold it" else "Press 1 to hold your plunger"
+	end
+	if root and not Water.IsInPlungeZone(root.Position) then
+		return "Jump into the water to start plunging!"
+	end
+	return if isTouch() then "Tap to plunge! Hold to keep going" else "Click to plunge! Hold to keep going"
+end
+
+local function update(dt: number)
+	local state = Remotes.GetStateFolder()
+	local work = (state:GetAttribute("Work") :: number?) or 0
+	local required = (state:GetAttribute("WorkRequired") :: number?) or Config.Drain.WorkRequired
+	local phase = state:GetAttribute("Phase") :: string?
+	local progress = math.clamp(work / required, 0, 1)
+
+	shownProgress += (progress - shownProgress) * (1 - math.exp(-8 * dt))
+	barFill.Size = UDim2.fromScale(shownProgress, 1)
+	percentLabel.Text = `{math.floor(shownProgress * 100)}%`
+
+	if phase == "Drained" then
+		titleLabel.Text = "TOILET DRAINED!"
+		local left = math.max(0, math.ceil(refillAt - os.clock()))
+		subLabel.Text = `Refills in {left}s. The drain opens in a future update!`
+	elseif phase == "Refilling" then
+		titleLabel.Text = "REFILLING..."
+		subLabel.Text = "Get ready to plunge again"
+	else
+		titleLabel.Text = "DRAIN THE TOILET"
+		local step = Config.Drain.MilestoneEvery
+		local nextMilestone = math.min(1, (math.floor(progress / step + 1e-6) + 1) * step)
+		subLabel.Text = `Next clog breaks at {math.floor(nextMilestone * 100 + 0.5)}%`
+	end
+
+	local coins = (player:GetAttribute("Coins") :: number?) or 0
+	shownCoins += (coins - shownCoins) * (1 - math.exp(-10 * dt))
+	if math.abs(coins - shownCoins) < 0.5 then
+		shownCoins = coins
+	end
+	coinsLabel.Text = tostring(math.floor(shownCoins + 0.5))
+	plungesLabel.Text = `Plunges: {(player:GetAttribute("Plunges") :: number?) or 0}`
+
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	hintLabel.Text = currentHint(phase, root)
+	local seatY = Config.World.BowlCenter.Y
+	climbButton.Visible = root ~= nil and DrainMath.IsInsideBowl(root.Position) and root.Position.Y < seatY - 6
+end
+
+-- Small bounce on the coin counter when coins come in.
+function HUD.BumpCoins()
+	coinsScale.Scale = 1.12
+	TweenService:Create(coinsScale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+end
+
+-- Wiggle the hint when you plunge somewhere that doesn't count.
+function HUD.FlashHint()
+	hintScale.Scale = 1.2
+	TweenService:Create(hintScale, TweenInfo.new(0.35, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+end
+
+function HUD.SetRefillTime(at: number)
+	refillAt = at
+end
+
+local bannerToken = 0
+function HUD.Banner(title: string, sub: string)
+	bannerToken += 1
+	local token = bannerToken
+	bannerTitle.Text = title
+	bannerSub.Text = sub
+	bannerTitle.TextTransparency = 0
+	bannerSub.TextTransparency = 0
+	for _, l in { bannerTitle, bannerSub } do
+		local s = l:FindFirstChildOfClass("UIStroke")
+		if s then
+			s.Transparency = 0
+		end
+	end
+	bannerFrame.Visible = true
+	bannerScale.Scale = 0.4
+	TweenService:Create(bannerScale, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	task.delay(2.8, function()
+		if token ~= bannerToken then
+			return
+		end
+		local info = TweenInfo.new(0.5)
+		for _, l in { bannerTitle, bannerSub } do
+			TweenService:Create(l, info, { TextTransparency = 1 }):Play()
+			local s = l:FindFirstChildOfClass("UIStroke")
+			if s then
+				TweenService:Create(s, info, { Transparency = 1 }):Play()
+			end
+		end
+		task.wait(0.5)
+		if token == bannerToken then
+			bannerFrame.Visible = false
+		end
+	end)
+end
+
+function HUD.Start(water: any, plunger: any)
+	Water = water
+	Plunger = plunger
+	build()
+	RunService.RenderStepped:Connect(update)
+end
+
+return HUD
