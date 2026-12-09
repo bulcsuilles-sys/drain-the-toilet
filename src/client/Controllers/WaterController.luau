@@ -206,12 +206,14 @@ local bulkParts: { BasePart } = {}
 local bulkCFrames: { CFrame } = {}
 
 -- Water colours for each area.
+-- Surface, deep, vortex, foam.
+local MURKY_FOAM = Color3.fromRGB(176, 166, 136)
 local ZONE_COLORS: { [string]: { Color3 } } = {
-	Bowl = { C.Water, C.WaterDeep, C.WaterVortex },
-	DrainPipe = { C.Water, C.WaterDeep, C.WaterVortex },
-	Junction = { C.PipeWater, C.PipeWaterDeep, C.PipeWaterDeep:Lerp(Color3.new(0, 0, 0), 0.4) },
-	Shaft = { C.PipeWater, C.PipeWaterDeep, C.PipeWaterDeep:Lerp(Color3.new(0, 0, 0), 0.4) },
-	Sewer = { C.SewerWater, C.SewerWaterDeep, C.SewerWaterDeep },
+	Bowl = { C.Water, C.WaterDeep, C.WaterVortex, C.Foam },
+	DrainPipe = { C.Water, C.WaterDeep, C.WaterVortex, C.Foam },
+	Junction = { C.PipeWater, C.PipeWaterDeep, C.PipeWaterDeep:Lerp(Color3.new(0, 0, 0), 0.4), MURKY_FOAM },
+	Shaft = { C.PipeWater, C.PipeWaterDeep, C.PipeWaterDeep:Lerp(Color3.new(0, 0, 0), 0.4), MURKY_FOAM },
+	Sewer = { C.SewerWater, C.SewerWaterDeep, C.SewerWaterDeep, MURKY_FOAM },
 }
 local currentZone = ""
 
@@ -230,13 +232,19 @@ local function applyZone(zone: DrainMath.Zone)
 	deep.Color = colors[2]
 	vortexOuter.Color = colors[2]
 	vortexInner.Color = colors[3]
+	for _, part in armParts do
+		part.Color = colors[4]
+	end
+	for _, part in foamParts do
+		part.Color = colors[4]
+	end
 	local round = zone.Kind ~= "Box"
 	vortexOuter.Transparency = if round then 0.15 else 1
 	vortexInner.Transparency = if round then 0.05 else 1
 	-- Flowing streaks in the tunnel are fainter than the swirl arms.
 	for i, part in armParts do
 		local t = ((i - 1) % ARM_SEGMENTS) / ARM_SEGMENTS
-		part.Transparency = if round then 0.1 + 0.55 * t else 0.45 + 0.3 * t
+		part.Transparency = if round then 0.1 + 0.55 * t else 0.62 + 0.3 * t
 	end
 	sizedY = math.huge -- force a resize
 end
@@ -332,7 +340,7 @@ local function placeTunnel(zone: DrainMath.Zone, y: number, resize: boolean)
 		local z = CENTER.Z + laneZ * (halfZ - 3) + math.sin(clock * 0.8 + i) * 0.8
 		local part = armParts[i]
 		if resize then
-			part.Size = Vector3.new(0.7 + (i % 3) * 0.35, 0.12, 4 + (i % 4) * 1.5)
+			part.Size = Vector3.new(0.5 + (i % 3) * 0.5, 0.12, 2 + (i % 5) * 1.3)
 		end
 		table.insert(bulkParts, part)
 		table.insert(bulkCFrames, CFrame.new(x, y + 0.25, z) * CFrame.Angles(0, math.pi / 2, 0))

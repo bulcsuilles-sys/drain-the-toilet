@@ -152,11 +152,11 @@ local function buildWallPipe(parent: Instance, spec: PipeSpec)
 		local fall = lip.Y - J.FloorY
 		local stream = Build.Part({
 			Name = "Pour",
-			Size = Vector3.new(spec.Radius * 1.1, fall, 2.2),
+			Size = Vector3.new(spec.Radius * 0.8, fall, 1.2),
 			CFrame = CFrame.lookAt(lip - Vector3.new(0, fall / 2, 0), lip - Vector3.new(0, fall / 2, 0) + outward),
 			Color = C.PourWater,
-			Material = Enum.Material.Glass,
-			Transparency = 0.3,
+			Material = Enum.Material.SmoothPlastic,
+			Transparency = 0.45,
 			CanCollide = false,
 			CastShadow = false,
 			Parent = model,

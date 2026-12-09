@@ -17,14 +17,14 @@ local UNDERGROUND_BELOW_Y = Config.World.FloorY - 20
 
 -- What the air looks like underground.
 local UNDER = {
-	Exposure = -0.1,
-	Density = 0.4,
-	Haze = 2.2,
+	Exposure = 0.15,
+	Density = 0.3,
+	Haze = 1.6,
 	Offset = 0,
-	Color = Color3.fromRGB(128, 170, 178),
-	Decay = Color3.fromRGB(64, 96, 106),
-	Tint = Color3.fromRGB(214, 234, 240),
-	Saturation = 0.02,
+	Color = Color3.fromRGB(150, 176, 176),
+	Decay = Color3.fromRGB(90, 110, 112),
+	Tint = Color3.fromRGB(236, 242, 240),
+	Saturation = 0.05,
 }
 
 local scrollers: { [Texture]: number } = {}
