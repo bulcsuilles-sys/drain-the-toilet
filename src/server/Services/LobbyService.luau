@@ -41,6 +41,8 @@ local gateListeners: { (stage: number) -> () } = {}
 local drainedListeners: { () -> () } = {}
 local refillListeners: { () -> () } = {}
 local stageSetListeners: { (stage: number) -> () } = {}
+local stageChangedListeners: { (stage: number) -> () } = {}
+local publishedStage = 0
 
 local stateFolder: Folder
 
@@ -55,6 +57,17 @@ local function publish()
 	stateFolder:SetAttribute("WorkRequired", required())
 	stateFolder:SetAttribute("Round", state.Round)
 	stateFolder:SetAttribute("Phase", state.Phase)
+	if state.Stage ~= publishedStage then
+		publishedStage = state.Stage
+		for _, callback in stageChangedListeners do
+			task.spawn(callback, state.Stage)
+		end
+	end
+end
+
+-- The lobby moved to a different stage (for any reason).
+function LobbyService.OnStageChanged(callback: (stage: number) -> ())
+	table.insert(stageChangedListeners, callback)
 end
 
 local function fire(listeners: { any }, ...)

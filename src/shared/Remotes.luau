@@ -21,7 +21,20 @@ local Remotes = {}
 --   Drained(bonus)               the last stage is drained: the toilet is empty
 --   TreasureFound(id, coins)     you picked up a lost treasure
 --   FinalReward(coins, plunger)  you claimed the Royal Plunger at the bottom
-local NAMES = { "Plunge", "SetGrip", "ClimbOut", "PlungeFx", "Reward", "Milestone", "StageCleared", "Drained", "TreasureFound", "FinalReward" }
+--   Profile(profile)             your saved data changed (client may fire it
+--                                to ask for a fresh copy)
+--   Find(id, bagFull)            you dredged something up while plunging
+--   Notify(kind, title, text)    achievement / quest / daily popups
+--   SuperPlungeFx(player, pos)   someone used a Super Plunge here
+--   LobbyInfo(info)              who's in the lobby, contributions, owner
+local NAMES = {
+	"Plunge", "SetGrip", "ClimbOut", "PlungeFx", "Reward", "Milestone", "StageCleared", "Drained", "TreasureFound", "FinalReward",
+	"Profile", "Find", "Notify", "SuperPlungeFx", "LobbyInfo",
+}
+-- RemoteFunctions (client asks, server answers):
+--   Action(name, ...) -> (ok, message)   buy, equip, claim, use...
+--   Party(name, ...) -> (ok, message)    lobby menu: play, invite, join...
+local FUNCTION_NAMES = { "Action", "Party" }
 
 local FOLDER_NAME = "Remotes"
 
@@ -53,10 +66,28 @@ function Remotes.Get(name: string): RemoteEvent
 	return folder:WaitForChild(name) :: RemoteEvent
 end
 
+function Remotes.GetFunction(name: string): RemoteFunction
+	assert(table.find(FUNCTION_NAMES, name), `Unknown remote function "{name}"`)
+	local folder = getFolder()
+	if RunService:IsServer() then
+		local remote = folder:FindFirstChild(name)
+		if not remote then
+			remote = Instance.new("RemoteFunction")
+			remote.Name = name
+			remote.Parent = folder
+		end
+		return remote :: RemoteFunction
+	end
+	return folder:WaitForChild(name) :: RemoteFunction
+end
+
 -- Server only: create every remote up front so clients never wait forever.
 function Remotes.CreateAll()
 	for _, name in NAMES do
 		Remotes.Get(name)
+	end
+	for _, name in FUNCTION_NAMES do
+		Remotes.GetFunction(name)
 	end
 end
 

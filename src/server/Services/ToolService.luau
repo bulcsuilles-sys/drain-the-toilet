@@ -12,6 +12,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Shop = require(ReplicatedStorage.Shared.Shop)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 
@@ -45,7 +46,56 @@ local function visualPart(name: string, shape: Enum.PartType, size: Vector3, off
 	return part
 end
 
-function ToolService.BuildPlunger(def: Config.PlungerDef): Tool
+-- Particles for a skin's effect, on the cup.
+local function addSkinEffect(cup: BasePart, skin: Shop.SkinDef)
+	if not skin.Effect then
+		return
+	end
+	if skin.Effect == "Rainbow" then
+		cup:SetAttribute("Rainbow", true) -- the client cycles the colour
+		return
+	end
+	if skin.Effect == "Fire" then
+		local fire = Instance.new("Fire")
+		fire.Size = 3
+		fire.Heat = 4
+		fire.Color = Color3.fromRGB(255, 140, 40)
+		fire.SecondaryColor = Color3.fromRGB(255, 60, 20)
+		fire.Parent = cup
+		return
+	end
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Name = "SkinFx"
+	emitter.Color = ColorSequence.new(skin.EffectColor or Color3.new(1, 1, 1))
+	emitter.LightEmission = 0.7
+	emitter.Rate = 6
+	emitter.Lifetime = NumberRange.new(0.6, 1.2)
+	emitter.Speed = NumberRange.new(0.5, 2)
+	emitter.SpreadAngle = Vector2.new(180, 180)
+	emitter.Size = NumberSequence.new(0.25, 0)
+	if skin.Effect == "Bubbles" then
+		emitter.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		emitter.Acceleration = Vector3.new(0, 4, 0)
+		emitter.Size = NumberSequence.new(0.35, 0.1)
+	elseif skin.Effect == "Snow" then
+		emitter.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		emitter.Acceleration = Vector3.new(0, -3, 0)
+	else
+		emitter.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	end
+	emitter.Parent = cup
+end
+
+function ToolService.BuildPlunger(def: Config.PlungerDef, skinKey: string?): Tool
+	local skin = skinKey and Shop.Skins[skinKey]
+	if skin then
+		-- Same plunger (same power), different look.
+		local skinned = table.clone(def) :: any
+		skinned.StickColor = skin.Stick
+		skinned.CupColor = skin.Cup
+		skinned.StickMaterial = skin.StickMaterial
+		def = skinned
+	end
 	local tool = Instance.new("Tool")
 	tool.Name = TOOL_NAME
 	tool.ToolTip = `{def.DisplayName}: click or tap to plunge`
@@ -74,6 +124,10 @@ function ToolService.BuildPlunger(def: Config.PlungerDef): Tool
 
 	local cup = visualPart("Cup", Enum.PartType.Block, Vector3.new(2.5, 1.8, 2.5) * K, CFrame.new(0, -4.75 * K, 0), def.CupColor, rubber, handle, tool)
 	cup.Reflectance = 0.12
+	if skin then
+		cup.Material = skin.CupMaterial
+		addSkinEffect(cup, skin)
+	end
 	local mesh = Instance.new("SpecialMesh")
 	mesh.Name = "CupMesh"
 	mesh.MeshType = Enum.MeshType.Sphere
@@ -102,7 +156,8 @@ local function equipPlunger(player: Player, character: Model)
 			end
 		end
 	end
-	local tool = ToolService.BuildPlunger(PlayerDataService.GetPlunger(player))
+	local skin = player:GetAttribute("PlungerSkin")
+	local tool = ToolService.BuildPlunger(PlayerDataService.GetPlunger(player), if type(skin) == "string" and skin ~= "" then skin else nil)
 	tool.Parent = backpack
 
 	-- Put it straight in their hand so new players can start right away.
@@ -133,11 +188,13 @@ function ToolService.Init()
 			equipPlunger(player, character)
 		end)
 		-- A new plunger (bought, won or picked): swap the one in their hands.
-		player:GetAttributeChangedSignal("EquippedPlunger"):Connect(function()
-			if player.Character then
-				task.spawn(equipPlunger, player, player.Character)
-			end
-		end)
+		for _, attr in { "EquippedPlunger", "PlungerSkin" } do
+			player:GetAttributeChangedSignal(attr):Connect(function()
+				if player.Character then
+					task.spawn(equipPlunger, player, player.Character)
+				end
+			end)
+		end
 		if player.Character then
 			task.spawn(equipPlunger, player, player.Character)
 		end
