@@ -20,6 +20,7 @@ local ToolService = require(Services.ToolService)
 local PlungeService = require(Services.PlungeService)
 local GateService = require(Services.GateService)
 local TreasureService = require(Services.TreasureService)
+local FinaleService = require(Services.FinaleService)
 
 -- Hold characters back until the toilet exists, so nobody falls into the void.
 Players.CharacterAutoLoads = false
@@ -46,6 +47,7 @@ GateService.Init()
 ToolService.Init()
 PlungeService.Init()
 TreasureService.Init()
+FinaleService.Init()
 
 Players.CharacterAutoLoads = true
 for _, player in Players:GetPlayers() do

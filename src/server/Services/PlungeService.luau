@@ -108,7 +108,7 @@ function PlungeService.Init()
 		for _, player in Players:GetPlayers() do
 			PlayerDataService.AddCoins(player, bonus)
 		end
-		Remotes.Get("Drained"):FireAllClients(bonus, Config.Drain.RefillDelay)
+		Remotes.Get("Drained"):FireAllClients(bonus)
 	end)
 end
 

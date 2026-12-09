@@ -95,9 +95,11 @@ local function equipPlunger(player: Player, character: Model)
 	if not backpack then
 		return
 	end
-	for _, existing in backpack:GetChildren() do
-		if existing.Name == TOOL_NAME then
-			existing:Destroy()
+	for _, container in { backpack, character } do
+		for _, existing in container:GetChildren() do
+			if existing.Name == TOOL_NAME and existing:IsA("Tool") then
+				existing:Destroy()
+			end
 		end
 	end
 	local tool = ToolService.BuildPlunger(PlayerDataService.GetPlunger(player))
@@ -129,6 +131,12 @@ function ToolService.Init()
 	local function onPlayer(player: Player)
 		player.CharacterAdded:Connect(function(character)
 			equipPlunger(player, character)
+		end)
+		-- A new plunger (bought, won or picked): swap the one in their hands.
+		player:GetAttributeChangedSignal("EquippedPlunger"):Connect(function()
+			if player.Character then
+				task.spawn(equipPlunger, player, player.Character)
+			end
 		end)
 		if player.Character then
 			task.spawn(equipPlunger, player, player.Character)

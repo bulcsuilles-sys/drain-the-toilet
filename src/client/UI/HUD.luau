@@ -45,7 +45,6 @@ local bannerScale: UIScale
 
 local shownProgress = 0
 local shownCoins = 0
-local refillAt = 0
 
 local function corner(parent: Instance, radius: number)
 	local c = Instance.new("UICorner")
@@ -265,7 +264,7 @@ end
 
 local function currentHint(phase: string?, root: BasePart?): string
 	if phase == "Drained" then
-		return "Everything is drained! Explore and hunt for treasure..."
+		return "The toilet is drained! The Throne Vault at the very bottom is open..."
 	elseif phase == "Refilling" then
 		return "Here comes the water!"
 	elseif phase == "Cleared" then
@@ -306,9 +305,9 @@ local function update(dt: number)
 	percentLabel.Text = `{math.floor(shownProgress * 100 + 0.5)}%`
 
 	if phase == "Drained" then
-		titleLabel.Text = "ALL DRAINED!"
-		local left = math.max(0, math.ceil(refillAt - os.clock()))
-		subLabel.Text = `Everything floods again in {left}s`
+		titleLabel.Text = "THE TOILET IS DRAINED!"
+		subLabel.Text = "Explore every level and claim the Throne"
+
 	elseif phase == "Refilling" then
 		titleLabel.Text = "FLUSHING..."
 		subLabel.Text = "Get ready to plunge again"
@@ -355,9 +354,6 @@ function HUD.FlashHint()
 	TweenService:Create(hintScale, TweenInfo.new(0.35, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 end
 
-function HUD.SetRefillTime(at: number)
-	refillAt = at
-end
 
 local bannerToken = 0
 function HUD.Banner(title: string, sub: string)

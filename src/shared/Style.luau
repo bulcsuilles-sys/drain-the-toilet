@@ -99,6 +99,48 @@ Style.Colors = {
 	JunctionTileAlt = Color3.fromRGB(94, 128, 138),
 	JunctionStripe = Color3.fromRGB(132, 160, 164),
 	EyeShine = Color3.fromRGB(255, 255, 255),
+
+	-- Stage 4, Underground Caverns: dark blue-violet rock lit by glowing
+	-- crystals and mushrooms, deep teal water.
+	CaveRock = Color3.fromRGB(70, 76, 96),
+	CaveRockAlt = Color3.fromRGB(58, 64, 84),
+	CaveRockLight = Color3.fromRGB(96, 102, 122),
+	CaveFloor = Color3.fromRGB(64, 70, 82),
+	CrystalCyan = Color3.fromRGB(90, 236, 255),
+	CrystalViolet = Color3.fromRGB(196, 120, 255),
+	CrystalPink = Color3.fromRGB(255, 120, 200),
+	MushroomStem = Color3.fromRGB(214, 220, 200),
+	MushroomCap = Color3.fromRGB(80, 255, 200),
+	CaveWater = Color3.fromRGB(34, 110, 128),
+	CaveWaterDeep = Color3.fromRGB(14, 48, 66),
+	CaveFoam = Color3.fromRGB(170, 236, 240),
+	Waterfall = Color3.fromRGB(150, 220, 236),
+
+	-- Stage 5, Deep Drainage: riveted dark steel, huge green-grey pipes,
+	-- red warning lights, cold blue work lamps.
+	Steel = Color3.fromRGB(70, 84, 90),
+	SteelAlt = Color3.fromRGB(58, 70, 76),
+	SteelRib = Color3.fromRGB(40, 48, 54),
+	GiantPipe = Color3.fromRGB(86, 120, 104),
+	GiantPipeAlt = Color3.fromRGB(110, 96, 72),
+	Warning = Color3.fromRGB(255, 70, 50),
+	ColdLight = Color3.fromRGB(170, 210, 255),
+	DeepWater = Color3.fromRGB(78, 92, 64),
+	DeepWaterDeep = Color3.fromRGB(34, 40, 28),
+
+	-- Stage 6, The Bottom: an ancient porcelain temple, glowing gold runes,
+	-- the Great Clog, and the Golden Throne.
+	Ancient = Color3.fromRGB(214, 204, 182),
+	AncientAlt = Color3.fromRGB(190, 180, 160),
+	AncientDark = Color3.fromRGB(140, 130, 112),
+	Rune = Color3.fromRGB(255, 200, 90),
+	ClogDark = Color3.fromRGB(70, 56, 42),
+	ClogHair = Color3.fromRGB(104, 90, 70),
+	ClogWipe = Color3.fromRGB(220, 214, 196),
+	Throne = Color3.fromRGB(255, 196, 60),
+	BottomWater = Color3.fromRGB(96, 84, 60),
+	BottomWaterDeep = Color3.fromRGB(44, 36, 24),
+	BottomFoam = Color3.fromRGB(220, 200, 150),
 }
 
 Style.Materials = {

@@ -43,7 +43,7 @@ Config.World = {
 	-- Falling below this height outside the bowl sends you back to the seat.
 	ReturnBelowY = 25,
 	-- Anything that falls below this is lost in the void: back to the seat.
-	VoidY = -400,
+	VoidY = -900,
 }
 
 -- Everything under the bathroom floor, top to bottom. It is all one
@@ -70,6 +70,30 @@ Config.Underground = {
 		WalkwayY = -208, -- top of the raised walkways along both walls
 		ChannelHalfWidth = 22, -- the sunken middle channel
 		FloorY = -226, -- bottom of the channel
+		-- The drain in the channel floor near the east end: the way down
+		-- into the Caverns once the Sewer is cleared.
+		DrainX = 300,
+	},
+
+	-- Everything below the Sewer is stacked straight down under its drain
+	-- (X = Sewer.DrainX, Z = BowlCenter.Z), joined by short round shafts.
+	--   Shaft2: Sewer channel  -> Caverns roof
+	--   Shaft3: Caverns floor  -> Deep Drainage roof
+	--   Shaft4: Deep floor     -> The Bottom's roof
+	Caverns = {
+		Radius = 132, -- a huge round cave
+		CeilingY = -300,
+		FloorY = -410,
+	},
+	Deep = {
+		Radius = 96, -- the riveted steel cistern full of giant pipes
+		CeilingY = -480,
+		FloorY = -590,
+	},
+	Bottom = {
+		Radius = 110, -- the ancient chamber at the very bottom
+		CeilingY = -660,
+		FloorY = -740,
 	},
 }
 
@@ -88,7 +112,10 @@ export type StageDef = {
 Config.Stages = {
 	{ Name = "The Bowl", TopY = 140, EndY = 66, Work = 1200, Gate = "BowlGrate" },
 	{ Name = "Pipe Junction", TopY = -45, EndY = -118, Work = 1600, Gate = "JunctionGrate" },
-	{ Name = "The Sewer", TopY = -151, EndY = -224, Work = 2200 },
+	{ Name = "The Sewer", TopY = -151, EndY = -224, Work = 2200, Gate = "SewerGrate" },
+	{ Name = "Underground Caverns", TopY = -306, EndY = -408, Work = 3000, Gate = "CavernGrate" },
+	{ Name = "Deep Drainage", TopY = -486, EndY = -588, Work = 4000, Gate = "DeepGrate" },
+	{ Name = "The Bottom", TopY = -666, EndY = -736, Work = 5000 },
 } :: { StageDef }
 
 -- How the water looks and moves. Where it is comes from Config.Stages.
@@ -117,9 +144,6 @@ Config.Drain = {
 	-- until the water starts dropping into the next stage.
 	GateOpenDelay = 1.5,
 	NextStageDelay = 3,
-	-- After the last stage: seconds before everything floods again and
-	-- everyone is flushed back up to the seat.
-	RefillDelay = 45,
 }
 
 -- Plunger definitions. Phase 4 adds more and lets players buy them;
@@ -145,6 +169,15 @@ Config.Plungers = {
 		CupColor = Color3.fromRGB(236, 48, 64),
 		StickMaterial = Enum.Material.Wood,
 	},
+	Royal = {
+		DisplayName = "Royal Plunger",
+		Power = 3,
+		Cooldown = 0.3,
+		CoinMultiplier = 2,
+		StickColor = Color3.fromRGB(255, 196, 60),
+		CupColor = Color3.fromRGB(150, 40, 200),
+		StickMaterial = Enum.Material.Foil,
+	},
 } :: { [string]: PlungerDef }
 
 Config.Rewards = {
@@ -152,7 +185,11 @@ Config.Rewards = {
 	MilestoneBonus = 25, -- to everyone in the lobby
 	StageBonus = 250, -- to everyone in the lobby, per stage cleared
 	DrainedBonus = 500, -- extra, for clearing the last stage
+	FinaleCoins = 5000, -- touching the Royal Plunger in the Throne Vault
 }
+
+-- The plunger you win at the very bottom.
+Config.FinalePlunger = "Royal"
 
 -- Lost things that went down the toilet. Touch one to keep it forever
 -- (saved per player once saving arrives in Phase 3). Each only becomes
@@ -175,6 +212,14 @@ Config.Treasures = {
 	{ Id = "Teeth", Name = "Grandpa's Teeth", Stage = 3, Position = Vector3.new(118, -208, 29), Yaw = 200, Coins = 250, Secret = false },
 	{ Id = "Watch", Name = "Gold Watch", Stage = 3, Position = Vector3.new(214, -226, -4), Yaw = 15, Coins = 300, Secret = false },
 	{ Id = "Chest", Name = "Pirate Treasure", Stage = 3, Position = Vector3.new(280, -208, -44), Yaw = 0, Coins = 600, Secret = true },
+	{ Id = "Geode", Name = "Glowing Geode", Stage = 4, Position = Vector3.new(206, -338, 76.1), Yaw = 30, Coins = 0, Secret = false },
+	{ Id = "Lantern", Name = "Lost Hiker's Lantern", Stage = 4, Position = Vector3.new(374.6, -382, -88.9), Yaw = 120, Coins = 0, Secret = false },
+	{ Id = "CrystalSkull", Name = "Crystal Skull", Stage = 4, Position = Vector3.new(161.8, -372, -46.9), Yaw = 70, Coins = 0, Secret = true },
+	{ Id = "DiverHelmet", Name = "Diver's Helmet", Stage = 5, Position = Vector3.new(221.2, -528, 45.5), Yaw = 60, Coins = 0, Secret = false },
+	{ Id = "GoldenValve", Name = "Golden Valve", Stage = 5, Position = Vector3.new(300, -502, 34), Yaw = 0, Coins = 0, Secret = false },
+	{ Id = "RobotToy", Name = "Wind-up Robot", Stage = 5, Position = Vector3.new(368.9, -528, -103.1), Yaw = 124, Coins = 0, Secret = true },
+	{ Id = "AncientPlunger", Name = "Ancient Plunger", Stage = 6, Position = Vector3.new(281.9, -740, -67.6), Yaw = 0, Coins = 0, Secret = false },
+	{ Id = "KingsCrown", Name = "Sewer King's Crown", Stage = 6, Position = Vector3.new(215, -702, -22.8), Yaw = 0, Coins = 0, Secret = true },
 } :: { TreasureDef }
 
 -- Where you have to be to plunge: in the water, inside the bowl.

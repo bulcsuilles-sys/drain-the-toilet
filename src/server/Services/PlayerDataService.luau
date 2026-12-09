@@ -16,6 +16,8 @@ export type PlayerData = {
 	Plunges: number,
 	EquippedPlunger: string,
 	Treasures: { [string]: boolean }, -- ids of lost treasures found
+	Plungers: { [string]: boolean }, -- plungers owned (besides the default)
+	Flags: { [string]: boolean }, -- one-off things (like the final reward)
 }
 
 local PlayerDataService = {}
@@ -23,7 +25,7 @@ local PlayerDataService = {}
 local data: { [Player]: PlayerData } = {}
 
 local function defaultData(): PlayerData
-	return { Coins = 0, Plunges = 0, EquippedPlunger = Config.DefaultPlunger, Treasures = {} }
+	return { Coins = 0, Plunges = 0, EquippedPlunger = Config.DefaultPlunger, Treasures = {}, Plungers = {}, Flags = {} }
 end
 
 local function sync(player: Player)
@@ -116,6 +118,27 @@ function PlayerDataService.AddTreasure(player: Player, id: string): boolean
 	d.Treasures[id] = true
 	sync(player)
 	return true
+end
+
+-- Sets a one-off flag. Returns false if it was already set.
+function PlayerDataService.SetFlag(player: Player, name: string): boolean
+	local d = data[player]
+	if not d or d.Flags[name] then
+		return false
+	end
+	d.Flags[name] = true
+	return true
+end
+
+-- Gives a plunger and equips it.
+function PlayerDataService.GrantPlunger(player: Player, id: string)
+	local d = data[player]
+	if not d or not Config.Plungers[id] then
+		return
+	end
+	d.Plungers[id] = true
+	d.EquippedPlunger = id
+	sync(player)
 end
 
 return PlayerDataService

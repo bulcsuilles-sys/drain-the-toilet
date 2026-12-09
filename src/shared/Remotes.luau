@@ -18,9 +18,10 @@ local Remotes = {}
 --   Milestone(progress, bonus)   a clog chunk broke loose
 --   StageCleared(stage, bonus, gatePos, nextName?)
 --                                a stage is drained; its gate is about to burst
---   Drained(bonus, refillIn)     the last stage is drained
+--   Drained(bonus)               the last stage is drained: the toilet is empty
 --   TreasureFound(id, coins)     you picked up a lost treasure
-local NAMES = { "Plunge", "SetGrip", "ClimbOut", "PlungeFx", "Reward", "Milestone", "StageCleared", "Drained", "TreasureFound" }
+--   FinalReward(coins, plunger)  you claimed the Royal Plunger at the bottom
+local NAMES = { "Plunge", "SetGrip", "ClimbOut", "PlungeFx", "Reward", "Milestone", "StageCleared", "Drained", "TreasureFound", "FinalReward" }
 
 local FOLDER_NAME = "Remotes"
 

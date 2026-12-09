@@ -5,15 +5,16 @@
 --   Draining  -> plunging adds Work to the current stage
 --   Cleared   -> the stage is drained; its gate bursts open, then the water
 --                rushes down into the next stage (Stage + 1, Draining)
---   Drained   -> the last stage is done; after a while everything refills
---   Refilling -> back to stage 1, everyone flushed up to the seat
+--   Drained   -> the last stage is done: the toilet is empty, the Throne
+--                Vault at the bottom is open, and it stays that way
+--   Refilling -> only when the lobby owner chooses to flush again (a new
+--                round): back to stage 1, everyone flushed up to the seat
 --
 -- Everything the clients need is mirrored onto attributes of
 -- ReplicatedStorage.LobbyState, so every player sees the same water.
 --
--- Phase 3: each 1-4 player lobby gets its own reserved server, and this
--- state is loaded from / saved to a DataStore keyed by lobby id (see
--- Serialize / Load below). Then the refill at the end goes away.
+-- Each 1-4 player lobby is its own server; LobbyStore loads and saves this
+-- state (Serialize / Load below) so progress survives everyone leaving.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -133,7 +134,6 @@ local function clearStage()
 		state.Phase = "Drained"
 		publish()
 		fire(drainedListeners)
-		task.delay(Config.Drain.RefillDelay, refill)
 		return
 	end
 
@@ -179,17 +179,45 @@ function LobbyService.AddWork(amount: number, player: Player?): boolean
 	return true
 end
 
--- For Phase 3 saving. Keep this table plain so it fits in a DataStore.
+-- Start a new round from a fully drained toilet (the owner's choice).
+function LobbyService.FlushAgain(): boolean
+	if state.Phase ~= "Drained" then
+		return false
+	end
+	task.spawn(refill)
+	return true
+end
+
+function LobbyService.GetRound(): number
+	return state.Round
+end
+
+-- Overall progress through every stage, 0..1 (for menus and saving).
+function LobbyService.GetTotalProgress(): number
+	local total, done = 0, 0
+	for i, stage in Config.Stages do
+		total += stage.Work
+		if i < state.Stage or state.Phase == "Drained" then
+			done += stage.Work
+		elseif i == state.Stage then
+			done += state.Work
+		end
+	end
+	return math.clamp(done / math.max(total, 1), 0, 1)
+end
+
+-- For saving. Keep this table plain so it fits in a DataStore.
 function LobbyService.Serialize(): { [string]: any }
-	return { Stage = state.Stage, Work = state.Work, Round = state.Round }
+	return { Stage = state.Stage, Work = state.Work, Round = state.Round, Drained = state.Phase == "Drained" }
 end
 
 function LobbyService.Load(data: { [string]: any })
 	state.Stage = math.clamp(math.floor(tonumber(data.Stage) or 1), 1, #Config.Stages)
 	state.Work = math.clamp(tonumber(data.Work) or 0, 0, required())
 	state.Round = tonumber(data.Round) or 1
-	state.Phase = "Draining"
+	state.Phase = if data.Drained == true and state.Stage == #Config.Stages then "Drained" else "Draining"
 	publish()
+	-- Listeners check GetPhase() to see if it loaded fully drained.
 	fire(stageSetListeners, state.Stage)
 end
 
