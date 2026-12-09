@@ -36,7 +36,7 @@ end
 
 -- What the air looks like underground.
 local UNDER = {
-	Exposure = 0.15,
+	Exposure = 0,
 	Density = 0.3,
 	Haze = 1.6,
 	Offset = 0,

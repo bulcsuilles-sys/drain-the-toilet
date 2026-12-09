@@ -58,7 +58,9 @@ local function pick(part: BasePart): Style.VariantDef?
 		end
 		return V.WetConcrete
 	elseif material == Enum.Material.Brick then
-		return V.SewerBrick
+		-- The brick texture is strongly red and fought the teal look,
+		-- so brick walls get the weathered concrete too.
+		return V.WetConcrete
 	elseif material == Enum.Material.DiamondPlate or material == Enum.Material.CorrodedMetal then
 		return V.RustySteel
 	elseif material == Enum.Material.Metal then
@@ -69,11 +71,6 @@ local function pick(part: BasePart): Style.VariantDef?
 	return nil
 end
 
--- How much of the part's own colour to keep. The textures already carry
--- their colour, and the part colour tints them, so plain colours are
--- lightened a lot to let the texture show through.
-local KEEP = 0.45
-
 function Dress.Apply(root: Instance)
 	for _, part in root:GetDescendants() do
 		if not part:IsA("BasePart") or part:IsA("TrussPart") or part.Transparency >= 1 or part:GetAttribute("NoDress") then
@@ -81,9 +78,10 @@ function Dress.Apply(root: Instance)
 		end
 		local def = pick(part)
 		if def and ensure(def) then
+			-- The part colour tints the texture. Keeping it as built keeps
+			-- the moody palette (lightening it washed everything out).
 			part.Material = def.Base
 			part.MaterialVariant = def.Name
-			part.Color = Color3.new(1, 1, 1):Lerp(part.Color, KEEP)
 		end
 	end
 end
