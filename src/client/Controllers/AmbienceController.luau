@@ -3,17 +3,36 @@
 --   * underground, the air turns hazy and cool blue-teal (the bathroom's
 --     sunny haze fades out), and exposure dips a little so the lamps don't
 --     wash the colours out
+--   * looping drips (and running water in the sewer) fade in underground
 --   * textures marked with the attribute ScrollTexture (like the water
 --     pouring out of pipes) scroll downwards so they look like they flow
 
 local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
 
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 
 local AmbienceController = {}
 
 local UNDERGROUND_BELOW_Y = Config.World.FloorY - 20
+local SEWER_BELOW_Y = Config.Underground.Sewer.WallTopY + Config.Underground.Sewer.HalfWidth
+
+local function loop(name: string): Sound?
+	local def = Config.Ambience[name]
+	if not def then
+		return nil
+	end
+	local sound = Instance.new("Sound")
+	sound.Name = "Ambience" .. name
+	sound.SoundId = def.Id
+	sound.PlaybackSpeed = def.Speed
+	sound.Looped = true
+	sound.Volume = 0
+	sound.Parent = SoundService
+	sound:Play()
+	return sound
+end
 
 -- What the air looks like underground.
 local UNDER = {
@@ -64,11 +83,23 @@ function AmbienceController.Start()
 		end
 	end)
 
+	local drips = loop("Drips")
+	local flow = loop("Flow")
+	local sewerBlend = 0
+
 	local lastBlend = -1
 	RunService.RenderStepped:Connect(function(dt)
 		local camera = workspace.CurrentCamera
 		local under = camera and camera.CFrame.Position.Y < UNDERGROUND_BELOW_Y
 		blend += ((if under then 1 else 0) - blend) * (1 - math.exp(-3 * dt))
+		local inSewer = camera and camera.CFrame.Position.Y < SEWER_BELOW_Y
+		sewerBlend += ((if inSewer then 1 else 0) - sewerBlend) * (1 - math.exp(-2 * dt))
+		if drips then
+			drips.Volume = Config.Ambience.Drips.Volume * blend
+		end
+		if flow then
+			flow.Volume = Config.Ambience.Flow.Volume * blend * (0.3 + 0.7 * sewerBlend)
+		end
 		if math.abs(blend - lastBlend) > 0.002 then
 			lastBlend = blend
 			local t = blend

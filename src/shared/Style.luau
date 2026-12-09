@@ -115,6 +115,73 @@ Style.Materials = {
 
 Style.PorcelainReflectance = 0.1
 
+-- Textured materials for the underground (AI-generated in Studio, stored as
+-- MaterialVariants in MaterialService). Each entry: the variant's name, the
+-- base material it sits on, and its texture ids, so the game can recreate
+-- the variant if the place file doesn't have it.
+export type VariantDef = {
+	Name: string,
+	Base: Enum.Material,
+	StudsPerTile: number,
+	Pattern: Enum.MaterialPattern,
+	Color: string,
+	Normal: string,
+	Roughness: string,
+	Metalness: string,
+}
+Style.Variants = {
+	WetConcrete = {
+		Name = "DTT_WetConcrete",
+		Base = Enum.Material.Concrete,
+		StudsPerTile = 24,
+		Pattern = Enum.MaterialPattern.Organic,
+		Color = "rbxassetid://88125907328852",
+		Normal = "rbxassetid://71769241793950",
+		Roughness = "rbxassetid://104186677678850",
+		Metalness = "rbxassetid://120509532160127",
+	},
+	GrimyFloor = {
+		Name = "DTT_GrimyFloor",
+		Base = Enum.Material.Pavement,
+		StudsPerTile = 20,
+		Pattern = Enum.MaterialPattern.Organic,
+		Color = "rbxassetid://99128352237714",
+		Normal = "rbxassetid://89109551568688",
+		Roughness = "rbxassetid://137341123857291",
+		Metalness = "rbxassetid://132588470240613",
+	},
+	SewerBrick = {
+		Name = "DTT_SewerBrick",
+		Base = Enum.Material.Brick,
+		StudsPerTile = 14,
+		Pattern = Enum.MaterialPattern.Regular,
+		Color = "rbxassetid://82303592665966",
+		Normal = "rbxassetid://100852166063914",
+		Roughness = "rbxassetid://112703949494034",
+		Metalness = "rbxassetid://107011087576412",
+	},
+	PaintedPipe = {
+		Name = "DTT_PaintedPipe",
+		Base = Enum.Material.Metal,
+		StudsPerTile = 12,
+		Pattern = Enum.MaterialPattern.Organic,
+		Color = "rbxassetid://105894708664768",
+		Normal = "rbxassetid://70817893281036",
+		Roughness = "rbxassetid://100360478962896",
+		Metalness = "rbxassetid://88357504129395",
+	},
+	RustySteel = {
+		Name = "DTT_RustySteel",
+		Base = Enum.Material.CorrodedMetal,
+		StudsPerTile = 8,
+		Pattern = Enum.MaterialPattern.Organic,
+		Color = "rbxassetid://136370290758535",
+		Normal = "rbxassetid://117678335070451",
+		Roughness = "rbxassetid://96061886329622",
+		Metalness = "rbxassetid://106769782378130",
+	},
+} :: { [string]: VariantDef }
+
 -- UI palette
 Style.UI = {
 	Panel = Color3.fromRGB(28, 40, 70),

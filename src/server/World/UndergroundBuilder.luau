@@ -16,6 +16,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Style = require(ReplicatedStorage.Shared.Style)
 local Build = require(script.Parent.Build)
+local Dress = require(script.Parent.Dress)
 
 local UndergroundBuilder = {}
 
@@ -74,6 +75,72 @@ local function addDrips(part: BasePart, rate: number)
 	drips.Parent = attachment
 end
 
+-- Soft steam drifting up from a part (a leaky flange, a hot pipe).
+local function addSteam(part: BasePart, rate: number, size: number?)
+	local steam = Instance.new("ParticleEmitter")
+	steam.Name = "Steam"
+	steam.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	steam.Color = ColorSequence.new(Color3.fromRGB(220, 232, 232))
+	steam.LightInfluence = 0.8
+	steam.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, (size or 3) * 0.4), NumberSequenceKeypoint.new(1, (size or 3) * 2.2) })
+	steam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.2, 0.75), NumberSequenceKeypoint.new(1, 1) })
+	steam.Lifetime = NumberRange.new(3, 5)
+	steam.Rate = rate
+	steam.Speed = NumberRange.new(2, 4)
+	steam.SpreadAngle = Vector2.new(25, 25)
+	steam.Acceleration = Vector3.new(0, 1.5, 0)
+	steam.RotSpeed = NumberRange.new(-20, 20)
+	steam.Rotation = NumberRange.new(0, 360)
+	steam.EmissionDirection = Enum.NormalId.Top
+	steam.Parent = part
+end
+
+-- Floating dust caught in light, filling a box of space.
+local function addDust(part: BasePart, color: Color3, rate: number)
+	local dust = Instance.new("ParticleEmitter")
+	dust.Name = "Dust"
+	dust.Shape = Enum.ParticleEmitterShape.Box
+	dust.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	dust.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	dust.Color = ColorSequence.new(color)
+	dust.LightEmission = 0.8
+	dust.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.3, 0.35), NumberSequenceKeypoint.new(1, 0) })
+	dust.Transparency = NumberSequence.new(0.2)
+	dust.Lifetime = NumberRange.new(5, 8)
+	dust.Rate = rate
+	dust.Speed = NumberRange.new(0.2, 0.8)
+	dust.SpreadAngle = Vector2.new(180, 180)
+	dust.Parent = part
+end
+
+-- A soft shaft of light: camera-facing beams from `from` to `to`.
+local function lightShaft(parent: Instance, from: Vector3, to: Vector3, width0: number, width1: number, color: Color3, strength: number)
+	local holder = Build.Part({ Name = "LightShaft", Size = Vector3.one, CFrame = CFrame.new(from), Color = color, Transparency = 1, CanCollide = false, CastShadow = false, Parent = parent })
+	holder.CanQuery = false
+	holder.CanTouch = false
+	local a0 = Instance.new("Attachment")
+	a0.Parent = holder
+	local a1 = Instance.new("Attachment")
+	a1.Parent = holder
+	a1.WorldPosition = to
+	-- Two layers: a wide faint glow and a tighter brighter core.
+	for _, layer in { { 1, 0.86 }, { 0.55, 0.78 } } do
+		local beam = Instance.new("Beam")
+		beam.Attachment0 = a0
+		beam.Attachment1 = a1
+		beam.FaceCamera = true
+		beam.Width0 = width0 * layer[1]
+		beam.Width1 = width1 * layer[1]
+		beam.Color = ColorSequence.new(color)
+		beam.LightEmission = 1
+		beam.LightInfluence = 0
+		local t = 1 - (1 - layer[2]) * strength
+		beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, t), NumberSequenceKeypoint.new(0.6, t + (1 - t) * 0.5), NumberSequenceKeypoint.new(1, 1) })
+		beam.Segments = 1
+		beam.Parent = holder
+	end
+end
+
 ---------------------------------------------------------------------------
 -- Drain pipe: bowl -> Junction ceiling
 ---------------------------------------------------------------------------
@@ -87,7 +154,7 @@ local function buildDrainPipe(parent: Instance)
 	local stripe = (top - bottom) / stripes
 	for i = 0, stripes - 1 do
 		local y = bottom + (i + 0.5) * stripe
-		Build.Tube("Stripe", CFrame.new(CX, y, CZ), U.DrainPipeRadius, stripe + 0.05, 2, 24, if i % 2 == 0 then C.PipeInside else C.PipeInsideAlt, model, { CastShadow = false })
+		Build.Tube("Stripe", CFrame.new(CX, y, CZ), U.DrainPipeRadius, stripe + 0.05, 2, 24, if i % 2 == 0 then C.PipeInside else C.PipeInsideAlt, model, { CastShadow = false, Material = Enum.Material.Metal })
 	end
 end
 
@@ -170,6 +237,27 @@ local function buildWallPipe(parent: Instance, spec: PipeSpec)
 		texture.Face = Enum.NormalId.Back
 		texture.Parent = stream
 		stream:SetAttribute("ScrollTexture", 30)
+
+		-- Splashes where it hits the water. The client keeps this part on
+		-- the water surface (attribute FollowWater), never below FloorY.
+		local splash = Build.Part({ Name = "PourSplash", Size = Vector3.new(spec.Radius, 0.2, spec.Radius), CFrame = CFrame.new(lip.X, J.FloorY, lip.Z), Color = C.PourWater, Transparency = 1, CanCollide = false, CastShadow = false, Parent = model })
+		splash.CanQuery = false
+		splash.CanTouch = false
+		splash:SetAttribute("FollowWater", true)
+		splash:SetAttribute("FloorY", J.FloorY)
+		local spray = Instance.new("ParticleEmitter")
+		spray.Texture = "rbxasset://textures/particles/smoke_main.dds"
+		spray.Color = ColorSequence.new(Color3.fromRGB(226, 220, 200))
+		spray.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.5), NumberSequenceKeypoint.new(1, 5) })
+		spray.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.4), NumberSequenceKeypoint.new(1, 1) })
+		spray.Lifetime = NumberRange.new(0.6, 1.1)
+		spray.Rate = 30
+		spray.Speed = NumberRange.new(6, 12)
+		spray.SpreadAngle = Vector2.new(50, 50)
+		spray.Acceleration = Vector3.new(0, -30, 0)
+		spray.EmissionDirection = Enum.NormalId.Top
+		spray.Parent = splash
+		addSteam(splash, 3, 4)
 	end
 end
 
@@ -308,6 +396,17 @@ local function buildPortal(parent: Instance)
 	fill.Brightness = 2
 	fill.Angle = 120
 	fill.Parent = Build.Part({ Name = "RoomLight", Size = Vector3.new(PORTAL_R, PORTAL_R, 0.2), CFrame = CFrame.lookAt(back - outward * 1, back - outward * 10), Color = C.PortalGlow, Transparency = 1, CanCollide = false, CastShadow = false, Parent = model })
+
+	-- Shafts of warm light falling through the bars into the hazy room,
+	-- with dust drifting in them.
+	local floorMid = Vector3.new(CX, J.FloorY + 2, CZ) + outward * 18
+	lightShaft(model, center - outward * 1, floorMid, PORTAL_R * 1.8, PORTAL_R * 3.2, C.PortalGlow, 1)
+	lightShaft(model, center - outward * 1 + side * 6, floorMid + side * 14 - outward * 6, PORTAL_R * 0.9, PORTAL_R * 1.8, C.PortalGlow, 0.7)
+	lightShaft(model, center - outward * 1 - side * 7, floorMid - side * 16 - outward * 4, PORTAL_R * 0.8, PORTAL_R * 1.6, C.PortalGlow, 0.6)
+	local dustBox = Build.Part({ Name = "DustVolume", Size = Vector3.new(PORTAL_R * 2.4, 34, 30), CFrame = CFrame.lookAt(center - outward * 16 - Vector3.new(0, 10, 0), center - outward * 100 - Vector3.new(0, 10, 0)), Color = C.PortalGlow, Transparency = 1, CanCollide = false, CastShadow = false, Parent = model })
+	dustBox.CanQuery = false
+	dustBox.CanTouch = false
+	addDust(dustBox, C.PortalGlow, 14)
 
 	-- Pipes bowing around the window, three on each side.
 	for _, spec in { { 13, 28, 2.6 }, { 19, 34.5, 3 }, { 26, 41.5, 3.4 } } do
@@ -456,6 +555,12 @@ local function buildJunction(parent: Instance): Model
 	local flangeY = J.CeilingY - 1.6
 	Build.Tube("CeilingFlange", CFrame.new(CX, flangeY, CZ), U.DrainPipeRadius, 3.2, 3, 24, C.PipeBlue, model, { Material = Enum.Material.Metal })
 	Build.BoltRing(CFrame.new(CX, flangeY - 1.7, CZ), U.DrainPipeRadius + 1.5, 10, 1.5, C.Bolt, model)
+	-- Leaky joints puffing steam.
+	for _, leak in { onCircle(150, J.Radius - 4, -88), onCircle(330, J.Radius - 5, -60), onCircle(212, J.Radius - 4, -54) } do
+		local p = Build.Part({ Name = "Leak", Size = Vector3.one, CFrame = CFrame.new(leak), Color = C.Bolt, Transparency = 1, CanCollide = false, CastShadow = false, Parent = model })
+		p.CanQuery = false
+		addSteam(p, 4, 3)
+	end
 	for _, spot in { Vector3.new(20, 0, -34), Vector3.new(-40, 0, 10), Vector3.new(30, 0, 44) } do
 		local drip = Build.Part({ Name = "DripPoint", Size = Vector3.new(1, 0.2, 1), CFrame = CFrame.new(CX + spot.X, J.CeilingY - 0.2, CZ + spot.Z), Color = C.Concrete, Transparency = 1, CanCollide = false, Parent = model })
 		addDrips(drip, 2)
@@ -519,7 +624,7 @@ local function buildShaft(parent: Instance)
 	local roof = S.WallTopY + S.HalfWidth
 	local top = J.FloorY - 6
 	local bottom = roof - 2
-	Build.Tube("Pipe", CFrame.new(CX, (top + bottom) / 2, CZ), U.ShaftRadius, top - bottom, 2, 24, C.PipeInside, model, { CastShadow = false })
+	Build.Tube("Pipe", CFrame.new(CX, (top + bottom) / 2, CZ), U.ShaftRadius, top - bottom, 2, 24, C.PipeInside, model, { CastShadow = false, Material = Enum.Material.Metal })
 	-- Square orange collar where it breaks through the sewer roof.
 	local half = U.ShaftRadius + 2.5
 	local y0, y1 = roof - 6, roof + 4
@@ -721,6 +826,7 @@ function UndergroundBuilder.Build(): Model
 	buildJunction(root)
 	buildShaft(root)
 	buildSewer(root)
+	Dress.Apply(root)
 
 	root.Parent = workspace
 	log("Underground built")

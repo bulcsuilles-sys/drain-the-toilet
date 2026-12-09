@@ -204,9 +204,20 @@ Config.Sounds = {
 	MilestoneWhoosh = { Id = "rbxasset://sounds/swoosh.wav", Volume = 0.6, Speed = 0.6 },
 	Splash = { Id = "rbxasset://sounds/impact_water.mp3", Volume = 0.6, Speed = 0.9 },
 	NotInWater = { Id = "rbxasset://sounds/button.wav", Volume = 0.35, Speed = 0.8 },
-	GateBurst = { Id = "rbxasset://sounds/collide.wav", Volume = 0.9, Speed = 0.5 },
-	Rush = { Id = "rbxasset://sounds/action_swim.mp3", Volume = 1, Speed = 0.3 },
+	GateBurst = { Id = "rbxassetid://9120256999", Volume = 1, Speed = 0.6 },
+	Rush = { Id = "rbxassetid://9113370956", Volume = 1, Speed = 0.9 },
 	Treasure = { Id = "rbxasset://sounds/victory.wav", Volume = 0.6, Speed = 1 },
+	-- Free Creator Store sound effects (Pro Sound Effects library).
+	Flush = { Id = "rbxassetid://9120106611", Volume = 0.9, Speed = 0.85 },
+	Gurgle = { Id = "rbxassetid://9113370956", Volume = 1, Speed = 0.8 },
+	MetalCrash = { Id = "rbxassetid://9120256999", Volume = 1, Speed = 0.7 },
+} :: { [string]: SoundDef }
+
+-- Looping background sounds underground. They fade in as the camera goes
+-- below the bathroom floor (see Client > Controllers > AmbienceController).
+Config.Ambience = {
+	Drips = { Id = "rbxassetid://9126190860", Volume = 0.55, Speed = 0.9 },
+	Flow = { Id = "rbxassetid://9112855439", Volume = 0.3, Speed = 0.8 },
 } :: { [string]: SoundDef }
 
 return Config

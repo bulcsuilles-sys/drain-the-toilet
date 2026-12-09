@@ -2,8 +2,10 @@
 -- Feedback that makes plunging feel good: sounds, splashes, ripples,
 -- floating "+1" coins, camera punch, and the big clog-break moments.
 
+local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 local Debris = game:GetService("Debris")
@@ -172,6 +174,84 @@ function EffectsController.CameraPunch(amount: number)
 	punching = false
 end
 
+-- The drain giving way: a whirlpool funnel spinning down into the hole,
+-- a burst of spray, a white flash and a big camera kick.
+function EffectsController.DrainBurst(position: Vector3, radius: number)
+	local folder = Instance.new("Folder")
+	folder.Name = "DrainBurst"
+	folder.Parent = getFxFolder()
+
+	-- Funnel: rings of foam, smaller and lower towards the middle.
+	local RINGS, PER_RING = 7, 16
+	local parts: { BasePart } = {}
+	local spec: { { number } } = {}
+	for k = 0, RINGS - 1 do
+		local r = radius * (1.9 - k * 0.24) + 1.5
+		local y = position.Y + 1.5 - k * 2.4
+		for i = 0, PER_RING - 1 do
+			local part = anchoredPart(Vector3.new(1.2 + (RINGS - k) * 0.25, 0.3, 2 * math.pi * r / PER_RING * 0.6), CFrame.new(position), Style.Colors.Foam, 0.15)
+			part.Parent = folder
+			table.insert(parts, part)
+			table.insert(spec, { r, y, (i / PER_RING) * math.pi * 2 + k * 0.4, 2.5 + k * 0.9 })
+		end
+	end
+	local core = anchoredPart(Vector3.new(0.4, radius * 2, radius * 2), CFrame.new(position + Vector3.new(0, 0.6, 0)) * CFrame.Angles(0, 0, math.pi / 2), Style.Colors.DrainDark, 0.1, Enum.PartType.Cylinder)
+	core.Parent = folder
+
+	local start = os.clock()
+	local DURATION = 3.6
+	local cframes: { CFrame } = table.create(#parts)
+	local connection
+	connection = RunService.RenderStepped:Connect(function()
+		local t = os.clock() - start
+		if t > DURATION then
+			connection:Disconnect()
+			folder:Destroy()
+			return
+		end
+		local fade = math.clamp((t - DURATION * 0.55) / (DURATION * 0.45), 0, 1)
+		local grow = math.clamp(t / 0.35, 0, 1)
+		for i, part in parts do
+			local s = spec[i]
+			local a = s[3] + t * s[4]
+			local r = s[1] * grow
+			local p = Vector3.new(position.X + math.cos(a) * r, s[2] - fade * 3, position.Z + math.sin(a) * r)
+			cframes[i] = CFrame.lookAt(p, p + Vector3.new(-math.sin(a), 0, math.cos(a)))
+			part.Transparency = 0.15 + 0.85 * fade
+		end
+		core.Transparency = 0.1 + 0.9 * fade
+		workspace:BulkMoveTo(parts, cframes, Enum.BulkMoveMode.FireCFrameChanged)
+	end)
+
+	-- Spray shooting up.
+	local holder = anchoredPart(Vector3.new(radius * 1.5, 1, radius * 1.5), CFrame.new(position), Style.Colors.Foam, 1)
+	holder.Parent = folder
+	local spray = Instance.new("ParticleEmitter")
+	spray.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	spray.Color = ColorSequence.new(Color3.fromRGB(236, 246, 250))
+	spray.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2), NumberSequenceKeypoint.new(1, 7) })
+	spray.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(1, 1) })
+	spray.Lifetime = NumberRange.new(1, 1.8)
+	spray.Speed = NumberRange.new(30, 60)
+	spray.SpreadAngle = Vector2.new(35, 35)
+	spray.Acceleration = Vector3.new(0, -70, 0)
+	spray.Rate = 0
+	spray.EmissionDirection = Enum.NormalId.Top
+	spray.Parent = holder
+	spray:Emit(160)
+
+	-- Flash.
+	local flash = Instance.new("ColorCorrectionEffect")
+	flash.Name = "BurstFlash"
+	flash.Brightness = 0.35
+	flash.Parent = Lighting
+	TweenService:Create(flash, TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Brightness = 0 }):Play()
+	Debris:AddItem(flash, 0.8)
+
+	task.spawn(EffectsController.CameraPunch, 7)
+	EffectsController.Shake(2, 1)
+end
+
 -- A short rumble for the big moments.
 function EffectsController.Shake(duration: number, magnitude: number)
 	local character = Players.LocalPlayer.Character
@@ -229,7 +309,7 @@ function EffectsController.Start(hud: any, water: any)
 		if nextName then
 			HUD.Banner(`{string.upper(name)} CLEARED!`, `+{bonus} coins   The drain is giving way...`)
 		end
-		EffectsController.PlaySound("Milestone")
+		EffectsController.PlaySound("Flush")
 		EffectsController.PlaySound("MilestoneWhoosh")
 		Water.Boost(Config.Water.SwirlMax)
 		EffectsController.Shake(1.2, 0.5)
@@ -239,9 +319,9 @@ function EffectsController.Start(hud: any, water: any)
 		-- The gate bursts, then the water rushes down to the next stage.
 		task.delay(Config.Drain.GateOpenDelay, function()
 			EffectsController.PlaySound("GateBurst", gatePos)
+			EffectsController.PlaySound("MetalCrash")
 			EffectsController.PlaySound("Rush")
-			EffectsController.Splash(gatePos + Vector3.new(0, 1, 0), 4)
-			EffectsController.Shake(1.4, 0.7)
+			EffectsController.DrainBurst(gatePos + Vector3.new(0, 1, 0), Config.Underground.DrainPipeRadius)
 			HUD.Banner("THE DRAIN BURST!", `Follow the water down to {nextName}!`)
 		end)
 	end)

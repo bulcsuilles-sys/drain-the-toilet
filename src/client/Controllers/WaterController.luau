@@ -217,6 +217,21 @@ local ZONE_COLORS: { [string]: { Color3 } } = {
 }
 local currentZone = ""
 
+-- Parts the server marked FollowWater (like splashes under pouring pipes)
+-- ride the water surface, but never go below their FloorY.
+local followers: { BasePart } = {}
+local function watchFollowers()
+	local function check(d: Instance)
+		if d:IsA("BasePart") and d:GetAttribute("FollowWater") then
+			table.insert(followers, d)
+		end
+	end
+	for _, d in workspace:GetDescendants() do
+		check(d)
+	end
+	workspace.DescendantAdded:Connect(check)
+end
+
 local function applyZone(zone: DrainMath.Zone)
 	currentZone = zone.Name
 	-- Junk only floats in the big underground rooms, not in the bowl or
@@ -416,6 +431,18 @@ local function update(dt: number)
 		table.insert(bulkCFrames, duckCF * duckOffsets[i])
 	end
 
+	for i = #followers, 1, -1 do
+		local part = followers[i]
+		if not part.Parent then
+			table.remove(followers, i)
+			continue
+		end
+		local floorY = (part:GetAttribute("FloorY") :: number?) or -math.huge
+		local p = part.Position
+		table.insert(bulkParts, part)
+		table.insert(bulkCFrames, CFrame.new(p.X, math.max(y, floorY) + 0.2, p.Z))
+	end
+
 	workspace:BulkMoveTo(bulkParts, bulkCFrames, Enum.BulkMoveMode.FireCFrameChanged)
 
 	-- If the water rose past us, lift our character back on top.
@@ -451,6 +478,7 @@ end
 function WaterController.Start()
 	currentY = DrainMath.WaterYFromState(Remotes.GetStateFolder())
 	build()
+	task.spawn(watchFollowers)
 	RunService.Heartbeat:Connect(update)
 end
 
