@@ -1400,7 +1400,10 @@ local function dressBottom(model: Model, R: number, top: number, bottom: number)
 		local outward = Vector3.new(math.cos(a), 0, math.sin(a))
 		local side = Vector3.new(-outward.Z, 0, outward.X)
 		local ringR = 19
-		local centre = Vector3.new(CX, bottom + 40, CZ) + outward * (R - 1.5)
+		-- The wall is flat panels, so 20 studs to either side of the
+		-- window's middle it bulges about 1.8 studs inwards; stand the
+		-- window that far off the wall or its sides sink into the stone.
+		local centre = Vector3.new(CX, bottom + 40, CZ) + outward * (R - 3.6)
 		local glass = Build.Part({ Name = "Glass", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.6, ringR * 2, ringR * 2), CFrame = CFrame.lookAt(centre + outward * 0.8, centre + outward * 2) * CFrame.Angles(0, math.pi / 2, 0), Color = C.RoseGlass, Material = Enum.Material.Neon, CanCollide = false, CastShadow = false, Parent = rose })
 		glass:SetAttribute("NoDress", true)
 		local inner = Build.Part({ Name = "GlassInner", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.7, ringR * 0.8, ringR * 0.8), CFrame = CFrame.lookAt(centre + outward * 0.6, centre + outward * 2) * CFrame.Angles(0, math.pi / 2, 0), Color = C.RoseGlassAlt, Material = Enum.Material.Neon, CanCollide = false, CastShadow = false, Parent = rose })

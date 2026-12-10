@@ -306,6 +306,61 @@ function EffectsController.Confetti(position: Vector3)
 	Debris:AddItem(holder, 3)
 end
 
+-- The Toilet King's celebration inside the throne hall: three waves of
+-- tumbling paper confetti and gold glitter that rain down around the
+-- throne (slow fall, flat spinning squares so it reads as paper).
+function EffectsController.ThroneConfetti(position: Vector3)
+	local holder = anchoredPart(Vector3.new(30, 1, 30), CFrame.new(position), Color3.new(1, 1, 1), 1)
+	holder.CanQuery = false
+	local attachment = Instance.new("Attachment")
+	attachment.Parent = holder
+	local colors = {
+		Color3.fromRGB(255, 90, 120), Color3.fromRGB(255, 220, 70), Color3.fromRGB(90, 200, 255),
+		Color3.fromRGB(120, 255, 140), Color3.fromRGB(200, 120, 255), Color3.fromRGB(255, 160, 60),
+	}
+	local emitters = {}
+	for _, color in colors do
+		local e = Instance.new("ParticleEmitter")
+		e.Color = ColorSequence.new(color)
+		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.7), NumberSequenceKeypoint.new(1, 0.55) })
+		e.Squash = NumberSequence.new({ NumberSequenceKeypoint.new(0, -0.6), NumberSequenceKeypoint.new(0.5, 0.6), NumberSequenceKeypoint.new(1, -0.6) })
+		e.Shape = Enum.ParticleEmitterShape.Box
+		e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+		e.EmissionDirection = Enum.NormalId.Top
+		e.SpreadAngle = Vector2.new(60, 60)
+		e.Speed = NumberRange.new(8, 22)
+		e.Acceleration = Vector3.new(0, -9, 0)
+		e.Drag = 1.2
+		e.Lifetime = NumberRange.new(3.5, 5)
+		e.Rotation = NumberRange.new(0, 360)
+		e.RotSpeed = NumberRange.new(-300, 300)
+		e.LightEmission = 0.3
+		e.Rate = 0
+		e.Parent = attachment
+		table.insert(emitters, e)
+	end
+	local glitter = Instance.new("ParticleEmitter")
+	glitter.Color = ColorSequence.new(Color3.fromRGB(255, 225, 110))
+	glitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 0) })
+	glitter.Shape = Enum.ParticleEmitterShape.Box
+	glitter.Speed = NumberRange.new(4, 12)
+	glitter.Acceleration = Vector3.new(0, -4, 0)
+	glitter.Lifetime = NumberRange.new(2, 3.5)
+	glitter.LightEmission = 1
+	glitter.Rate = 0
+	glitter.Parent = attachment
+	task.spawn(function()
+		for wave = 1, 3 do
+			for _, e in emitters do
+				e:Emit(if wave == 1 then 45 else 25)
+			end
+			glitter:Emit(80)
+			task.wait(1.1)
+		end
+	end)
+	Debris:AddItem(holder, 10)
+end
+
 -- Called by the PlungerController the moment you plunge (before the server answers).
 -- Every hit: a pop and a sound within the frame (vault: "Game Feel and
 -- Juice"). The combo makes the plunge sound climb in pitch and the camera
@@ -499,11 +554,30 @@ function EffectsController.Start(hud: any, water: any)
 		Juice.Flash(Style.UI.Gold, 0.8)
 		Juice.Confetti(150)
 		HUD.Banner("\u{1F451} YOU ARE THE TOILET KING!", `{if def then def.DisplayName else plunger} unlocked   +{coins} coins   Golden Crown earned`)
-		-- A slow victory orbit around the throne, then back to the player.
+		-- A slow victory sweep in front of the throne, then back to the
+		-- player. The throne hall is only 56 studs wide, so the camera stays
+		-- in a front arc well inside its walls and under its roof.
 		local throne = workspace:FindFirstChild("GoldenThrone", true)
 		local camera = workspace.CurrentCamera
-		if throne and throne:IsA("Folder") == false and camera and not Comfort.ReducedMotion() then
-			local center = (throne :: any):GetPivot().Position + Vector3.new(0, 16, 0)
+		-- The pedestal steps share the throne's facing (built from its base),
+		-- whether the throne itself is parts or the mesh model.
+		local step: BasePart? = nil
+		if throne then
+			for _, d in throne:GetChildren() do
+				if d.Name == "Step" and d:IsA("BasePart") and (step == nil or d.Position.Y > step.Position.Y) then
+					step = d
+				end
+			end
+		end
+		if step then
+			EffectsController.ThroneConfetti(step.Position + Vector3.new(0, 26, 0))
+		end
+		if step and camera and not Comfort.ReducedMotion() then
+			local look = step.CFrame.LookVector
+			local flat = Vector3.new(look.X, 0, look.Z)
+			local forward = if flat.Magnitude > 0.01 then flat.Unit else Vector3.zAxis
+			local right = forward:Cross(Vector3.yAxis)
+			local center = step.Position + Vector3.new(0, 10, 0)
 			local oldType = camera.CameraType
 			camera.CameraType = Enum.CameraType.Scriptable
 			local start = os.clock()
@@ -515,9 +589,12 @@ function EffectsController.Start(hud: any, water: any)
 					camera.CameraType = oldType
 					return
 				end
-				local a = t / 5 * math.pi * 1.2 - math.pi * 0.6
-				local r = 46 - t * 3
-				camera.CFrame = CFrame.lookAt(center + Vector3.new(math.sin(a) * r, 8 + t * 2, math.cos(a) * r), center)
+				local k = t / 5
+				local eased = k * k * (3 - 2 * k)
+				local a = math.rad(-45 + 90 * eased)
+				local r = 30 - 8 * eased
+				local eye = center + forward * (math.cos(a) * r) + right * (math.sin(a) * r) + Vector3.new(0, 5 + 3 * eased, 0)
+				camera.CFrame = CFrame.lookAt(eye, center + Vector3.new(0, 4, 0))
 			end)
 			task.delay(1.2, function()
 				Juice.Confetti(120)
