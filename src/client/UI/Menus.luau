@@ -221,7 +221,17 @@ local function shopCard(item: Shop.ItemDef, p: any, order: number, parent: Insta
 		description = `+{short(pack.Coins * scale)} coins, 2x Coins for {pack.BoostSeconds // 60} min, 1 Super Plunge and the Sparkle Trail. Once per player!`
 		ribbon(f, "ONCE ONLY", K.Pink)
 	end
-	cardHeader(f, item.Icon, item.Name, description)
+	local art = if item.Key == "StarterPack" then (Icons.UI.StarterPack or "") else ""
+	if art ~= "" then
+		f.BackgroundColor3 = Color3.new(1, 1, 1)
+		local g = f:FindFirstChildOfClass("UIGradient") :: UIGradient
+		g.Color = ColorSequence.new(Color3.fromRGB(255, 110, 190), Color3.fromRGB(110, 50, 170))
+		local icon = Kit.Icon(f, art, "", 62)
+		icon.AnchorPoint = Vector2.new(0.5, 0)
+		icon.Position = UDim2.new(0.5, 0, 0, -4)
+		icon.ZIndex = 2
+	end
+	cardHeader(f, if art ~= "" then "" else item.Icon, item.Name, description)
 	buyButton(f, item, p)
 	-- Live state for boosts: a running timer or how many you have.
 	local extra: string? = nil

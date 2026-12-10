@@ -24,6 +24,7 @@ Icons.UI = {
 	Settings = id("74003765896553"),
 	VIP = id("95655965640445"),
 	DailyChest = id("126005903021825"),
+	StarterPack = id("93729466568071"),
 }
 
 -- Inventory icons, by plunger key in Config.Plungers.
