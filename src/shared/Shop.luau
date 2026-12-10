@@ -150,7 +150,9 @@ Shop.Skins = {
 	SkinDiamond = { Stick = Color3.fromRGB(210, 245, 255), Cup = Color3.fromRGB(150, 230, 255), StickMaterial = Enum.Material.Glass, CupMaterial = Enum.Material.Glass, Effect = "Sparkle", EffectColor = Color3.fromRGB(200, 250, 255) },
 	SkinRainbow = { Stick = Color3.fromRGB(255, 255, 255), Cup = Color3.fromRGB(255, 80, 80), StickMaterial = Enum.Material.SmoothPlastic, CupMaterial = Enum.Material.Neon, Effect = "Rainbow" },
 	SkinGalaxy = { Stick = Color3.fromRGB(30, 20, 60), Cup = Color3.fromRGB(90, 50, 180), StickMaterial = Enum.Material.Neon, CupMaterial = Enum.Material.Neon, Effect = "Sparkle", EffectColor = Color3.fromRGB(220, 200, 255) },
-	SkinVIP = { Stick = Color3.fromRGB(30, 26, 34), Cup = Color3.fromRGB(255, 196, 60), StickMaterial = Enum.Material.Fabric, CupMaterial = Enum.Material.Foil, Effect = "Sparkle", EffectColor = Color3.fromRGB(255, 220, 120) },
+	-- Royal purple velvet cup on a gold stick (not to be mixed up with the
+	-- all-gold 24K skin), with pink-violet sparkles.
+	SkinVIP = { Stick = Color3.fromRGB(255, 196, 60), Cup = Color3.fromRGB(110, 24, 120), StickMaterial = Enum.Material.Foil, CupMaterial = Enum.Material.Fabric, Effect = "Sparkle", EffectColor = Color3.fromRGB(230, 140, 255) },
 	SkinToxic = { Stick = Color3.fromRGB(40, 50, 40), Cup = Color3.fromRGB(120, 255, 60), StickMaterial = Enum.Material.Metal, CupMaterial = Enum.Material.Neon, Effect = "Bubbles", EffectColor = Color3.fromRGB(150, 255, 90) },
 	SkinLava = { Stick = Color3.fromRGB(50, 30, 30), Cup = Color3.fromRGB(255, 110, 30), StickMaterial = Enum.Material.Basalt, CupMaterial = Enum.Material.Neon, Effect = "Fire" },
 	SkinFrost = { Stick = Color3.fromRGB(200, 236, 255), Cup = Color3.fromRGB(140, 210, 255), StickMaterial = Enum.Material.Ice, CupMaterial = Enum.Material.Glass, Effect = "Snow", EffectColor = Color3.fromRGB(240, 250, 255) },

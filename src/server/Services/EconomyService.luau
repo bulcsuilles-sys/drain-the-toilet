@@ -177,8 +177,11 @@ function EconomyService.OnPlunge(player: Player, stats: Economy.Stats, mega: boo
 		return 0, 0
 	end
 	local stage = LobbyService.GetStage()
-	local space = math.max(0, stats.BagSize - (d.BagWater or 0))
-	local liters = math.min(space, stats.Liters * (if mega then 2 else 1))
+	-- Whole litres only, so the "+N L" pop-up and the bag counter always
+	-- add up the same (fractions made them drift apart).
+	d.BagWater = math.floor((d.BagWater or 0) + 0.5)
+	local space = math.max(0, math.floor(stats.BagSize) - d.BagWater)
+	local liters = math.min(space, math.max(1, math.floor(stats.Liters * (if mega then 2 else 1) + 0.5)))
 	local value = liters * Economy.LiterValue(stage) * stats.LiterBonus
 	d.BagWater = (d.BagWater or 0) + liters
 	d.BagValue += value
