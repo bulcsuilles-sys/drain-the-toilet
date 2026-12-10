@@ -158,6 +158,10 @@ end
 
 local IS_STUDIO = game:GetService("RunService"):IsStudio()
 
+local function inHub(): boolean
+	return player:GetAttribute("InHub") == true or Remotes.GetStateFolder():GetAttribute("Mode") == "Hub"
+end
+
 -- A coloured ribbon across a card's top corner ("BEST VALUE", "+57% BONUS").
 local function ribbon(f: Frame, text: string, color: Color3)
 	local r = Kit.Frame(f, color, 8)
@@ -302,13 +306,18 @@ local function drawFeatured(p: any)
 	rl.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	rl.VerticalAlignment = Enum.VerticalAlignment.Center
 	local picks = {}
-	if not owns(p, "StarterPack") then
+	local hub = inHub()
+	if not owns(p, "StarterPack") and not hub then
 		table.insert(picks, "StarterPack")
 	end
-	table.insert(picks, Shop.BestValue(livePrices))
+	if not hub then
+		table.insert(picks, Shop.BestValue(livePrices))
+	end
 	table.insert(picks, "PowerBoost")
-	if #picks < 3 then
-		table.insert(picks, "LuckyBoost")
+	for _, extra in { "LuckyBoost", "SuperPlunge" } do
+		if #picks < 3 and Shop.Get(extra) then
+			table.insert(picks, extra)
+		end
 	end
 	for i, key in picks do
 		local item = Shop.Get(key)
@@ -854,6 +863,14 @@ end
 local function drawTabs()
 	Kit.Clear(tabRow)
 	local tabs = TABS[openKind or "Shop"]
+	if openKind == "Shop" and inHub() then
+		-- No coins in the hub: every game starts at 0 coins.
+		tabs = table.clone(tabs)
+		local at = table.find(tabs, "Coins")
+		if at then
+			table.remove(tabs, at)
+		end
+	end
 	for i, tab in tabs do
 		local selected = tab == openTab
 		local b = Kit.Button(tabRow, TAB_NAMES[tab] or tab, if selected then K.Gold else K.CardDark, UDim2.fromOffset(if #tabs > 6 then 96 elseif #tabs > 4 then 112 else 150, 38), function()

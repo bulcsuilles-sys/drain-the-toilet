@@ -276,6 +276,13 @@ function Shop.CheckLadder(prices: { [string]: number }?): { string }
 	return problems
 end
 
+-- Coin packs (and the Starter Pack, which has coins in it) are only sold
+-- during a game: every game starts with 0 coins, so coins bought in the hub
+-- would be gone before they could be spent.
+function Shop.GameOnly(key: string): boolean
+	return Shop.CoinPacks[key] ~= nil or key == "StarterPack"
+end
+
 function Shop.Get(key: string): ItemDef?
 	return byKey[key]
 end

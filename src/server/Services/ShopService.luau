@@ -169,6 +169,9 @@ function ShopService.Prompt(player: Player, key: string): (boolean, string?)
 	if not item then
 		return false, "Unknown item"
 	end
+	if Shop.GameOnly(key) and (player:GetAttribute("InHub") == true or Remotes.GetStateFolder():GetAttribute("Mode") == "Hub") then
+		return false, "Coins are sold during a game. Jump into a flush pipe first!"
+	end
 	local d = PlayerDataService.Get(player)
 	if not d then
 		return false, "Still loading..."
