@@ -274,6 +274,10 @@ local function loadLobby(owner: number)
 		end
 		log("Loaded lobby of", owner, "stage", record.Stage)
 	end
+	-- Arriving at a toilet that was already fully drained starts a new game.
+	if LobbyService.GetPhase() == "Drained" then
+		LobbyService.FlushAgain()
+	end
 	lobbyLoaded = true
 	for _, callback in ownerListeners do
 		task.spawn(callback, owner)
@@ -466,6 +470,29 @@ function PartyService.Init()
 	-- Big moments are saved straight away.
 	LobbyService.OnStageCleared(function()
 		task.delay(1, saveLobby)
+	end)
+	-- A new game starts everyone's coins and coin plungers from scratch.
+	-- Rejoining the same game (same toilet, same round) keeps them.
+	local function checkRun(player: Player)
+		if mode == "Hub" or not lobbyLoaded or ownerId == 0 then
+			return
+		end
+		if PlayerDataService.StartRun(player, `{ownerId}:{LobbyService.GetRound()}`) then
+			notify(player, "New game!", "Fresh start: coins and plungers reset. Your Robux plungers stay.")
+		end
+	end
+	PlayerDataService.OnLoaded(function(player)
+		checkRun(player)
+	end)
+	PartyService.OnOwner(function()
+		for _, p in Players:GetPlayers() do
+			checkRun(p)
+		end
+	end)
+	LobbyService.OnRefill(function()
+		for _, p in Players:GetPlayers() do
+			checkRun(p)
+		end
 	end)
 	LobbyService.OnDrained(function()
 		task.delay(1, saveLobby)

@@ -26,6 +26,7 @@ local RunService = game:GetService("RunService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local Shop = require(ReplicatedStorage.Shared.Shop)
 
 export type Quest = { Kind: string, Target: number, Reward: number, Text: string, Progress: number }
 export type PlayerData = {
@@ -57,6 +58,7 @@ export type PlayerData = {
 	Title: string,
 	Titles: { [string]: boolean },
 	Flags: { [string]: boolean },
+	RunId: string, -- which game (toilet owner + round) the coins/upgrades below belong to
 	Lock: { Job: string, Time: number }?,
 }
 
@@ -128,6 +130,7 @@ local function defaultData(): PlayerData
 		Title = "",
 		Titles = {},
 		Flags = {},
+		RunId = "",
 	}
 end
 
@@ -397,6 +400,48 @@ function PlayerDataService.Init()
 			Remotes.Get("Profile"):FireClient(player, publicProfile(d))
 		end
 	end)
+end
+
+-- Every game starts fresh: coins, coin plungers, upgrades, gear and the
+-- bag go back to the start. Kept: Robux purchases (the Plunger Booth's
+-- starting plunger and everything below it, passes, cosmetics, charges,
+-- boosts), plungers you earned (no coin price), treasures, quests,
+-- achievements, titles and stats.
+function PlayerDataService.StartRun(player: Player, runId: string): boolean
+	local d = data[player]
+	if not d or d.RunId == runId then
+		return false
+	end
+	d.RunId = runId
+	local start = Economy.StartOrder(d.Unlocks, Shop.StartPlungers)
+	for id in table.clone(d.Plungers) do
+		local def = Config.Plungers[id]
+		if def and def.Order and def.Order > start then
+			d.Plungers[id] = nil
+		end
+	end
+	local best, bestOrder = Config.DefaultPlunger, 0
+	for id, def in Config.Plungers do
+		if def.Order and def.Order <= start then
+			d.Plungers[id] = true
+			if def.Order > bestOrder then
+				best, bestOrder = id, def.Order
+			end
+		end
+	end
+	local equipped = Config.Plungers[d.EquippedPlunger]
+	if not d.Plungers[d.EquippedPlunger] or (equipped and equipped.Order and equipped.Order < bestOrder) then
+		d.EquippedPlunger = best
+	end
+	d.Coins = 0
+	d.Upgrades = {}
+	d.Gear = {}
+	d.EquippedGear = {}
+	d.BagCount = 0
+	d.BagValue = 0
+	d.BagWater = 0
+	PlayerDataService.Changed(player)
+	return true
 end
 
 function PlayerDataService.OnLoaded(callback: (player: Player, d: PlayerData) -> ())
