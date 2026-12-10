@@ -794,9 +794,9 @@ local function drawSupport(p: any)
 	end
 	icon.AnchorPoint = Vector2.new(0, 0.5)
 	icon.Position = UDim2.new(0, 14, 0.5, 0)
-	icon.Rotation = -12
+	icon.Rotation = -6
 	if not claimed and not Comfort.ReducedMotion() then
-		TweenService:Create(icon, TweenInfo.new(0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Rotation = 8 }):Play()
+		TweenService:Create(icon, TweenInfo.new(0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Rotation = 6 }):Play()
 	end
 	local free = Kit.Frame(hero, K.Gold, 10)
 	free.Size = UDim2.fromOffset(86, 30)
@@ -1334,8 +1334,11 @@ local function buildButtons(gui: ScreenGui): Frame
 	if fbs then
 		fbs.Thickness = 3
 	end
-	local gift = Kit.Label(fb, "\u{1F381}", 40, nil, Enum.Font.GothamBold)
-	gift.Size = UDim2.fromOffset(54, 54)
+	local supporterArt = Icons.Plungers.Supporter or ""
+	local gift = Kit.Icon(fb, supporterArt, "\u{1F381}", 54)
+	if gift:IsA("TextLabel") then
+		gift.TextSize = 40
+	end
 	gift.AnchorPoint = Vector2.new(0.5, 0.5)
 	gift.Position = UDim2.new(0, 2, 0, 4)
 	gift.Rotation = -14

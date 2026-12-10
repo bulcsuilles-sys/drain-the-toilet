@@ -37,6 +37,7 @@ Icons.Plungers = {
 	Legendary = id("80944395106377"),
 	Duck = id("112525540721275"),
 	Royal = id("92394887326666"),
+	Supporter = id("135419392061564"),
 }
 
 function Icons.Get(name: string): string
