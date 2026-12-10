@@ -159,17 +159,32 @@ local function build()
 		-- A glass water pipe with metal end caps; the water fills the tube.
 		local h = 50
 		local s = h / pipe.Native.Y
-		local frame = Instance.new("ImageLabel")
+		-- Three pieces: left cap, a stretchy slice of tube, right cap.
+		local frame = Instance.new("Frame")
 		frame.Name = "PipeFrame"
 		frame.BackgroundTransparency = 1
-		frame.Image = pipe.Id
-		frame.ScaleType = Enum.ScaleType.Slice
-		frame.SliceCenter = Rect.new(pipe.Interior.Min.X + 20, 0, pipe.Interior.Max.X - 20, pipe.Native.Y)
-		frame.SliceScale = s
 		frame.Size = UDim2.new(1, -12, 0, h)
 		frame.Position = UDim2.fromOffset(6, 38)
 		frame.ZIndex = 4
 		frame.Parent = card
+		local cutL, cutR = pipe.Interior.Min.X + 20, pipe.Interior.Max.X - 20
+		local function piece(name: string, x0: number, x1: number, position: UDim2, size: UDim2)
+			local img = Instance.new("ImageLabel")
+			img.Name = name
+			img.BackgroundTransparency = 1
+			img.Image = pipe.Id
+			img.ImageRectOffset = Vector2.new(x0, 0)
+			img.ImageRectSize = Vector2.new(x1 - x0, pipe.Native.Y)
+			img.ScaleType = Enum.ScaleType.Stretch
+			img.Position = position
+			img.Size = size
+			img.ZIndex = 4
+			img.Parent = frame
+		end
+		local wl, wr = cutL * s, (pipe.Native.X - cutR) * s
+		piece("CapL", 0, cutL, UDim2.new(), UDim2.new(0, wl, 1, 0))
+		piece("Tube", cutL, cutR, UDim2.fromOffset(wl, 0), UDim2.new(1, -(wl + wr), 1, 0))
+		piece("CapR", cutR, pipe.Native.X, UDim2.new(1, -wr, 0, 0), UDim2.new(0, wr, 1, 0))
 		local left, top = pipe.Interior.Min.X * s, pipe.Interior.Min.Y * s
 		local right, bottom = (pipe.Native.X - pipe.Interior.Max.X) * s, (pipe.Native.Y - pipe.Interior.Max.Y) * s
 		-- The water sits under the glass (a sibling drawn first, not a child).

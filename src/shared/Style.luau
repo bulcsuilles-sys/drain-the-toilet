@@ -356,9 +356,9 @@ Style.PackVariants.CaveBasalt = packVariant("DTT_CaveBasalt", Enum.Material.Slat
 -- Level 4: detailed wet cave rock (made for this game) on the natural rock
 -- walls, boulders, ceiling and floor. Neutral grey, so the parts' colours
 -- tint it. Empty ids = keep the plain Rock material.
-Style.PackVariants.CaveRockHD = { Name = "DTT_CaveRockHD", Base = Enum.Material.Rock, StudsPerTile = 24, Pattern = Enum.MaterialPattern.Organic, Color = "rbxassetid://123450472110301", Normal = "rbxassetid://89648878851589", Roughness = "", Metalness = "" }
+Style.PackVariants.CaveRockHD = { Name = "DTT_CaveRockHD", Base = Enum.Material.Rock, StudsPerTile = 24, Pattern = Enum.MaterialPattern.Organic, Color = "rbxassetid://122910834505310", Normal = "rbxassetid://135256985409929", Roughness = "", Metalness = "" }
 -- Level 6: a mosaic floor for the royal vault.
-Style.PackVariants.VaultStoneHD = { Name = "DTT_VaultStoneHD", Base = Enum.Material.Sandstone, StudsPerTile = 16, Pattern = Enum.MaterialPattern.Regular, Color = "rbxassetid://94760700261781", Normal = "rbxassetid://72801595669447", Roughness = "", Metalness = "" }
+Style.PackVariants.VaultStoneHD = { Name = "DTT_VaultStoneHD", Base = Enum.Material.Sandstone, StudsPerTile = 16, Pattern = Enum.MaterialPattern.Regular, Color = "rbxassetid://112303314138487", Normal = "rbxassetid://95600331923543", Roughness = "", Metalness = "" }
 Style.PackVariants.VaultMosaic = packVariant("DTT_VaultMosaic", Enum.Material.Marble, 10, Enum.MaterialPattern.Regular, "95847551673801", "107585023879834", "106338385813129")
 
 Style.AreaVariants = {
@@ -387,12 +387,14 @@ Style.NamedVariants = {
 } :: { [string]: { [string]: string } }
 
 -- The progress bar's glass pipe (HUD). Interior = the see-through part of
--- the picture, in its own pixels; the water is drawn inside it. Empty Id =
--- the plain rounded bar.
+-- the picture, in its own pixels as Roblox stores it (uploads are shrunk to
+-- at most 1024 wide: this one was 1551x251 and is stored 1020x165, checked
+-- with an EditableImage); the water is drawn inside it.
+-- Empty Id = the plain rounded bar.
 Style.ProgressFrame = {
-	Id = "",
-	Native = Vector2.new(1551, 251),
-	Interior = Rect.new(214, 67, 1374, 192),
+	Id = "rbxassetid://72607929052593",
+	Native = Vector2.new(1020, 165),
+	Interior = Rect.new(141, 48, 904, 126),
 }
 
 -- UI palette

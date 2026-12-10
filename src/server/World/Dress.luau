@@ -47,7 +47,10 @@ local function ensure(def: Style.VariantDef): boolean
 		variant.Parent = MaterialService
 	end)
 	if not ok then
-		warn(`[Dress] Could not create material {def.Name}; using plain materials`)
+		-- Running games can't set texture maps on a new MaterialVariant, so
+		-- every variant must already be saved in the place's MaterialService
+		-- (create it there in Studio, with the same name and maps as Style).
+		warn(`[Dress] Material {def.Name} is not in MaterialService; add it in Studio and save. Using plain materials`)
 	end
 	ready[def.Name] = ok
 	return ok
