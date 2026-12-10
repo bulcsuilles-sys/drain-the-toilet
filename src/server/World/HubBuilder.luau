@@ -5,7 +5,8 @@
 --   middle       the Royal Flush fountain: a giant toilet spraying water
 --   left side    the Plunge Shop booth and the VIP stage
 --   right side   the Plunger Booth (Robux plungers) and the leaderboard
---   front        the spawn, under the "DRAIN THE TOILET" sign
+--   front        the spawn, under the "DRAIN THE TOILET" sign, and the
+--                FREE PLUNGER kiosk (join the group) facing new arrivals
 --
 -- Everything is built from parts at runtime, like the rest of the world.
 -- On a live hub server only this is built; in Studio it sits next to the
@@ -33,6 +34,7 @@ export type Built = {
 	Portals: { Portal },
 	ShopBooth: BasePart,
 	PlungerBooth: BasePart,
+	SupportBooth: BasePart,
 	VIPStand: BasePart,
 	BoardRows: { TextLabel },
 	BoardNote: TextLabel,
@@ -560,6 +562,115 @@ local function buildPlungerBooth(): BasePart
 	return counter
 end
 
+-- The FREE PLUNGER kiosk: pink and gold so it stands out from the room's
+-- blue tiles, with a giant Supporter Plunger floating over it, a light
+-- shaft, a glowing ring on the floor and a big floating "FREE" sign that
+-- reads from across the room. Faces the spawn.
+local function buildSupportBooth(): BasePart
+	local m = Instance.new("Model")
+	m.Name = "SupportBooth"
+	m.Parent = root
+	local PINK = Color3.fromRGB(255, 80, 170)
+	local PURPLE = Color3.fromRGB(130, 70, 220)
+	local WHITE = Color3.fromRGB(255, 255, 255)
+	local c = at(-44, 0, -36)
+	local cf = CFrame.lookAt(c, at(0, 0, -60))
+	-- Round stage with a glowing rim.
+	Build.UprightCylinder("Stage", c + Vector3.new(0, 0.6, 0), 11, 1.2, PURPLE, m, Enum.Material.SmoothPlastic)
+	local rim = Build.UprightCylinder("StageGlow", c + Vector3.new(0, 0.35, 0), 11.6, 0.7, PINK, m, Enum.Material.Neon)
+	rim.CanCollide = false
+	rim.CastShadow = false
+	-- Counter (pink with white stripes) and a gold top.
+	local counter = part({ Name = "Counter", Size = Vector3.new(14, 4.4, 4), CFrame = cf * CFrame.new(0, 3.4, -3), Color = PINK, Material = Enum.Material.SmoothPlastic, Parent = m })
+	for i = -3, 3 do
+		part({ Name = "CounterStripe", Size = Vector3.new(0.8, 4, 0.2), CFrame = cf * CFrame.new(i * 2, 3.4, -5.1), Color = WHITE, Parent = m })
+	end
+	part({ Name = "CounterTop", Size = Vector3.new(15, 0.6, 5), CFrame = cf * CFrame.new(0, 5.9, -3), Color = GOLD, Material = Enum.Material.Metal, Reflectance = 0.2, Parent = m })
+	local front = part({ Name = "CounterSign", Size = Vector3.new(11, 2.4, 0.3), CFrame = cf * CFrame.new(0, 3.6, -5.3), Color = Color3.fromRGB(60, 200, 110), Parent = m })
+	surfaceText(front, Enum.NormalId.Front, "JOIN THE GROUP!", WHITE)
+	-- Big billboard behind, framed in gold neon.
+	local board = part({ Name = "Billboard", Size = Vector3.new(20, 13, 0.8), CFrame = cf * CFrame.new(0, 13, 4), Color = PURPLE, Parent = m })
+	local bg = Instance.new("SurfaceGui")
+	bg.Face = Enum.NormalId.Front
+	bg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	bg.PixelsPerStud = 30
+	bg.LightInfluence = 0
+	bg.Parent = board
+	local grad = Instance.new("Frame")
+	grad.Size = UDim2.fromScale(1, 1)
+	grad.BorderSizePixel = 0
+	grad.BackgroundColor3 = WHITE
+	grad.Parent = bg
+	local gg = Instance.new("UIGradient")
+	gg.Rotation = 90
+	gg.Color = ColorSequence.new(PINK, PURPLE)
+	gg.Parent = grad
+	local function line(text: string, y: number, h: number, color: Color3)
+		local l = Instance.new("TextLabel")
+		l.BackgroundTransparency = 1
+		l.Size = UDim2.new(0.92, 0, h, 0)
+		l.Position = UDim2.new(0.04, 0, y, 0)
+		l.Font = Enum.Font.FredokaOne
+		l.TextScaled = true
+		l.Text = text
+		l.TextColor3 = color
+		l.Parent = grad
+		local s = Instance.new("UIStroke")
+		s.Thickness = 5
+		s.Color = NAVY
+		s.Parent = l
+	end
+	line("\u{1F381} FREE PLUNGER!", 0.05, 0.36, GOLD)
+	line("Join the group = a better plunger", 0.45, 0.2, WHITE)
+	line("+ free coins every game!", 0.68, 0.2, WHITE)
+	for _, spec in { { 0, 6.9, 21.4, 0.8 }, { 0, -6.9, 21.4, 0.8 } } do
+		part({ Name = "Frame", Size = Vector3.new(spec[3], spec[4], 1), CFrame = cf * CFrame.new(spec[1], 13 + spec[2], 3.9), Color = GOLD, Material = Enum.Material.Neon, CastShadow = false, Parent = m })
+	end
+	for _, sx in { -10.3, 10.3 } do
+		part({ Name = "Frame", Size = Vector3.new(0.8, 14.6, 1), CFrame = cf * CFrame.new(sx, 13, 3.9), Color = GOLD, Material = Enum.Material.Neon, CastShadow = false, Parent = m })
+		part({ Name = "Pillar", Size = Vector3.new(1.4, 20, 1.4), CFrame = cf * CFrame.new(sx, 10, 4.8), Color = WHITE, Material = Enum.Material.SmoothPlastic, Parent = m })
+	end
+	-- A giant Supporter Plunger floating above, spinning and sparkling.
+	local top = c + Vector3.new(0, 23, 0) -- the room is 46 high
+	local cup = part({ Name = "GiantCup", Shape = Enum.PartType.Ball, Size = Vector3.one * 6.5, CFrame = CFrame.new(top), Color = PINK, Reflectance = 0.15, CanCollide = false, Parent = m })
+	local stick = part({ Name = "GiantStick", Shape = Enum.PartType.Cylinder, Size = Vector3.new(12, 1.2, 1.2), CFrame = CFrame.new(top + Vector3.new(0, 7, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color = WHITE, CanCollide = false, Parent = m })
+	stick:SetAttribute("Spin", 1.2)
+	part({ Name = "GiantKnob", Shape = Enum.PartType.Ball, Size = Vector3.one * 2, CFrame = CFrame.new(top + Vector3.new(0, 13.3, 0)), Color = GOLD, Material = Enum.Material.Metal, CanCollide = false, Parent = m })
+	local sp = Instance.new("Sparkles")
+	sp.SparkleColor = Color3.fromRGB(255, 170, 220)
+	sp.Parent = cup
+	light(cup, PINK, 40, 2.5)
+	-- A soft pink light shaft from the plunger to the stage.
+	local shaft = part({ Name = "LightShaft", Shape = Enum.PartType.Cylinder, Size = Vector3.new(26, 14, 14), CFrame = CFrame.new(c + Vector3.new(0, 14, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color = PINK, Material = Enum.Material.Neon, Transparency = 0.9, CanCollide = false, CanQuery = false, CastShadow = false, Parent = m })
+	shaft:SetAttribute("NoDress", true)
+	-- The floating sign, readable from across the room.
+	local signAnchor = part({ Name = "FreeSignAnchor", Size = Vector3.one, CFrame = CFrame.new(top + Vector3.new(0, 17.5, 0)), Color = WHITE, Transparency = 1, CanCollide = false, CanQuery = false, Parent = m })
+	local bb = Instance.new("BillboardGui")
+	bb.Name = "FreeSign"
+	bb.Size = UDim2.fromScale(24, 6)
+	bb.LightInfluence = 0
+	bb.MaxDistance = 400
+	bb.Parent = signAnchor
+	local t = Instance.new("TextLabel")
+	t.BackgroundTransparency = 1
+	t.Size = UDim2.fromScale(1, 1)
+	t.Font = Enum.Font.FredokaOne
+	t.TextScaled = true
+	t.Text = "\u{1F381} FREE PLUNGER!"
+	t.TextColor3 = GOLD
+	t.Parent = bb
+	local ts = Instance.new("UIStroke")
+	ts.Thickness = 6
+	ts.Color = Color3.fromRGB(150, 20, 90)
+	ts.Parent = t
+	for _, d in m:GetDescendants() do
+		if d:IsA("BasePart") then
+			d:SetAttribute("NoDress", true)
+		end
+	end
+	return counter
+end
+
 local function buildVIPStand(): BasePart
 	local m = Instance.new("Model")
 	m.Name = "VIPStand"
@@ -702,7 +813,7 @@ local function buildDecor()
 	pyramid(86, -6)
 
 	-- Giant plungers stuck in the floor.
-	plunger(at(-30, 0, -40), 1.3, 0.15)
+	plunger(at(-64, 0, -52), 1.3, 0.15)
 	plunger(at(32, 0, -42), 1.3, -0.12)
 	plunger(at(-88, 0, 50), 1.6, 0.08)
 
@@ -716,7 +827,7 @@ local function buildDecor()
 	puddle(at(22, 0, -56), 6, 2)
 	puddle(at(-40, 0, -54), 5, 1)
 	wetSign(CFrame.lookAt(at(30, 0, -50), at(0, 0, -80)), "CAUTION\nVERY WET")
-	wetSign(CFrame.lookAt(at(-32, 0, -48), at(0, 0, -80)), "WET FLOOR\n(SORRY)")
+	wetSign(CFrame.lookAt(at(-16, 0, -44), at(0, 0, -80)), "WET FLOOR\n(SORRY)")
 
 	-- A row of toilets with funny things in them, along the left wall.
 	local items = { "Plant", "Duck", "Rolls", "Fish" }
@@ -812,6 +923,7 @@ function HubBuilder.Build(spawnEnabled: boolean): Built
 	end
 	local shop = buildShopBooth()
 	local booth = buildPlungerBooth()
+	local support = buildSupportBooth()
 	local vip = buildVIPStand()
 	local rows, note = buildBoard()
 	buildDecor()
@@ -840,6 +952,7 @@ function HubBuilder.Build(spawnEnabled: boolean): Built
 		Portals = portals,
 		ShopBooth = shop,
 		PlungerBooth = booth,
+		SupportBooth = support,
 		VIPStand = vip,
 		BoardRows = rows,
 		BoardNote = note,

@@ -287,6 +287,7 @@ export type HubParts = {
 	Portals: { { Index: number, Pad: BasePart, Status: TextLabel } },
 	ShopBooth: BasePart,
 	PlungerBooth: BasePart,
+	SupportBooth: BasePart?,
 	VIPStand: BasePart,
 }
 
@@ -309,6 +310,9 @@ function HubService.Init(hub: HubParts, seat: CFrame?)
 	prompt(hub.ShopBooth, "Open the Plunge Shop", "Shop")
 	prompt(hub.PlungerBooth, "Better starting plungers", "Booth")
 	prompt(hub.VIPStand, "Become a VIP", "VIP")
+	if hub.SupportBooth then
+		prompt(hub.SupportBooth, "Get a FREE plunger", "Support")
+	end
 
 	-- Everyone starts in the hub. In Studio, characters spawn on whichever
 	-- spawn Roblox picks, so put hub players in the hub ourselves.

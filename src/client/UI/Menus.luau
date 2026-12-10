@@ -39,6 +39,7 @@ local drawToken = 0
 local friendsCache: { any } = {}
 local friendsAt = -100
 local shopBadge: Frame? = nil
+local freeButton: TextButton? = nil
 
 local TABS = {
 	Shop = Shop.Categories,
@@ -47,6 +48,7 @@ local TABS = {
 	Lobby = { "Lobby" },
 	Settings = { "Settings" },
 	Booth = { "Booth" },
+	Support = { "Support" },
 }
 local TITLES = {
 	Shop = "\u{1F6D2} SHOP",
@@ -55,6 +57,7 @@ local TITLES = {
 	Lobby = "\u{1F465} LOBBY",
 	Settings = "\u{2699} SETTINGS",
 	Booth = "\u{1FAA0} PLUNGER BOOTH",
+	Support = "\u{1F381} FREE REWARDS",
 }
 local TAB_NAMES: { [string]: string } = {
 	Featured = "\u{2B50} Featured",
@@ -72,6 +75,7 @@ local TAB_NAMES: { [string]: string } = {
 	Daily = "\u{1F381} Daily",
 	Achievements = "\u{1F3C6} Achievements",
 	Titles = "\u{1F3F7} Titles",
+	Support = "\u{1F381} Free Plunger",
 }
 
 local function short(n: number): string
@@ -631,6 +635,141 @@ local function drawDaily(p: any)
 	note.Size = UDim2.fromOffset(600, 40)
 end
 
+---------------------------------------------------------------------------
+-- Free rewards: join the group for the Supporter Plunger, like/favourite
+---------------------------------------------------------------------------
+
+local GroupService = game:GetService("GroupService")
+local AvatarEditorService = game:GetService("AvatarEditorService")
+
+local function notify(kind: string, title: string, text: string)
+	Profile.Notify(kind, title, text)
+end
+
+-- Roblox's own join-group prompt, then the reward check on the server.
+local function joinGroup()
+	local S = Config.Supporter
+	if S.GroupId == 0 then
+		Profile.Action("ClaimSupporter") -- says the group opens soon
+		return
+	end
+	local ok, status = pcall(GroupService.PromptJoinAsync, GroupService, S.GroupId)
+	if ok and (status == Enum.GroupMembershipStatus.Joined or status == Enum.GroupMembershipStatus.AlreadyMember) then
+		if Profile.Action("ClaimSupporter") then
+			Menus.Refresh()
+		end
+	elseif ok and status == Enum.GroupMembershipStatus.JoinRequestPending then
+		Profile.Action("ClaimSupporter")
+	end
+end
+
+local function drawSupport(p: any)
+	list()
+	local S = Config.Supporter
+	local def = Config.Plungers[S.Plunger]
+	local basic = Config.Plungers[Config.DefaultPlunger]
+	local claimed = p.Unlocks[S.Unlock] == true
+
+	-- The hero card: the plunger, what you get, and the two steps.
+	local hero = card(Color3.fromRGB(255, 80, 170), 1)
+	hero.Size = UDim2.new(1, -24, 0, 214)
+	hero.BackgroundColor3 = Color3.new(1, 1, 1) -- let the gradient show its real colours
+	local hg = hero:FindFirstChildOfClass("UIGradient") :: UIGradient
+	hg.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 96, 176)),
+		ColorSequenceKeypoint.new(0.55, Color3.fromRGB(150, 70, 220)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(60, 50, 140)),
+	})
+	hg.Rotation = 20
+	-- Its own picture once there is one; until then the Basic plunger's,
+	-- tinted pink.
+	local own = Icons.Plungers[S.Plunger]
+	local image = if own and own ~= "" then own else (Icons.Plungers[Config.DefaultPlunger] or "")
+	local icon = Kit.Icon(hero, image, "\u{1FAA0}", 130)
+	if (not own or own == "") and icon:IsA("ImageLabel") then
+		icon.ImageColor3 = Color3.fromRGB(255, 150, 210)
+	end
+	icon.AnchorPoint = Vector2.new(0, 0.5)
+	icon.Position = UDim2.new(0, 14, 0.5, 0)
+	icon.Rotation = -12
+	if not claimed and not Comfort.ReducedMotion() then
+		TweenService:Create(icon, TweenInfo.new(0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Rotation = 8 }):Play()
+	end
+	local free = Kit.Frame(hero, K.Gold, 10)
+	free.Size = UDim2.fromOffset(86, 30)
+	free.Position = UDim2.fromOffset(10, 8)
+	free.Rotation = -10
+	free.ZIndex = 4
+	Kit.Stroke(free, 2, K.Stroke, true)
+	local fl = Kit.Label(free, "FREE!", 20, K.Stroke)
+	fl.Size = UDim2.fromScale(1, 1)
+	fl.ZIndex = 5
+	local title = Kit.Label(hero, if claimed then "SUPPORTER PLUNGER \u{2714}" else "FREE SUPPORTER PLUNGER!", 28, K.Text)
+	title.Size = UDim2.new(1, -170, 0, 36)
+	title.Position = UDim2.fromOffset(158, 12)
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.TextScaled = true
+	local rate = function(d: any) return string.format("%.2f", 1 / d.Cooldown) end
+	local stats = Kit.Label(hero, `Power {def.Power} (Basic {basic.Power})   \u{2022}   {rate(def)} plunges/s (Basic {rate(basic)})\n+{S.StartCoins} coins at the start of EVERY game: your first 2-3 upgrades are free`, 15, K.Text, Enum.Font.GothamBold)
+	stats.Size = UDim2.new(1, -170, 0, 44)
+	stats.Position = UDim2.fromOffset(158, 50)
+	stats.TextXAlignment = Enum.TextXAlignment.Left
+	stats.TextWrapped = true
+	local steps = Kit.Label(hero, if claimed then "Thanks for supporting the game! It's yours in every game." else "1. Join the Drain the Toilet group     2. Your plunger unlocks right away", 14, K.Sub, Enum.Font.GothamBold)
+	steps.Size = UDim2.new(1, -170, 0, 22)
+	steps.Position = UDim2.fromOffset(158, 98)
+	steps.TextXAlignment = Enum.TextXAlignment.Left
+	if claimed then
+		local b = Kit.Button(hero, "CLAIMED \u{2714}", K.Grey, UDim2.fromOffset(300, 56), nil)
+		b.AutoButtonColor = false
+		b.Position = UDim2.fromOffset(158, 132)
+		b.TextSize = 24
+	else
+		local b = Kit.Button(hero, "\u{1F465} JOIN GROUP & CLAIM", K.Good, UDim2.fromOffset(330, 60), joinGroup)
+		b.Position = UDim2.fromOffset(158, 128)
+		b.TextSize = 24
+		if not Comfort.ReducedMotion() then
+			local s = Instance.new("UIScale")
+			s.Parent = b
+			TweenService:Create(s, TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Scale = 1.06 }):Play()
+		end
+		local note = Kit.Label(hero, if S.GroupId == 0 then "Group opening soon!" else "Already joined? Press it to claim.", 13, K.Sub, Enum.Font.GothamBold)
+		note.Size = UDim2.fromOffset(180, 40)
+		note.Position = UDim2.fromOffset(498, 138)
+		note.TextWrapped = true
+	end
+
+	-- Liking: Roblox lets players like only from the game's page, so this
+	-- asks nicely (no reward: Roblox doesn't allow rewards for likes or
+	-- favourites) and offers Roblox's favourite prompt.
+	local like = card(K.Blue, 2)
+	like.Size = UDim2.new(1, -24, 0, 128)
+	local thumb = Kit.Label(like, "\u{1F44D}", 64, nil, Enum.Font.GothamBold)
+	thumb.Size = UDim2.fromOffset(110, 110)
+	thumb.Position = UDim2.fromOffset(18, 8)
+	if not Comfort.ReducedMotion() then
+		TweenService:Create(thumb, TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Rotation = -12 }):Play()
+	end
+	local lt = Kit.Label(like, "LOVING THE GAME? GIVE IT A LIKE!", 22, K.Text)
+	lt.Size = UDim2.new(1, -170, 0, 30)
+	lt.Position = UDim2.fromOffset(140, 12)
+	lt.TextXAlignment = Enum.TextXAlignment.Left
+	lt.TextScaled = true
+	local lh = Kit.Label(like, "Likes help other players find Drain the Toilet. Tap \u{1F44D} on the game's page when you leave, and add it to your favourites:", 13, K.Sub, Enum.Font.GothamBold)
+	lh.Size = UDim2.new(1, -170, 0, 36)
+	lh.Position = UDim2.fromOffset(140, 42)
+	lh.TextXAlignment = Enum.TextXAlignment.Left
+	lh.TextWrapped = true
+	local fav = Kit.Button(like, "\u{2B50} ADD TO FAVOURITES", K.Gold, UDim2.fromOffset(280, 40), function()
+		local ok = pcall(AvatarEditorService.PromptSetFavorite, AvatarEditorService, game.PlaceId, Enum.AvatarItemType.Asset, true)
+		if not ok then
+			notify("Info", "", "Favourite it from the game's page: tap the \u{2B50}!")
+		end
+	end)
+	fav.Position = UDim2.fromOffset(140, 80)
+	fav.TextSize = 18
+end
+
 local function statValue(p: any, stat: string): number
 	if stat == "Discovered" then
 		local n = 0
@@ -852,6 +991,8 @@ local function draw()
 		drawShop(openTab, p)
 	elseif openTab == "Booth" then
 		drawBooth(p)
+	elseif openTab == "Support" then
+		drawSupport(p)
 	elseif openTab == "Plungers" then
 		drawPlungers(p)
 	elseif openTab == "Upgrades" then
@@ -1077,6 +1218,60 @@ local function buildButtons(gui: ScreenGui): Frame
 			end)
 		end
 	end
+	-- The FREE plunger button: big, pink, bouncing and shining, on the right
+	-- edge so it's easy to spot (calmer once claimed).
+	local fb = Kit.Button(gui, "FREE\nPLUNGER", Color3.fromRGB(255, 80, 170), UDim2.fromOffset(128, 84), function()
+		Menus.Open("Support")
+	end)
+	fb.Name = "FreeButton"
+	fb.TextSize = 20
+	fb.AnchorPoint = Vector2.new(1, 0.5)
+	fb.Position = UDim2.new(1, -16, 0.5, -150)
+	local fbs = fb:FindFirstChildOfClass("UIStroke")
+	if fbs then
+		fbs.Thickness = 3
+	end
+	local gift = Kit.Label(fb, "\u{1F381}", 40, nil, Enum.Font.GothamBold)
+	gift.Size = UDim2.fromOffset(54, 54)
+	gift.AnchorPoint = Vector2.new(0.5, 0.5)
+	gift.Position = UDim2.new(0, 2, 0, 4)
+	gift.Rotation = -14
+	gift.ZIndex = 4
+	local fclip = Instance.new("Frame")
+	fclip.BackgroundTransparency = 1
+	fclip.Size = UDim2.fromScale(1, 1)
+	fclip.ClipsDescendants = true
+	fclip.Parent = fb
+	local fsweep = Instance.new("Frame")
+	fsweep.BackgroundColor3 = Color3.new(1, 1, 1)
+	fsweep.BorderSizePixel = 0
+	fsweep.BackgroundTransparency = 0.5
+	fsweep.Size = UDim2.new(0, 20, 1.8, 0)
+	fsweep.AnchorPoint = Vector2.new(0.5, 0.5)
+	fsweep.Rotation = 20
+	fsweep.Position = UDim2.fromScale(-0.3, 0.5)
+	fsweep.Parent = fclip
+	local fscale = Instance.new("UIScale")
+	fscale.Parent = fb
+	freeButton = fb
+	task.spawn(function()
+		while fb.Parent do
+			local p = Profile.Get()
+			local claimed = p ~= nil and p.Unlocks[Config.Supporter.Unlock] == true
+			if not claimed and not Comfort.ReducedMotion() then
+				fsweep.Position = UDim2.fromScale(-0.3, 0.5)
+				TweenService:Create(fsweep, TweenInfo.new(0.6, Enum.EasingStyle.Quad), { Position = UDim2.fromScale(1.3, 0.5) }):Play()
+				TweenService:Create(fscale, TweenInfo.new(0.18, Enum.EasingStyle.Quad), { Scale = 1.12 }):Play()
+				task.wait(0.18)
+				TweenService:Create(fscale, TweenInfo.new(0.4, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+				TweenService:Create(gift, TweenInfo.new(0.12), { Rotation = 10 }):Play()
+				task.wait(0.12)
+				TweenService:Create(gift, TweenInfo.new(0.3, Enum.EasingStyle.Back), { Rotation = -14 }):Play()
+			end
+			task.wait(if claimed then 10 else 2.5)
+		end
+	end)
+
 	-- Comfort settings: a small gear above the buttons.
 	local gear = Kit.Button(gui, "\u{2699}", K.CardDark, UDim2.fromOffset(46, 46), function()
 		Menus.Open("Settings")

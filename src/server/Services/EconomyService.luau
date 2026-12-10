@@ -409,6 +409,42 @@ actions.ClaimDaily = function(player)
 	return true, `Day {streak}: +{Economy.Short(coins)} coins{extra}!`
 end
 
+-- The free Supporter reward: only for members of the game's group, checked
+-- with Roblox (the client asks after showing the join prompt). Once claimed
+-- it stays: the plunger, and coins at the start of every game.
+actions.ClaimSupporter = function(player)
+	local d = PlayerDataService.Get(player)
+	local S = Config.Supporter
+	if not d then
+		return false, "Still loading..."
+	end
+	if d.Unlocks[S.Unlock] then
+		return false, "You already have it!"
+	end
+	if S.GroupId == 0 then
+		return false, "The group opens soon. Check back later!"
+	end
+	local ok, member = pcall(player.IsInGroupAsync, player, S.GroupId)
+	if not ok then
+		return false, "Roblox didn't answer. Try again in a moment."
+	end
+	if not member then
+		return false, "Join the group first, then claim!"
+	end
+	d.Unlocks[S.Unlock] = true
+	local def = Config.Plungers[d.EquippedPlunger]
+	d.Plungers[S.Plunger] = true
+	if d.EquippedPlunger == Config.DefaultPlunger or not def then
+		d.EquippedPlunger = S.Plunger
+	end
+	-- In a game right now: the coins straight away (the hub has no coins).
+	if Remotes.GetStateFolder():GetAttribute("Mode") ~= "Hub" and player:GetAttribute("InHub") ~= true then
+		PlayerDataService.AddCoins(player, S.StartCoins)
+	end
+	PlayerDataService.Changed(player)
+	return true, `Supporter Plunger unlocked! +{S.StartCoins} coins at the start of every game.`
+end
+
 function EconomyService.DailyAvailable(player: Player): boolean
 	local d = PlayerDataService.Get(player)
 	return d ~= nil and d.Daily.Day < today()

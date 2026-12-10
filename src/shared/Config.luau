@@ -226,6 +226,18 @@ Config.ThroneModelHeight = 28
 Config.ThroneModelYaw = 0
 
 Config.DefaultPlunger = "Basic"
+
+-- The free Supporter reward (hub booth + the FREE button): join the group
+-- and get the Supporter Plunger plus coins at the start of every game
+-- (enough for 2-3 first upgrades). GroupId 0 = the group isn't made yet;
+-- set it here once it exists. Roblox doesn't let games like themselves or
+-- reward likes/favourites, so those buttons only ask nicely.
+Config.Supporter = {
+	GroupId = 0,
+	Plunger = "Supporter",
+	StartCoins = 150,
+	Unlock = "GroupSupporter", -- the Unlocks key that marks it claimed
+}
 Config.Plungers = {
 	Basic = {
 		DisplayName = "Basic Plunger",
@@ -275,6 +287,13 @@ Config.Plungers = {
 		Luck = 0.5,
 		StickColor = Color3.fromRGB(255, 204, 40), CupColor = Color3.fromRGB(255, 120, 30), StickMaterial = Enum.Material.SmoothPlastic,
 		Glow = Color3.fromRGB(255, 230, 120),
+	},
+	Supporter = {
+		DisplayName = "Supporter Plunger",
+		Description = "Special: free for members of the Drain the Toilet group. A bit stronger and faster than the Basic one.",
+		Power = 1.6, Cooldown = 0.72, CoinMultiplier = 1.05, Cost = 0,
+		StickColor = Color3.fromRGB(255, 255, 255), CupColor = Color3.fromRGB(255, 70, 160), StickMaterial = Enum.Material.SmoothPlastic,
+		Glow = Color3.fromRGB(255, 140, 210),
 	},
 	Royal = {
 		DisplayName = "Royal Plunger",

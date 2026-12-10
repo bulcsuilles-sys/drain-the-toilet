@@ -47,6 +47,13 @@ function ProfileController.Party(name: string, arg: any?): boolean
 	return success == true
 end
 
+-- Shows a toast from the client itself.
+function ProfileController.Notify(kind: string, title: string, text: string)
+	if notifyHandler then
+		notifyHandler(kind, title, text)
+	end
+end
+
 function ProfileController.SetNotifier(handler: (kind: string, title: string, text: string) -> ())
 	notifyHandler = handler
 end

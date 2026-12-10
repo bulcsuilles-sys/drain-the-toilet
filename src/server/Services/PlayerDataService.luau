@@ -433,7 +433,11 @@ function PlayerDataService.StartRun(player: Player, runId: string): boolean
 	if not d.Plungers[d.EquippedPlunger] or (equipped and equipped.Order and equipped.Order < bestOrder) then
 		d.EquippedPlunger = best
 	end
-	d.Coins = 0
+	d.Coins = if d.Unlocks[Config.Supporter.Unlock] then Config.Supporter.StartCoins else 0
+	-- Group supporters start on the Supporter Plunger if nothing better.
+	if d.Plungers[Config.Supporter.Plunger] and d.EquippedPlunger == Config.DefaultPlunger then
+		d.EquippedPlunger = Config.Supporter.Plunger
+	end
 	d.Upgrades = {}
 	d.Gear = {}
 	d.EquippedGear = {}

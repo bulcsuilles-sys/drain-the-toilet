@@ -241,6 +241,8 @@ local function onEvent(kind: string, data: any)
 			Menus.Open("Shop")
 		elseif data == "Booth" then
 			Menus.Open("Booth")
+		elseif data == "Support" then
+			Menus.Open("Support")
 		elseif data == "VIP" then
 			Profile.Action("Buy", "VIP")
 		end
