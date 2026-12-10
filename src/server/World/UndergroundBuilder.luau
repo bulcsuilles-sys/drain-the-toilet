@@ -191,16 +191,21 @@ local function buildWallPipe(parent: Instance, spec: PipeSpec)
 	end
 
 	if spec.Pour then
-		-- A sheet of water spilling from the mouth down to the floor.
-		local lip = Vector3.new(CX, spec.Y - spec.Radius + 0.5, CZ) + outward * (mouthR - 1.5)
+		-- A sheet of water running along the pipe floor, out past the mouth
+		-- flange, then falling to the floor. (It used to start inside the
+		-- pipe wall, so the flat sheet cut through the flange.)
+		-- Starts level with the pipe's inside floor and stays just in front
+		-- of the mouth, so it never passes through the pipe or its flange.
+		local thick = 2
+		local lip = Vector3.new(CX, spec.Y - spec.Radius + 1.8, CZ) + outward * (mouthR - 0.3 - thick / 2)
 		local fall = lip.Y - J.FloorY
 		local stream = Build.Part({
 			Name = "Pour",
-			Size = Vector3.new(spec.Radius * 0.8, fall, 1.2),
+			Size = Vector3.new(spec.Radius * 0.8, fall, thick),
 			CFrame = CFrame.lookAt(lip - Vector3.new(0, fall / 2, 0), lip - Vector3.new(0, fall / 2, 0) + outward),
 			Color = C.PourWater,
 			Material = Enum.Material.SmoothPlastic,
-			Transparency = 0.45,
+			Transparency = 0.25,
 			CanCollide = false,
 			CastShadow = false,
 			Parent = model,
@@ -594,10 +599,12 @@ local function buildJunction(parent: Instance): Model
 	-- Pipes coming out of the walls.
 	local pipes = folder("Pipes", model)
 	buildWallPipe(pipes, { Angle = 25, Y = -66, Radius = 9, Jut = 16, Color = C.PipeBlue, Pour = true })
-	buildWallPipe(pipes, { Angle = 150, Y = -108, Radius = 7, Jut = 12, Color = C.PipeBlueDark })
+	-- Angles keep every outlet clear of the vertical wall pipes and of the
+	-- pipes bowing round the window (those reach out to about 56 and 124 deg).
+	buildWallPipe(pipes, { Angle = 160, Y = -108, Radius = 7, Jut = 12, Color = C.PipeBlueDark })
 	buildWallPipe(pipes, { Angle = 205, Y = -76, Radius = 10, Jut = 20, Color = C.PipeBlue })
 	buildWallPipe(pipes, { Angle = 172, Y = -52, Radius = 6, Jut = 10, Color = C.PipeBlueDark, Pour = true })
-	buildWallPipe(pipes, { Angle = 60, Y = -58, Radius = 5, Jut = 8, Color = C.PipeBlueDark, Pour = true })
+	buildWallPipe(pipes, { Angle = 268, Y = -58, Radius = 5, Jut = 8, Color = C.PipeBlueDark, Pour = true })
 	buildWallPipe(pipes, { Angle = SECRET_PIPE_ANGLE, Y = SECRET_PIPE_Y, Radius = SECRET_PIPE_RADIUS, Jut = 3, Color = C.PipeBlueDark, Behind = 34 })
 
 	-- A rusty valve wheel on top of the big pipe.
@@ -634,9 +641,11 @@ local function buildJunction(parent: Instance): Model
 
 	-- Stencilled signs.
 	do
-		local q = onCircle(316, J.Radius - 0.6, J.FloorY + 9)
+		-- Inset enough that a flat sign's ends clear the curved wall.
+		local q = onCircle(316, J.Radius - 1.6, J.FloorY + 9)
 		Build.Sign("SEWER  \u{25BC}", CFrame.lookAt(q, Vector3.new(CX, q.Y, CZ)), Vector2.new(20, 5), C.SignBack, C.SignText, model)
-		local p = onCircle(32, J.Radius - 0.6, J.CeilingY - 24)
+		-- Was at 32 deg, half hidden behind the big outlet pipe.
+		local p = onCircle(328, J.Radius - 1.9, J.CeilingY - 24)
 		Build.Sign("JUNCTION 7", CFrame.lookAt(p, Vector3.new(CX, p.Y, CZ)), Vector2.new(24, 5), C.SignBack, C.SignText, model)
 	end
 
@@ -770,7 +779,9 @@ local function buildSewer(parent: Instance): Model
 		bed(x0, x1, CZ + half + side / 2, side)
 		bed(x0, x1, CZ - half - side / 2, side)
 		Build.SquareGrate("SewerGrate", Vector3.new(S.DrainX, S.FloorY + 0.9, CZ), half, C.Rail:Lerp(C.Bolt, 0.4), floor)
-		Build.Sign("DEEP SYSTEM \u{25BC}", CFrame.lookAt(Vector3.new(S.DrainX, S.WallTopY - 2, CZ + S.HalfWidth - 0.6), Vector3.new(S.DrainX, S.WallTopY - 2, CZ)), Vector2.new(24, 5), C.PipeRed, C.SignText, floor)
+		-- Below the long pipe, between two pilasters (240 and 304).
+		local signP = Vector3.new(S.DrainX - 28, S.WalkwayY + 4, CZ + S.HalfWidth - 0.6)
+		Build.Sign("DEEP SYSTEM \u{25BC}", CFrame.lookAt(signP, Vector3.new(signP.X, signP.Y, CZ)), Vector2.new(20, 4.5), C.PipeRed, C.SignText, floor)
 	end
 
 	-- Ladders from the channel up to the walkways.
@@ -784,7 +795,21 @@ local function buildSewer(parent: Instance): Model
 		ladder.CFrame = CFrame.new(x, S.FloorY + walkH / 2, CZ + side * (S.ChannelHalfWidth - 1.5))
 		ladder.Color = C.Catwalk
 		ladder.Material = Enum.Material.Metal
+		-- The truss is only there to be climbed; what you see is a slim
+		-- wall ladder bolted flat to the channel wall (the bare truss looked
+		-- like a stray scaffold pole).
+		ladder.Transparency = 1
 		ladder.Parent = floor
+		local wallZ = CZ + side * (S.ChannelHalfWidth - 0.3)
+		for _, dx in { -1.1, 1.1 } do
+			Build.Part({ Name = "LadderRail", Size = Vector3.new(0.3, walkH + 1.5, 0.3), CFrame = CFrame.new(x + dx, S.FloorY + (walkH + 1.5) / 2, wallZ - side * 0.5), Color = C.Catwalk, Material = Enum.Material.Metal, CanCollide = false, Parent = floor })
+			for _, y in { S.FloorY + 2, S.FloorY + walkH - 1 } do
+				Build.Part({ Name = "LadderBracket", Size = Vector3.new(0.25, 0.25, 0.6), CFrame = CFrame.new(x + dx, y, wallZ - side * 0.2), Color = C.Bolt, Material = Enum.Material.Metal, CanCollide = false, Parent = floor })
+			end
+		end
+		for y = S.FloorY + 1, S.FloorY + walkH - 0.5, 1.2 do
+			Build.Part({ Name = "LadderRung", Size = Vector3.new(2.2, 0.2, 0.2), CFrame = CFrame.new(x, y, wallZ - side * 0.5), Color = C.Catwalk, Material = Enum.Material.Metal, CanCollide = false, Parent = floor })
+		end
 	end
 
 	-- End walls.
@@ -857,7 +882,8 @@ local function buildSewer(parent: Instance): Model
 			light.Parent = bulb
 		end
 		lightShaft(ends, center + out * 4, center - out * 50 - Vector3.new(0, r + 4, 0), r * 1.6, r * 2.6, C.PortalGlow, 0.6)
-		Build.Sign("DEEP SYSTEM \u{2022} USE DRAIN", CFrame.lookAt(Vector3.new(S.MaxX - 0.6, S.WallTopY + r + 2, CZ), Vector3.new(S.MinX, S.WallTopY + r + 2, CZ)), Vector2.new(40, 6), C.SignBack, C.SignText, ends)
+		-- Narrow enough to fit inside the arch, above the portal's rim.
+		Build.Sign("DEEP SYSTEM \u{2022} USE DRAIN", CFrame.lookAt(Vector3.new(S.MaxX - 0.6, S.WallTopY + r + 4.5, CZ), Vector3.new(S.MinX, S.WallTopY + r + 4.5, CZ)), Vector2.new(26, 4.5), C.SignBack, C.SignText, ends)
 	end
 
 	-- Lamps along both walls (none near the secret alcove: keep it dim).
@@ -876,7 +902,9 @@ local function buildSewer(parent: Instance): Model
 	local pipes = folder("Pipes", model)
 	do
 		local r = 2.6
-		local z = CZ + S.HalfWidth - r - 1.2
+		-- Clear of the brick pilasters (which stand 2.5 out from the wall)
+		-- and of the side-tunnel rings, instead of running through them.
+		local z = CZ + S.HalfWidth - r - 2.8
 		Build.Part({ Name = "LongPipe", Shape = Enum.PartType.Cylinder, Size = Vector3.new(length, r * 2, r * 2), CFrame = CFrame.new(midX, S.WallTopY - 4, z), Color = C.PipeTeal, Parent = pipes })
 		for x = S.MinX + 8, S.MaxX - 8, 32 do
 			Build.Part({ Name = "Clamp", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.6, r * 2 + 1, r * 2 + 1), CFrame = CFrame.new(x, S.WallTopY - 4, z), Color = C.LampCage, Material = Enum.Material.Metal, Parent = pipes })
@@ -896,7 +924,9 @@ local function buildSewer(parent: Instance): Model
 	-- Round side tunnels spilling murky water into the channel, chains
 	-- hanging from the arch, and old barrels on the walkways.
 	local extras = folder("Dressing", model)
-	for _, spot in { { 48, -1 }, { 144, 1 }, { 176, -1 } } do
+	-- Halfway between the brick pilasters (every 64 studs from x 48), so
+	-- the round tunnel rings don't cut into them.
+	for _, spot in { { 80, -1 }, { 144, 1 }, { 208, -1 } } do
 		local x, side = spot[1], spot[2]
 		local wallZ = CZ + side * S.HalfWidth
 		tunnelMouth(extras, Vector3.new(x, S.WalkwayY + 13, wallZ - side * 0.2), Vector3.new(0, 0, side), 9, C.BrickArch, S.WalkwayY, C.SewerWater:Lerp(C.PourWater, 0.4))
@@ -912,9 +942,9 @@ local function buildSewer(parent: Instance): Model
 		local x, side = spot[1], spot[2]
 		local z = CZ + side * (S.HalfWidth - 4)
 		local col = if i % 2 == 0 then C.BarrelBlue else C.BarrelRust
-		local b = Build.UprightCylinder("Barrel", Vector3.new(x, S.WalkwayY + 3, z), 2.4, 6, col, extras, Enum.Material.CorrodedMetal)
+		local b = Build.UprightCylinder("Barrel", Vector3.new(x, S.WalkwayY + 3, z - side * 1.2), 2.4, 6, col, extras, Enum.Material.CorrodedMetal)
 		b.CanCollide = true
-		Build.UprightCylinder("BarrelBand", Vector3.new(x, S.WalkwayY + 4.2, z), 2.5, 0.8, C.BarrelBand, extras, Enum.Material.Metal)
+		Build.UprightCylinder("BarrelBand", Vector3.new(x, S.WalkwayY + 4.2, z - side * 1.2), 2.5, 0.8, C.BarrelBand, extras, Enum.Material.Metal)
 	end
 
 	-- Dark old brick everywhere, rusty painted pipes (plain materials: the

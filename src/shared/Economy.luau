@@ -24,14 +24,17 @@ export type UpgradeDef = {
 	PerLevel: number, -- the effect of one level (see Economy.Stats)
 	Icon: string, -- emoji shown on the button
 }
+-- First levels are cheap on purpose: your very first bag of water (about
+-- 40 coins) buys an upgrade, so the first minutes have no dead time. The
+-- growth is steeper so the top levels cost about what they used to.
 Economy.Upgrades = {
-	{ Id = "Power", Name = "Plunge Power", Description = "+15% drain from every plunge", BaseCost = 150, Growth = 1.45, MaxLevel = 25, PerLevel = 0.15, Icon = "\u{1F4AA}" },
-	{ Id = "Speed", Name = "Plunge Speed", Description = "Plunge 3% faster", BaseCost = 400, Growth = 1.9, MaxLevel = 10, PerLevel = 0.03, Icon = "\u{26A1}" },
-	{ Id = "Coins", Name = "Bigger Scoops", Description = "+10% water from every plunge", BaseCost = 200, Growth = 1.45, MaxLevel = 25, PerLevel = 0.1, Icon = "\u{1FAA3}" },
+	{ Id = "Power", Name = "Plunge Power", Description = "+15% drain from every plunge", BaseCost = 40, Growth = 1.53, MaxLevel = 25, PerLevel = 0.15, Icon = "\u{1F4AA}" },
+	{ Id = "Speed", Name = "Plunge Speed", Description = "Plunge 3% faster", BaseCost = 120, Growth = 2.17, MaxLevel = 10, PerLevel = 0.03, Icon = "\u{26A1}" },
+	{ Id = "Coins", Name = "Bigger Scoops", Description = "+10% water from every plunge", BaseCost = 50, Growth = 1.54, MaxLevel = 25, PerLevel = 0.1, Icon = "\u{1FAA3}" },
 	{ Id = "Luck", Name = "Lucky Hands", Description = "+10% chance to dredge up finds", BaseCost = 1000, Growth = 1.8, MaxLevel = 10, PerLevel = 0.1, Icon = "\u{1F340}" },
 	-- The main early buy (like the bucket/jug upgrades in drain-and-sell
 	-- games): each level carries 45% more water, so fewer trips to sell.
-	{ Id = "Bag", Name = "Bigger Bag", Description = "Carry 45% more water", BaseCost = 100, Growth = 1.75, MaxLevel = 20, PerLevel = 0.45, Icon = "\u{1F392}" },
+	{ Id = "Bag", Name = "Bigger Bag", Description = "Carry 45% more water", BaseCost = 30, Growth = 1.86, MaxLevel = 20, PerLevel = 0.45, Icon = "\u{1F392}" },
 } :: { UpgradeDef }
 
 function Economy.GetUpgrade(id: string): UpgradeDef?

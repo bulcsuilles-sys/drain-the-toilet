@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Shop = require(ReplicatedStorage.Shared.Shop)
 local Kit = require(script.Parent.Kit)
@@ -56,6 +57,58 @@ local function updateBag()
 	bagFill.BackgroundColor3 = if full then K.Red else Color3.fromRGB(60, 170, 255)
 end
 
+-- "Next goal": always show the nearest new thing to buy (a plunger,
+-- gear or an upgrade) and how close you are, so there is always something
+-- to aim for.
+local goalLabel: TextLabel
+local goalFill: Frame
+local function nextGoal(p: any): (string?, number)
+	local best: string?, bestCost = nil, math.huge
+	local nextPlunger, nextOrder = nil, math.huge
+	for id, def in Config.Plungers do
+		if def.Cost > 0 and not p.Plungers[id] and def.Order < nextOrder then
+			nextPlunger, nextOrder = id, def.Order
+		end
+	end
+	if nextPlunger then
+		local def = Config.Plungers[nextPlunger]
+		best, bestCost = def.DisplayName, def.Cost
+	end
+	for _, def in Economy.Gear do
+		if not p.Gear[def.Id] and def.Cost < bestCost then
+			best, bestCost = `{def.Icon} {def.Name}`, def.Cost
+		end
+	end
+	-- An upgrade is the goal only when nothing new is close.
+	if bestCost > (p.Coins or 0) * 4 then
+		for _, def in Economy.Upgrades do
+			local cost = Economy.UpgradeCost(def.Id, p.Upgrades[def.Id] or 0)
+			if cost and cost < bestCost then
+				best, bestCost = `{def.Icon} {def.Name}`, cost
+			end
+		end
+	end
+	return best, bestCost
+end
+
+local function updateGoal()
+	local p = Profile.Get()
+	if not p or not goalLabel then
+		return
+	end
+	local name, cost = nextGoal(p)
+	if not name then
+		goalLabel.Text = "\u{1F3AF} Everything bought!"
+		goalFill.Size = UDim2.fromScale(1, 1)
+		return
+	end
+	local coins = p.Coins or 0
+	local ready = coins >= cost
+	goalLabel.Text = if ready then `\u{1F3AF} {name}: buy it now!` else `\u{1F3AF} {name}  {Economy.Short(coins)}/{Economy.Short(cost)}`
+	goalFill.Size = UDim2.fromScale(math.clamp(coins / math.max(cost, 1), 0, 1), 1)
+	goalFill.BackgroundColor3 = if ready then K.Good else K.Gold
+end
+
 local function refresh()
 	local p = Profile.Get()
 	if not p then
@@ -76,6 +129,7 @@ local function refresh()
 		b.BackgroundColor3 = if count > 0 then K.Red else K.Robux
 	end
 	updateBag()
+	updateGoal()
 end
 
 local function updateTimers()
@@ -188,6 +242,37 @@ function BoostBar.Start(gui: ScreenGui, profile: any, menus: any)
 	local hint = Kit.Label(bagPanel, "Sell water at a \u{1F4B0} Sell Station", 12, K.Sub, Enum.Font.GothamBold)
 	hint.Size = UDim2.new(1, 0, 0, 16)
 	hint.Position = UDim2.new(0, 0, 1, 2)
+
+	-- Next goal, under the bag. Tap it to open the shop.
+	local goal = Kit.Frame(gui, K.Panel, 14)
+	goal.Size = UDim2.fromOffset(210, 30)
+	goal.AnchorPoint = Vector2.new(0, 0.5)
+	goal.Position = UDim2.new(0, 16, 0.5, 196)
+	goal.BackgroundTransparency = 0.12
+	Kit.Stroke(goal, 2.5, K.Stroke, true)
+	local goalClip = Kit.Frame(goal, Color3.new(0, 0, 0), 11)
+	goalClip.BackgroundTransparency = 1
+	goalClip.Size = UDim2.new(1, -6, 1, -6)
+	goalClip.Position = UDim2.fromOffset(3, 3)
+	goalClip.ClipsDescendants = true
+	goalFill = Kit.Frame(goalClip, K.Gold, 11)
+	goalFill.Size = UDim2.fromScale(0, 1)
+	goalFill.BackgroundTransparency = 0.45
+	goalLabel = Kit.Label(goal, "", 14)
+	goalLabel.Size = UDim2.new(1, -16, 1, 0)
+	goalLabel.Position = UDim2.fromOffset(10, 0)
+	goalLabel.TextXAlignment = Enum.TextXAlignment.Left
+	goalLabel.TextScaled = true
+	goalLabel.ZIndex = 2
+	local goalButton = Instance.new("TextButton")
+	goalButton.BackgroundTransparency = 1
+	goalButton.Text = ""
+	goalButton.Size = UDim2.fromScale(1, 1)
+	goalButton.ZIndex = 3
+	goalButton.Parent = goal
+	goalButton.Activated:Connect(function()
+		Menus.Open("Shop")
+	end)
 	player:GetAttributeChangedSignal("BagWater"):Connect(updateBag)
 	HUD.BumpBag = function()
 		bagScale.Scale = 1.08
