@@ -263,9 +263,9 @@ local function drawFeatured(p: any)
 		old:Destroy()
 	end
 	shine.Parent = hero
-	local crown = Kit.Label(hero, "\u{1F451}", 80, nil, Enum.Font.GothamBold)
-	crown.Size = UDim2.fromOffset(130, 130)
+	local crown = Kit.Icon(hero, Icons.Get("VIP"), "\u{1F451}", 130)
 	crown.Position = UDim2.fromOffset(10, 20)
+	crown.ZIndex = 4
 	local title = Kit.Label(hero, "BECOME A VIP", 34, K.Gold)
 	title.Size = UDim2.new(1, -330, 0, 40)
 	title.Position = UDim2.fromOffset(140, 12)
