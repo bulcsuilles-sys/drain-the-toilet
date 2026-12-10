@@ -18,6 +18,29 @@
           "$path": "src/client"
         }
       }
+    },
+    "MaterialService": {
+      "$className": "MaterialService",
+      "DTT_CaveRockHD": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Rock",
+          "StudsPerTile": 24,
+          "MaterialPattern": "Organic",
+          "ColorMap": "rbxassetid://122910834505310",
+          "NormalMap": "rbxassetid://135256985409929"
+        }
+      },
+      "DTT_VaultStoneHD": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Sandstone",
+          "StudsPerTile": 16,
+          "MaterialPattern": "Regular",
+          "ColorMap": "rbxassetid://112303314138487",
+          "NormalMap": "rbxassetid://95600331923543"
+        }
+      }
     }
   }
 }
