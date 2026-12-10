@@ -604,35 +604,128 @@ local function drawDaily(p: any)
 	local streak = p.Daily.Streak
 	local nextDay = if p.Daily.Day == today() - 1 then streak % #Economy.DailyCoins + 1 elseif available then 1 else streak
 	local scale = Economy.StageScale(maxStage(p)) * (if p.Passes.VIP then Economy.VIPDailyMultiplier else 1)
-	local row = Instance.new("Frame")
-	row.BackgroundTransparency = 1
-	row.Size = UDim2.new(1, -16, 0, 116)
-	row.LayoutOrder = 1
-	row.Parent = content
-	local rl = Kit.List(row, 8, true)
-	rl.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	for day, coins in Economy.DailyCoins do
-		local claimed = (not available and day <= streak) or (available and day < nextDay)
-		local f = card(if day == nextDay and available then K.Gold else K.Blue, day)
-		f.Parent = row
-		f.Size = UDim2.fromOffset(86, 110)
-		local d = Kit.Label(f, `DAY {day}`, 16)
-		d.Position = UDim2.fromOffset(0, 8)
-		local icon = Kit.Label(f, if claimed then "\u{2705}" elseif day == Economy.DailyBoostDay then "\u{1F340}" else "\u{1F4B0}", 28, nil, Enum.Font.GothamBold)
-		icon.Position = UDim2.fromOffset(0, 34)
-		local c = Kit.Label(f, short(coins * scale), 16, K.Gold)
-		c.Position = UDim2.fromOffset(0, 76)
+	local motion = not Comfort.ReducedMotion()
+	local chestImage = Icons.UI.DailyChest or ""
+
+	-- The hero banner: a big treasure chest, today's prize and the claim button.
+	local hero = card(K.Gold, 1)
+	hero.Size = UDim2.new(1, -24, 0, 176)
+	hero.BackgroundColor3 = Color3.new(1, 1, 1)
+	local hg = hero:FindFirstChildOfClass("UIGradient") :: UIGradient
+	hg.Rotation = 15
+	hg.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 190, 60)),
+		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(230, 110, 40)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(120, 50, 120)),
+	})
+	-- Sun rays behind the chest.
+	local rays = Kit.Label(hero, "\u{2728}", 30)
+	rays.Size = UDim2.fromOffset(40, 40)
+	rays.Position = UDim2.fromOffset(150, 10)
+	local chest = Kit.Icon(hero, chestImage, "\u{1F4B0}", 168)
+	chest.AnchorPoint = Vector2.new(0, 0.5)
+	chest.Position = UDim2.new(0, 6, 0.5, 0)
+	chest.ZIndex = 3
+	if available and motion then
+		TweenService:Create(chest, TweenInfo.new(0.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Position = UDim2.new(0, 6, 0.5, -8), Rotation = 4 }):Play()
 	end
-	local b = Kit.Button(content, if available then "CLAIM DAILY REWARD!" else "Come back tomorrow!", if available then K.Good else K.Grey, UDim2.fromOffset(340, 56), function()
+	local title = Kit.Label(hero, "DAILY REWARDS", 34, K.Text)
+	title.Size = UDim2.new(1, -200, 0, 40)
+	title.Position = UDim2.fromOffset(186, 12)
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.TextScaled = true
+	local prize = Economy.DailyCoins[nextDay] * scale
+	local sub = Kit.Label(hero, if available
+		then `Day {nextDay} is ready: +{short(prize)} coins{if nextDay == Economy.DailyBoostDay then " + Lucky boost" else ""}!`
+		else "Today's reward is claimed. Come back tomorrow!", 18, K.Text, Enum.Font.GothamBold)
+	sub.Size = UDim2.new(1, -200, 0, 26)
+	sub.Position = UDim2.fromOffset(186, 54)
+	sub.TextXAlignment = Enum.TextXAlignment.Left
+	sub.TextScaled = true
+	local b = Kit.Button(hero, if available then "\u{1F381} CLAIM!" else "\u{23F0} Tomorrow", if available then K.Good else K.Grey, UDim2.fromOffset(250, 58), function()
 		if Profile.Action("ClaimDaily") then
 			Menus.Refresh()
 		end
 	end)
-	b.LayoutOrder = 50
-	b.TextSize = 24
-	local note = Kit.Label(content, "7-day streak: day 7 gives a free Lucky Discovery boost. VIPs get +50%.", 14, K.Sub, Enum.Font.GothamBold)
+	b.Position = UDim2.fromOffset(186, 92)
+	b.TextSize = 26
+	if not available then
+		b.AutoButtonColor = false
+	elseif motion then
+		local s = Instance.new("UIScale")
+		s.Parent = b
+		TweenService:Create(s, TweenInfo.new(0.55, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Scale = 1.07 }):Play()
+	end
+	local streakBox = Kit.Frame(hero, K.CardDark, 12)
+	streakBox.Size = UDim2.fromOffset(130, 58)
+	streakBox.Position = UDim2.fromOffset(450, 92)
+	Kit.Stroke(streakBox, 2, K.Stroke, true)
+	local sl = Kit.Label(streakBox, "\u{1F525} STREAK", 14, K.Sub)
+	sl.Size = UDim2.new(1, 0, 0, 20)
+	sl.Position = UDim2.fromOffset(0, 6)
+	local sv = Kit.Label(streakBox, `{if available then nextDay - 1 else streak} / {#Economy.DailyCoins}`, 24, K.Gold)
+	sv.Size = UDim2.new(1, 0, 0, 28)
+	sv.Position = UDim2.fromOffset(0, 26)
+
+	-- The week: claimed days ticked, today glowing, day 7 the golden prize.
+	local row = Instance.new("Frame")
+	row.BackgroundTransparency = 1
+	row.Size = UDim2.new(1, -16, 0, 128)
+	row.LayoutOrder = 2
+	row.Parent = content
+	local rl = Kit.List(row, 7, true)
+	rl.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	rl.VerticalAlignment = Enum.VerticalAlignment.Center
+	for day, coins in Economy.DailyCoins do
+		local claimed = (not available and day <= streak) or (available and day < nextDay)
+		local isToday = available and day == nextDay
+		local big = day == Economy.DailyBoostDay
+		local f = card(if big then K.Gold elseif isToday then K.Good else K.Blue, day)
+		f.Parent = row
+		f.Size = UDim2.fromOffset(if big then 104 else 78, if big then 124 else 112)
+		if big then
+			f.BackgroundColor3 = Color3.new(1, 1, 1)
+			local g = f:FindFirstChildOfClass("UIGradient") :: UIGradient
+			g.Color = ColorSequence.new(Color3.fromRGB(255, 215, 80), Color3.fromRGB(200, 110, 30))
+		end
+		local d = Kit.Label(f, `DAY {day}`, 15)
+		d.Size = UDim2.new(1, 0, 0, 20)
+		d.Position = UDim2.fromOffset(0, 6)
+		local iconSize = if big then 62 else 44
+		local icon: GuiObject
+		if big and chestImage ~= "" then
+			icon = Kit.Icon(f, chestImage, "\u{1F340}", iconSize)
+		elseif day >= 5 then
+			icon = Kit.Label(f, "\u{1F4B0}", 34, nil, Enum.Font.GothamBold)
+			icon.Size = UDim2.fromOffset(iconSize, iconSize)
+		else
+			-- The coin icon, a bit bigger each day.
+			icon = Kit.Icon(f, Icons.UI.Coin or "", "\u{1F4B0}", 28 + day * 4)
+		end
+		icon.AnchorPoint = Vector2.new(0.5, 0)
+		icon.Position = UDim2.new(0.5, 0, 0, 26)
+		local c = Kit.Label(f, short(coins * scale), 16, if big then K.Text else K.Gold)
+		c.Size = UDim2.new(1, 0, 0, 20)
+		c.Position = UDim2.new(0, 0, 1, -26)
+		if claimed then
+			f.BackgroundTransparency = 0.35
+			local shade = Kit.Frame(f, Color3.new(0, 0, 0), 14)
+			shade.BackgroundTransparency = 0.45
+			shade.Size = UDim2.fromScale(1, 1)
+			shade.ZIndex = 5
+			local tick = Kit.Label(shade, "\u{2714}", 40, K.Good)
+			tick.Size = UDim2.fromScale(1, 1)
+			tick.ZIndex = 6
+		elseif isToday then
+			local glow = Kit.Stroke(f, 4, K.Good)
+			if motion then
+				TweenService:Create(glow, TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Transparency = 0.7 }):Play()
+			end
+		end
+	end
+	local note = Kit.Label(content, "Claim every day to keep your streak. Day 7 gives a free Lucky Discovery boost. VIPs get +50%.", 14, K.Sub, Enum.Font.GothamBold)
 	note.LayoutOrder = 51
-	note.Size = UDim2.fromOffset(600, 40)
+	note.Size = UDim2.fromOffset(620, 30)
 end
 
 ---------------------------------------------------------------------------
