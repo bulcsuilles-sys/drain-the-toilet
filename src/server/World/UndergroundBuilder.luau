@@ -980,7 +980,9 @@ function UndergroundBuilder.Build(): Model
 	buildShaft(root)
 	local sewer = buildSewer(root)
 	if sewer then
-		Dress.ApplyArea(sewer, "Sewer")
+		-- The sewer marks its bricks NoDress (so the general pass keeps
+		-- them brick); the sewer's own brick texture still goes on.
+		Dress.ApplyArea(sewer, "Sewer", true)
 	end
 	DeepBuilder.Build(root)
 	Dress.Apply(root)

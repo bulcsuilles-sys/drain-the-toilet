@@ -75,14 +75,14 @@ end
 -- Style.AreaVariants (by plain material). Parts marked NoDress, see-through
 -- parts and small trim are left alone. Call it before the level marks its
 -- parts NoDress for the general pass. Returns how many parts it dressed.
-function Dress.ApplyArea(root: Instance, area: string): number
+function Dress.ApplyArea(root: Instance, area: string, includeNoDress: boolean?): number
 	local map = Style.AreaVariants[area]
 	if not map then
 		return 0
 	end
 	local count = 0
 	for _, part in root:GetDescendants() do
-		if not part:IsA("BasePart") or part:IsA("TrussPart") or part.Transparency > 0.3 or part:GetAttribute("NoDress") then
+		if not part:IsA("BasePart") or part:IsA("TrussPart") or part.Transparency > 0.3 or (part:GetAttribute("NoDress") and not includeNoDress) then
 			continue
 		end
 		local key = map[part.Material]
