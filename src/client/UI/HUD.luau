@@ -28,6 +28,7 @@ local Plunger: any
 
 local gui: ScreenGui
 local barFill: Frame
+local animClock = 0
 local percentLabel: TextLabel
 local titleLabel: TextLabel
 local subLabel: TextLabel
@@ -153,8 +154,35 @@ local function build()
 	barBack.BackgroundColor3 = UI.BarBack
 	barBack.ClipsDescendants = true
 	barBack.Parent = card
-	corner(barBack, 16)
-	stroke(barBack, 2.5, UI.PanelStroke, Enum.ApplyStrokeMode.Border)
+	local pipe = Style.ProgressFrame
+	if pipe.Id ~= "" then
+		-- A glass water pipe with metal end caps; the water fills the tube.
+		local h = 50
+		local s = h / pipe.Native.Y
+		local frame = Instance.new("ImageLabel")
+		frame.Name = "PipeFrame"
+		frame.BackgroundTransparency = 1
+		frame.Image = pipe.Id
+		frame.ScaleType = Enum.ScaleType.Slice
+		frame.SliceCenter = Rect.new(pipe.Interior.Min.X + 20, 0, pipe.Interior.Max.X - 20, pipe.Native.Y)
+		frame.SliceScale = s
+		frame.Size = UDim2.new(1, -12, 0, h)
+		frame.Position = UDim2.fromOffset(6, 38)
+		frame.ZIndex = 4
+		frame.Parent = card
+		local left, top = pipe.Interior.Min.X * s, pipe.Interior.Min.Y * s
+		local right, bottom = (pipe.Native.X - pipe.Interior.Max.X) * s, (pipe.Native.Y - pipe.Interior.Max.Y) * s
+		-- The water sits under the glass (a sibling drawn first, not a child).
+		barBack.ZIndex = 1
+		barBack.Position = UDim2.fromOffset(6 + left - 4, 38 + top)
+		barBack.Size = UDim2.new(1, -12 - (left + right) + 8, 0, h - (top + bottom))
+		barBack.BackgroundColor3 = Color3.fromRGB(14, 34, 60)
+		barBack.BackgroundTransparency = 0.25
+		corner(barBack, 6)
+	else
+		corner(barBack, 16)
+		stroke(barBack, 2.5, UI.PanelStroke, Enum.ApplyStrokeMode.Border)
+	end
 
 	barFill = Instance.new("Frame")
 	barFill.Size = UDim2.fromScale(0, 1)
@@ -164,6 +192,7 @@ local function build()
 	local fillGradient = Instance.new("UIGradient")
 	fillGradient.Color = ColorSequence.new(UI.BarFillB, UI.BarFillA)
 	fillGradient.Parent = barFill
+	fillGradient.Rotation = 0
 	local shine = Instance.new("Frame")
 	shine.Size = UDim2.new(1, -12, 0.32, 0)
 	shine.Position = UDim2.new(0, 6, 0, 4)
@@ -171,6 +200,40 @@ local function build()
 	shine.BackgroundTransparency = 0.6
 	shine.Parent = barFill
 	corner(shine, 6)
+	-- Moving water: a glint sliding along, a bright frothy front edge and
+	-- a few bubbles rising through it (animated in update()).
+	local glint = Instance.new("Frame")
+	glint.Name = "Glint"
+	glint.Size = UDim2.fromScale(0.18, 1)
+	glint.BackgroundColor3 = Color3.new(1, 1, 1)
+	glint.BorderSizePixel = 0
+	glint.Parent = barFill
+	local gg = Instance.new("UIGradient")
+	gg.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.55), NumberSequenceKeypoint.new(1, 1) })
+	gg.Rotation = 20
+	gg.Parent = glint
+	local front = Instance.new("Frame")
+	front.Name = "Front"
+	front.Size = UDim2.new(0, 8, 1, 0)
+	front.AnchorPoint = Vector2.new(1, 0)
+	front.Position = UDim2.fromScale(1, 0)
+	front.BackgroundColor3 = Color3.fromRGB(220, 250, 255)
+	front.BorderSizePixel = 0
+	front.Parent = barFill
+	local fg = Instance.new("UIGradient")
+	fg.Transparency = NumberSequence.new(1, 0.15)
+	fg.Parent = front
+	for i = 1, 6 do
+		local bubble = Instance.new("Frame")
+		bubble.Name = "Bubble"
+		bubble:SetAttribute("Seed", i)
+		bubble.Size = UDim2.fromOffset(4 + i % 3 * 2, 4 + i % 3 * 2)
+		bubble.AnchorPoint = Vector2.new(0.5, 0.5)
+		bubble.BackgroundColor3 = Color3.new(1, 1, 1)
+		bubble.BackgroundTransparency = 0.45
+		bubble.Parent = barFill
+		corner(bubble, 8)
+	end
 
 	-- A marker for every clog chunk.
 	local step = Config.Drain.MilestoneEvery
@@ -353,6 +416,19 @@ local function update(dt: number)
 	end
 	shownProgress += (progress - shownProgress) * (1 - math.exp(-8 * dt))
 	barFill.Size = UDim2.fromScale(shownProgress, 1)
+	animClock += dt
+	local glint = barFill:FindFirstChild("Glint") :: Frame?
+	if glint then
+		glint.Position = UDim2.fromScale((animClock * 0.35) % 1.4 - 0.2, 0)
+	end
+	for _, b in barFill:GetChildren() do
+		local seed = b:GetAttribute("Seed") :: number?
+		if seed then
+			local t = (animClock * (0.45 + seed * 0.07) + seed * 0.37) % 1
+			b.Position = UDim2.fromScale((seed * 0.161 + animClock * 0.02) % 1, 1 - t)
+			b.BackgroundTransparency = 0.35 + 0.6 * t
+		end
+	end
 	-- One decimal while it is small, so every plunge visibly moves it.
 	local pct = shownProgress * 100
 	percentLabel.Text = if pct < 10 and pct > 0 then string.format("%.1f%%", math.floor(pct * 10) / 10) else `{math.floor(pct + 0.5)}%`

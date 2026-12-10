@@ -356,7 +356,7 @@ Style.PackVariants.CaveBasalt = packVariant("DTT_CaveBasalt", Enum.Material.Slat
 -- Level 4: detailed wet cave rock (made for this game) on the natural rock
 -- walls, boulders, ceiling and floor. Neutral grey, so the parts' colours
 -- tint it. Empty ids = keep the plain Rock material.
-Style.PackVariants.CaveRockHD = { Name = "DTT_CaveRockHD", Base = Enum.Material.Rock, StudsPerTile = 24, Pattern = Enum.MaterialPattern.Organic, Color = "", Normal = "", Roughness = "", Metalness = "" }
+Style.PackVariants.CaveRockHD = { Name = "DTT_CaveRockHD", Base = Enum.Material.Rock, StudsPerTile = 24, Pattern = Enum.MaterialPattern.Organic, Color = "rbxassetid://123450472110301", Normal = "rbxassetid://89648878851589", Roughness = "", Metalness = "" }
 -- Level 6: a mosaic floor for the royal vault.
 Style.PackVariants.VaultMosaic = packVariant("DTT_VaultMosaic", Enum.Material.Marble, 10, Enum.MaterialPattern.Regular, "95847551673801", "107585023879834", "106338385813129")
 
@@ -384,6 +384,15 @@ Style.NamedVariants = {
 	Bathroom = { Tiles = "BathTiles", TileTrim = "BathTiles" },
 	Bottom = { Floor = "VaultMosaic", Carpet = "" },
 } :: { [string]: { [string]: string } }
+
+-- The progress bar's glass pipe (HUD). Interior = the see-through part of
+-- the picture, in its own pixels; the water is drawn inside it. Empty Id =
+-- the plain rounded bar.
+Style.ProgressFrame = {
+	Id = "",
+	Native = Vector2.new(1551, 251),
+	Interior = Rect.new(214, 67, 1374, 192),
+}
 
 -- UI palette
 Style.UI = {
