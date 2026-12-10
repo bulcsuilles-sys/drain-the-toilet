@@ -41,7 +41,7 @@ local DC = DrainMath.DeepCenter
 local CX, CZ = DC.X, DC.Z
 local SHAFT_R = U.ShaftRadius
 
-local ROCK = Enum.Material.Slate
+local ROCK = Enum.Material.Rock -- natural cave rock (the masonry-looking slate texture read as a castle)
 local STONE = Enum.Material.Sandstone -- The Bottom's warm vault stone
 
 local function folder(name: string, parent: Instance): Model

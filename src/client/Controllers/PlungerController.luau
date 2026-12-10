@@ -190,7 +190,7 @@ local function bodyPose(_: number, dt: number)
 	local function joint(part: string, name: string): Motor6D?
 		local p = character:FindFirstChild(part)
 		local m = p and p:FindFirstChild(name)
-		return if m and m:IsA("Motor6D") then m else nil
+		return if m and (m:IsA("Motor6D") or m:IsA("AnimationConstraint")) then m :: any else nil
 	end
 	local function apply(m: Motor6D?, cf: CFrame)
 		if m then

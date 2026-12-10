@@ -44,7 +44,7 @@ local function findRig(character: Model)
 	local function motor(partName: string, jointName: string): Motor6D?
 		local part = character:FindFirstChild(partName)
 		local m = part and part:FindFirstChild(jointName)
-		return if m and m:IsA("Motor6D") then m else nil
+		return if m and (m:IsA("Motor6D") or m:IsA("AnimationConstraint")) then m :: any else nil
 	end
 	local function add(list: { Joint }, m: Motor6D?, side: number)
 		if m then
@@ -122,7 +122,7 @@ local function stepR15(w: number, mv: number)
 	end
 	for _, sh in rig.Shoulders do
 		local s = math.sin(t * 2.6)
-		local tread = CFrame.Angles(0.35, sh.Side * 0.35 * s, -sh.Side * 1.15)
+		local tread = CFrame.Angles(0.35, sh.Side * 0.35 * s, -sh.Side * 0.8)
 		local pull = math.sin(t * 2.5)
 		local stroke = CFrame.Angles(1.3 + 0.35 * pull, sh.Side * 0.5 * pull, -sh.Side * 0.4)
 		pose(sh.M, tread:Lerp(stroke, mv), w)
@@ -151,8 +151,17 @@ local function step(_: number, dt: number)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if not root or not humanoid or #rig.Hips == 0 then
+	if not root or not humanoid then
 		return
+	end
+	-- The avatar's look loads after spawning and swaps the limbs (and
+	-- their joints), so look the joints up again when they go stale.
+	local first = rig.Hips[1]
+	if not first or not first.M:IsDescendantOf(character :: Model) then
+		findRig(character :: Model)
+		if #rig.Hips == 0 then
+			return
+		end
 	end
 	local target = if inWater(root) and humanoid.Health > 0 then 1 else 0
 	weight += (target - weight) * (1 - math.exp(-6 * dt))
