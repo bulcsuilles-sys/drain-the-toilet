@@ -45,7 +45,13 @@ if Config.Debug.RemoveDefaultBaseplate then
 end
 
 -- The deep levels go far below the default -500 "parts fall out of the
--- world" height. Scripts can't change it, so it's saved in the place.
+-- world" height (a fresh Baseplate kills you in Deep Drainage). Lower it
+-- at startup; if the engine refuses, it must be saved in the place.
+if workspace.FallenPartsDestroyHeight > Config.World.VoidY - 50 then
+	pcall(function()
+		workspace.FallenPartsDestroyHeight = -1500
+	end)
+end
 if workspace.FallenPartsDestroyHeight > Config.World.VoidY - 50 then
 	warn(`[{Config.GameName}] Workspace.FallenPartsDestroyHeight is {workspace.FallenPartsDestroyHeight}. Set it to -1500 in Studio (select Workspace, Properties), or players die in the deepest levels.`)
 end
