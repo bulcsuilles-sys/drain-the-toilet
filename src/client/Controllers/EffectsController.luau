@@ -58,10 +58,10 @@ function EffectsController.PlaySound(name: string, position: Vector3?, pitchJitt
 		sound.RollOffMinDistance = 20
 		sound.RollOffMaxDistance = 400
 		sound.Parent = holder
-		Debris:AddItem(holder, 6)
+		Debris:AddItem(holder, 30)
 	else
 		sound.Parent = SoundService
-		Debris:AddItem(sound, 6)
+		Debris:AddItem(sound, 30)
 	end
 	sound:Play()
 end
@@ -314,6 +314,7 @@ function EffectsController.LocalPlunge(position: Vector3)
 	local combo = Juice.ComboHit()
 	local heat = math.min(combo, 40) / 40
 	EffectsController.PlaySound("Plunge", nil, 0.1, 1 + heat * 0.35)
+	EffectsController.PlaySound("PlungePop", nil, 0.15, 1 + heat * 0.25)
 	EffectsController.Splash(position, 1 + heat * 0.6)
 	task.spawn(EffectsController.CameraPunch, 1.6 + heat * 1.4)
 

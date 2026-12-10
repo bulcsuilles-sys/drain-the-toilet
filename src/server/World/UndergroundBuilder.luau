@@ -778,6 +778,11 @@ local function buildSewer(parent: Instance): Model
 		local side = S.ChannelHalfWidth - half
 		bed(x0, x1, CZ + half + side / 2, side)
 		bed(x0, x1, CZ - half - side / 2, side)
+		-- The hole is square but the pipe under it is round: fill the four
+		-- corners with a ring of channel bed (its top a hair below the bed,
+		-- so the two never flicker) and cap the joint with a metal collar.
+		Build.Annulus("DrainCorners", CFrame.new(S.DrainX, S.FloorY - 2.1, CZ), half, half * 1.45, 4, 28, C.ChannelBed, floor, Enum.Material.Slate)
+		Build.Torus("DrainCollar", Vector3.new(S.DrainX, S.FloorY + 0.15, CZ), half + 1.2, 1.6, 32, C.Rail:Lerp(C.Bolt, 0.4), floor, Enum.Material.Metal)
 		Build.SquareGrate("SewerGrate", Vector3.new(S.DrainX, S.FloorY + 0.9, CZ), half, C.Rail:Lerp(C.Bolt, 0.4), floor)
 		-- Below the long pipe, between two pilasters (240 and 304).
 		local signP = Vector3.new(S.DrainX - 28, S.WalkwayY + 4, CZ + S.HalfWidth - 0.6)

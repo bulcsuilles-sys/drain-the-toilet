@@ -46,6 +46,7 @@ if state:GetAttribute("Mode") == "Hub" then
 	DevPanel.Start(HUD.GetGui())
 	Hub.Start(HUD.GetGui())
 	task.spawn(Cosmetics.Start)
+	task.delay(1.5, Effects.PlaySound, "Login")
 	print(`[{Config.GameName}] Hub ready. Pick a flush pipe!`)
 	return
 end
@@ -72,4 +73,7 @@ task.spawn(Hazards.Start)
 task.spawn(Cosmetics.Start)
 Hub.Start(HUD.GetGui())
 
+if state:GetAttribute("Mode") == "Studio" then
+	task.delay(1.5, Effects.PlaySound, "Login")
+end
 print(`[{Config.GameName}] Client ready. Go plunge!`)

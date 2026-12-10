@@ -30,6 +30,10 @@ local function ensure(def: Style.VariantDef): boolean
 		ready[def.Name] = true
 		return true
 	end
+	if def.Color == "" then
+		ready[def.Name] = false -- no texture yet: keep the plain material
+		return false
+	end
 	local ok = pcall(function()
 		local variant = Instance.new("MaterialVariant")
 		variant.Name = def.Name

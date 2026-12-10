@@ -351,13 +351,15 @@ Config.Plunge = {
 -- whenever you have better ones.
 export type SoundDef = { Id: string, Volume: number, Speed: number }
 Config.Sounds = {
-	Plunge = { Id = "rbxasset://sounds/impact_water.mp3", Volume = 0.55, Speed = 1.35 },
-	PlungeOther = { Id = "rbxasset://sounds/impact_water.mp3", Volume = 0.3, Speed = 1.25 },
-	Coin = { Id = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.25, Speed = 1.8 },
-	Milestone = { Id = "rbxasset://sounds/action_swim.mp3", Volume = 0.9, Speed = 0.45 },
+	-- Plunge = a wet slap into the water plus the rubber cup's suction pop.
+	Plunge = { Id = "rbxassetid://9125703162", Volume = 0.6, Speed = 1.1 },
+	PlungePop = { Id = "rbxassetid://9119210557", Volume = 0.35, Speed = 1.2 },
+	PlungeOther = { Id = "rbxassetid://9125702803", Volume = 0.3, Speed = 1.05 },
+	Coin = { Id = "rbxassetid://130378474223829", Volume = 0.35, Speed = 1 },
+	Milestone = { Id = "rbxassetid://86074928120719", Volume = 0.8, Speed = 0.9 },
 	MilestoneWhoosh = { Id = "rbxasset://sounds/swoosh.wav", Volume = 0.6, Speed = 0.6 },
-	Splash = { Id = "rbxasset://sounds/impact_water.mp3", Volume = 0.6, Speed = 0.9 },
-	NotInWater = { Id = "rbxasset://sounds/button.wav", Volume = 0.35, Speed = 0.8 },
+	Splash = { Id = "rbxassetid://9119481909", Volume = 0.6, Speed = 1 },
+	NotInWater = { Id = "rbxassetid://91501650514390", Volume = 0.2, Speed = 1 },
 	GateBurst = { Id = "rbxassetid://9120256999", Volume = 1, Speed = 0.6 },
 	Rush = { Id = "rbxassetid://9113370956", Volume = 1, Speed = 0.9 },
 	Treasure = { Id = "rbxasset://sounds/victory.wav", Volume = 0.6, Speed = 1 },
@@ -365,6 +367,9 @@ Config.Sounds = {
 	Flush = { Id = "rbxassetid://9120106611", Volume = 0.9, Speed = 0.85 },
 	Gurgle = { Id = "rbxassetid://9113370956", Volume = 1, Speed = 0.8 },
 	MetalCrash = { Id = "rbxassetid://9120256999", Volume = 1, Speed = 0.7 },
+	-- Voice greeting when you join the game (hub, or Studio). Not played
+	-- again when a flush pipe takes you to your game.
+	Login = { Id = "", Volume = 1, Speed = 1 },
 } :: { [string]: SoundDef }
 
 -- Looping background sounds underground. They fade in as the camera goes

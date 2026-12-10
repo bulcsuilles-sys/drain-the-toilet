@@ -353,6 +353,10 @@ Style.PackVariants.BathTiles = packVariant("DTT_BathTiles", Enum.Material.Marble
 Style.PackVariants.SewerBrickGrey = packVariant("DTT_SewerBrickGrey", Enum.Material.Brick, 8, Enum.MaterialPattern.Regular, "74526716940674", "125561556366413", "105061918694219")
 -- Level 4: rough dark basalt for the cave rock.
 Style.PackVariants.CaveBasalt = packVariant("DTT_CaveBasalt", Enum.Material.Slate, 18, Enum.MaterialPattern.Organic, "74111190282507", "140575298503533", "112836813037934")
+-- Level 4: detailed wet cave rock (made for this game) on the natural rock
+-- walls, boulders, ceiling and floor. Neutral grey, so the parts' colours
+-- tint it. Empty ids = keep the plain Rock material.
+Style.PackVariants.CaveRockHD = { Name = "DTT_CaveRockHD", Base = Enum.Material.Rock, StudsPerTile = 24, Pattern = Enum.MaterialPattern.Organic, Color = "", Normal = "", Roughness = "", Metalness = "" }
 -- Level 6: a mosaic floor for the royal vault.
 Style.PackVariants.VaultMosaic = packVariant("DTT_VaultMosaic", Enum.Material.Marble, 10, Enum.MaterialPattern.Regular, "95847551673801", "107585023879834", "106338385813129")
 
@@ -363,6 +367,7 @@ Style.AreaVariants = {
 	Caverns = {
 		[Enum.Material.Slate] = "CaveBasalt",
 		[Enum.Material.Cobblestone] = "MossyCobble",
+		[Enum.Material.Rock] = "CaveRockHD",
 	},
 	Deep = {
 		[Enum.Material.DiamondPlate] = "IronPlates",
