@@ -17,6 +17,7 @@ local Economy = require(ReplicatedStorage.Shared.Economy)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Shop = require(ReplicatedStorage.Shared.Shop)
 local Kit = require(script.Parent.Kit)
+local Comfort = require(script.Parent.Parent.Controllers.Comfort)
 
 local Menus = {}
 
@@ -35,20 +36,25 @@ local livePrices: { [string]: number } = {}
 local drawToken = 0
 local friendsCache: { any } = {}
 local friendsAt = -100
+local shopBadge: Frame? = nil
 
 local TABS = {
 	Shop = Shop.Categories,
 	Upgrades = { "Plungers", "Upgrades", "Gear" },
 	Quests = { "Quests", "Daily", "Achievements", "Titles" },
 	Lobby = { "Lobby" },
+	Settings = { "Settings" },
 }
 local TITLES = {
 	Shop = "\u{1F6D2} SHOP",
 	Upgrades = "\u{1F527} UPGRADES",
 	Quests = "\u{1F4DC} QUESTS",
 	Lobby = "\u{1F465} LOBBY",
+	Settings = "\u{2699} SETTINGS",
 }
 local TAB_NAMES: { [string]: string } = {
+	Featured = "\u{2B50} Featured",
+	Settings = "\u{2699} Comfort",
 	Gamepasses = "\u{1F451} Passes",
 	Boosts = "\u{26A1} Boosts",
 	Coins = "\u{1F4B0} Coins",
@@ -88,8 +94,8 @@ end
 -- Cards
 ---------------------------------------------------------------------------
 
-local function card(color: Color3, order: number): Frame
-	local f = Kit.Frame(content, K.Card, 14)
+local function card(color: Color3, order: number, parent: Instance?): Frame
+	local f = Kit.Frame(parent or content, K.Card, 14)
 	f.LayoutOrder = order
 	Kit.Stroke(f, 3, K.Stroke, true)
 	local g = Instance.new("UIGradient")
@@ -145,53 +151,183 @@ local function priceText(item: Shop.ItemDef): string
 	return `\u{E002} {livePrices[item.Key] or item.Price}`
 end
 
+local IS_STUDIO = game:GetService("RunService"):IsStudio()
+
+-- A coloured ribbon across a card's top corner ("BEST VALUE", "+57% BONUS").
+local function ribbon(f: Frame, text: string, color: Color3)
+	local r = Kit.Frame(f, color, 8)
+	r.Size = UDim2.fromOffset(118, 24)
+	r.AnchorPoint = Vector2.new(1, 0)
+	r.Position = UDim2.new(1, 6, 0, -8)
+	r.Rotation = 8
+	r.ZIndex = 3
+	Kit.Stroke(r, 2, K.Stroke, true)
+	local l = Kit.Label(r, text, 14)
+	l.Size = UDim2.fromScale(1, 1)
+	l.ZIndex = 4
+end
+
+-- What the buy button says and does, in one place, so every card shows
+-- the same states: BUY / OWNED / EQUIP / COMING SOON (vault: "Pricing and
+-- Store Design", card states).
+local function buyButton(f: Frame, item: Shop.ItemDef, p: any)
+	local owned = owns(p, item.Key)
+	if (item.Kind == "Pass" or item.Kind == "Unlock") and owned and not item.Slot then
+		cardButton(f, "OWNED \u{2714}", K.Grey)
+	elseif item.Kind == "Unlock" and owned and item.Slot then
+		local slot = item.Slot :: string
+		local equipped = p.Equipped[slot] == item.Key
+		cardButton(f, if equipped then "EQUIPPED" else "EQUIP", if equipped then K.Grey else K.Blue, function()
+			Profile.Action("Equip", slot, if equipped then "" else item.Key)
+		end)
+	elseif item.Id == 0 and not IS_STUDIO then
+		cardButton(f, "COMING SOON", K.Grey)
+	else
+		cardButton(f, priceText(item), K.Robux, function()
+			Profile.Action("Buy", item.Key)
+		end)
+	end
+end
+
+-- One shop card for an item.
+local function shopCard(item: Shop.ItemDef, p: any, order: number, parent: Instance?): Frame
+	local f = card(item.Color, order, parent)
+	local description = item.Description
+	local scale = Economy.StageScale(maxStage(p))
+	if Shop.CoinPacks[item.Key] then
+		description = `+{short(Shop.CoinPacks[item.Key] * scale)} coins. {item.Description}`
+		-- Value labels come from the real numbers, never typed by hand.
+		local bonus = Shop.CoinBonus(item.Key, livePrices)
+		if item.Key == Shop.BestValue(livePrices) and bonus > 0 then
+			ribbon(f, `BEST VALUE +{bonus}%`, K.Pink)
+		elseif bonus > 0 then
+			ribbon(f, `+{bonus}% BONUS`, K.Gold)
+		end
+	elseif item.Key == "StarterPack" then
+		local pack = Shop.StarterPack
+		description = `+{short(pack.Coins * scale)} coins, 2x Coins for {pack.BoostSeconds // 60} min, 1 Super Plunge and the Sparkle Trail. Once per player!`
+		ribbon(f, "ONCE ONLY", K.Pink)
+	end
+	cardHeader(f, item.Icon, item.Name, description)
+	buyButton(f, item, p)
+	-- Live state for boosts: a running timer or how many you have.
+	local extra: string? = nil
+	if item.Duration then
+		local left = Profile.BoostLeft(item.Key)
+		if left > 0 then
+			extra = `ACTIVE \u{2022} {math.ceil(left / 60)} min left`
+		end
+	elseif item.Category == "Boosts" then
+		local stock = p.Charges[item.Key] or 0
+		if stock > 0 then
+			extra = `You have {stock}`
+		end
+	end
+	if extra then
+		local tag = Kit.Label(f, extra, 14, K.Good)
+		tag.Size = UDim2.new(1, -12, 0, 18)
+		tag.Position = UDim2.new(0, 6, 1, -70)
+	end
+	return f
+end
+
+-- The promise at the bottom of every shop tab.
+local function fairPlay(order: number)
+	local note = Kit.Label(content, "\u{2696} Fair play: everything in the game can be earned by playing. Skins, trails and lobby styles never change your power.", 14, K.Sub, Enum.Font.GothamMedium)
+	note.LayoutOrder = order
+	note.Size = UDim2.new(1, -20, 0, 36)
+end
+
+-- Featured: a short, curated first page instead of 40 cards (vault:
+-- "Pricing and Store Design", common mistakes). The VIP hero, the Starter
+-- Pack while you don't own it, the best-value coins and a popular boost.
+local function drawFeatured(p: any)
+	local layout = Kit.List(content, 10)
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+
+	-- Hero banner: VIP.
+	local vip = Shop.Get("VIP") :: Shop.ItemDef
+	local hero = card(K.Gold, 1)
+	hero.Size = UDim2.new(1, -20, 0, 170)
+	local shine = Instance.new("UIGradient")
+	shine.Rotation = 20
+	shine.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, K.Gold:Lerp(K.Card, 0.2)),
+		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(150, 60, 200)),
+		ColorSequenceKeypoint.new(1, K.CardDark),
+	})
+	local old = hero:FindFirstChildOfClass("UIGradient")
+	if old then
+		old:Destroy()
+	end
+	shine.Parent = hero
+	local crown = Kit.Label(hero, "\u{1F451}", 80, nil, Enum.Font.GothamBold)
+	crown.Size = UDim2.fromOffset(130, 130)
+	crown.Position = UDim2.fromOffset(10, 20)
+	local title = Kit.Label(hero, "BECOME A VIP", 34, K.Gold)
+	title.Size = UDim2.new(1, -330, 0, 40)
+	title.Position = UDim2.fromOffset(140, 12)
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	local perks = Kit.Label(hero, "\u{2022} Gold name tag and chat colour\n\u{2022} VIP Velvet plunger skin and VIP trail\n\u{2022} +50% daily rewards\n\u{2022} Your own VIP lounge on the tank", 15, K.Text, Enum.Font.GothamBold)
+	perks.Size = UDim2.new(1, -330, 0, 100)
+	perks.Position = UDim2.fromOffset(140, 56)
+	perks.TextXAlignment = Enum.TextXAlignment.Left
+	perks.TextYAlignment = Enum.TextYAlignment.Top
+	local holder = Instance.new("Frame")
+	holder.BackgroundTransparency = 1
+	holder.Size = UDim2.fromOffset(180, 170)
+	holder.AnchorPoint = Vector2.new(1, 0)
+	holder.Position = UDim2.new(1, -6, 0, 0)
+	holder.Parent = hero
+	buyButton(holder :: any, vip, p)
+	local btn = holder:FindFirstChildOfClass("TextButton")
+	if btn then
+		btn.Size = UDim2.new(1, -20, 0, 56)
+		btn.Position = UDim2.new(0, 10, 0.5, -28)
+		btn.TextSize = 24
+	end
+
+	-- A row of curated cards.
+	local row = Instance.new("Frame")
+	row.BackgroundTransparency = 1
+	row.LayoutOrder = 2
+	row.Size = UDim2.new(1, -20, 0, 210)
+	row.Parent = content
+	local rl = Kit.List(row, 10, true)
+	rl.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	rl.VerticalAlignment = Enum.VerticalAlignment.Center
+	local picks = {}
+	if not owns(p, "StarterPack") then
+		table.insert(picks, "StarterPack")
+	end
+	table.insert(picks, Shop.BestValue(livePrices))
+	table.insert(picks, "PowerBoost")
+	if #picks < 3 then
+		table.insert(picks, "LuckyBoost")
+	end
+	for i, key in picks do
+		local item = Shop.Get(key)
+		if item then
+			local f = shopCard(item, p, i, row)
+			f.Size = UDim2.fromOffset(210, 200)
+		end
+	end
+	fairPlay(3)
+end
+
 local function drawShop(tab: string, p: any)
+	if tab == "Featured" then
+		drawFeatured(p)
+		return
+	end
 	grid(210, 200)
 	local order = 0
-	local scale = Economy.StageScale(maxStage(p))
 	for _, item in Shop.Items do
 		if item.Category ~= tab then
 			continue
 		end
 		order += 1
-		local f = card(item.Color, order)
-		local description = item.Description
-		if Shop.CoinPacks[item.Key] then
-			description = `+{short(Shop.CoinPacks[item.Key] * scale)} coins. {item.Description}`
-		end
-		cardHeader(f, item.Icon, item.Name, description)
-		local owned = owns(p, item.Key)
-		if item.Kind == "Pass" and owned then
-			cardButton(f, "OWNED \u{2714}", K.Grey)
-		elseif item.Kind == "Unlock" and owned and item.Slot then
-			local slot = item.Slot :: string
-			local equipped = p.Equipped[slot] == item.Key
-			cardButton(f, if equipped then "EQUIPPED" else "EQUIP", if equipped then K.Grey else K.Blue, function()
-				Profile.Action("Equip", slot, if equipped then "" else item.Key)
-			end)
-		else
-			cardButton(f, priceText(item), K.Robux, function()
-				Profile.Action("Buy", item.Key)
-			end)
-		end
-		-- Stock and timers for boosts.
-		local extra: string? = nil
-		if item.Duration then
-			local left = Profile.BoostLeft(item.Key)
-			if left > 0 then
-				extra = `Active: {math.ceil(left / 60)} min left`
-			end
-		elseif item.Category == "Boosts" then
-			local stock = p.Charges[item.Key] or 0
-			if stock > 0 then
-				extra = `You have {stock}`
-			end
-		end
-		if extra then
-			local tag = Kit.Label(f, extra, 14, K.Good)
-			tag.Size = UDim2.new(1, -12, 0, 18)
-			tag.Position = UDim2.new(0, 6, 1, -70)
-		end
+		shopCard(item, p, order)
 	end
 	-- Free skins that come with passes, in the Plungers tab.
 	if tab == "Plungers" then
@@ -216,6 +352,41 @@ local function drawShop(tab: string, p: any)
 		end
 	end
 end
+
+---------------------------------------------------------------------------
+-- Settings (comfort)
+---------------------------------------------------------------------------
+
+local SETTING_ROWS = {
+	{ Flag = "NoShake", Name = "Screen shake", Help = "Camera kicks and rumbles on big moments.", Inverted = true },
+	{ Flag = "NoFlash", Name = "Screen flashes", Help = "White and gold flashes (never more than 3 a second).", Inverted = true },
+	{ Flag = "ReducedMotion", Name = "Reduced motion", Help = "Fewer bouncing, spinning and flying things.", Inverted = false },
+}
+
+local function drawSettings(p: any)
+	list()
+	for i, row in SETTING_ROWS do
+		local set = p.Flags and p.Flags[row.Flag] == true
+		local on = if row.Inverted then not set else set
+		local f = card(if on then K.Good else K.Grey, i)
+		f.Size = UDim2.new(1, -20, 0, 74)
+		local name = Kit.Label(f, row.Name, 22)
+		name.Size = UDim2.new(1, -180, 0, 28)
+		name.Position = UDim2.fromOffset(16, 8)
+		name.TextXAlignment = Enum.TextXAlignment.Left
+		local help = Kit.Label(f, row.Help, 14, K.Sub, Enum.Font.GothamMedium)
+		help.Size = UDim2.new(1, -180, 0, 24)
+		help.Position = UDim2.fromOffset(16, 40)
+		help.TextXAlignment = Enum.TextXAlignment.Left
+		local b = Kit.Button(f, if on then "ON" else "OFF", if on then K.Good else K.Grey, UDim2.fromOffset(130, 46), function()
+			local newOn = not on
+			Profile.Action("Setting", row.Flag, if row.Inverted then not newOn else newOn)
+		end)
+		b.AnchorPoint = Vector2.new(1, 0.5)
+		b.Position = UDim2.new(1, -16, 0.5, 0)
+	end
+end
+
 
 ---------------------------------------------------------------------------
 -- Coin shop
@@ -617,6 +788,8 @@ local function draw()
 		drawTitles(p)
 	elseif openTab == "Lobby" then
 		drawLobby(p)
+	elseif openTab == "Settings" then
+		drawSettings(p)
 	end
 end
 
@@ -625,13 +798,13 @@ local function drawTabs()
 	local tabs = TABS[openKind or "Shop"]
 	for i, tab in tabs do
 		local selected = tab == openTab
-		local b = Kit.Button(tabRow, TAB_NAMES[tab] or tab, if selected then K.Gold else K.CardDark, UDim2.fromOffset(if #tabs > 4 then 112 else 150, 38), function()
+		local b = Kit.Button(tabRow, TAB_NAMES[tab] or tab, if selected then K.Gold else K.CardDark, UDim2.fromOffset(if #tabs > 6 then 96 elseif #tabs > 4 then 112 else 150, 38), function()
 			openTab = tab
 			content.CanvasPosition = Vector2.zero
 			drawTabs()
 			draw()
 		end)
-		b.TextSize = 15
+		b.TextSize = if #tabs > 6 then 14 else 15
 		b.LayoutOrder = i
 	end
 end
@@ -655,6 +828,10 @@ function Menus.Open(kind: string, tab: string?)
 	content.CanvasPosition = Vector2.zero
 	drawTabs()
 	draw()
+end
+
+function Menus.IsOpen(): boolean
+	return window ~= nil and window.Visible
 end
 
 function Menus.Close()
@@ -736,20 +913,67 @@ local function buildButtons(gui: ScreenGui): Frame
 		b.TextSize = 19
 		b.Name = def.Kind .. "Button"
 		if def.Kind == "Shop" then
-			-- A gentle pulse so the shop is easy to find.
-			local scale = Instance.new("UIScale")
-			scale.Parent = b
+			-- Easy to find: a shine sweeping across it every few seconds and a
+			-- tilt wiggle (not while you're hovering or with reduced motion).
+			local sweep = Instance.new("Frame")
+			sweep.Name = "Shine"
+			sweep.BackgroundColor3 = Color3.new(1, 1, 1)
+			sweep.BorderSizePixel = 0
+			sweep.Size = UDim2.new(0, 18, 1.6, 0)
+			sweep.AnchorPoint = Vector2.new(0.5, 0.5)
+			sweep.Rotation = 20
+			sweep.BackgroundTransparency = 0.55
+			sweep.Position = UDim2.fromScale(-0.3, 0.5)
+			local clip = Instance.new("Frame")
+			clip.BackgroundTransparency = 1
+			clip.Size = UDim2.fromScale(1, 1)
+			clip.ClipsDescendants = true
+			clip.Parent = b
+			sweep.Parent = clip
+			shopBadge = Kit.Frame(b, K.Red, 13)
+			shopBadge.Size = UDim2.fromOffset(26, 26)
+			shopBadge.AnchorPoint = Vector2.new(0.5, 0.5)
+			shopBadge.Position = UDim2.new(1, -6, 0, 6)
+			local badge = shopBadge :: Frame
+			badge.ZIndex = 3
+			badge.Visible = false
+			Kit.Stroke(badge, 2, K.Stroke, true)
+			local bang = Kit.Label(badge, "!", 18)
+			bang.Size = UDim2.fromScale(1, 1)
+			bang.ZIndex = 4
 			task.spawn(function()
 				while b.Parent do
-					TweenService:Create(scale, TweenInfo.new(0.6, Enum.EasingStyle.Sine), { Scale = 1.06 }):Play()
-					task.wait(0.6)
-					TweenService:Create(scale, TweenInfo.new(0.6, Enum.EasingStyle.Sine), { Scale = 1 }):Play()
-					task.wait(2.4)
+					if not Comfort.ReducedMotion() then
+						sweep.Position = UDim2.fromScale(-0.3, 0.5)
+						TweenService:Create(sweep, TweenInfo.new(0.7, Enum.EasingStyle.Quad), { Position = UDim2.fromScale(1.3, 0.5) }):Play()
+						TweenService:Create(b, TweenInfo.new(0.12), { Rotation = -4 }):Play()
+						task.wait(0.12)
+						TweenService:Create(b, TweenInfo.new(0.12), { Rotation = 4 }):Play()
+						task.wait(0.12)
+						TweenService:Create(b, TweenInfo.new(0.3, Enum.EasingStyle.Back), { Rotation = 0 }):Play()
+					end
+					task.wait(4)
 				end
 			end)
 		end
 	end
+	-- Comfort settings: a small gear above the buttons.
+	local gear = Kit.Button(gui, "\u{2699}", K.CardDark, UDim2.fromOffset(46, 46), function()
+		Menus.Open("Settings")
+	end)
+	gear.Name = "SettingsButton"
+	gear.TextSize = 26
+	gear.AnchorPoint = Vector2.new(0, 1)
+	gear.Position = UDim2.new(0, 16, 0.5, -268)
 	return holder
+end
+
+-- The red "!" on the shop button: the Starter Pack is waiting.
+local function updateBadge()
+	local p = Profile.Get()
+	if shopBadge then
+		shopBadge.Visible = p ~= nil and not owns(p, "StarterPack") and ((p.Stats and p.Stats.MaxStage) or 1) >= 2
+	end
 end
 
 -- Ask Roblox for real prices (items with Id = 0 keep the Config price).
@@ -775,7 +999,9 @@ function Menus.Start(gui: ScreenGui, profile: any)
 	fetchPrices()
 	Profile.Changed:Connect(function()
 		Menus.Refresh()
+		updateBadge()
 	end)
+	updateBadge()
 	Remotes.Get("LobbyInfo").OnClientEvent:Connect(function(info)
 		local first = lobbyInfo.Mode ~= info.Mode
 		local function signature(i: any): string

@@ -20,6 +20,7 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Shop = require(ReplicatedStorage.Shared.Shop)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 local EconomyService = require(script.Parent.EconomyService)
+local LobbyService = require(script.Parent.LobbyService)
 
 local ShopService = {}
 
@@ -42,6 +43,16 @@ local function grant(player: Player, item: Shop.ItemDef): boolean
 			d.Equipped.Skin = d.Equipped.Skin or "SkinVIP"
 			d.Equipped.Trail = d.Equipped.Trail or "TrailVIP"
 		end
+	elseif item.Key == "StarterPack" then
+		-- A bundle: everything inside is given at once, and the pack itself is
+		-- kept as an unlock so it can only be bought once.
+		local pack = Shop.StarterPack
+		d.Unlocks.StarterPack = true
+		PlayerDataService.AddCoins(player, pack.Coins * EconomyService.StageScale(player))
+		PlayerDataService.AddBoost(player, pack.Boost, pack.BoostSeconds)
+		d.Charges.SuperPlunge = (d.Charges.SuperPlunge or 0) + pack.SuperPlunges
+		d.Unlocks[pack.Trail] = true
+		d.Equipped.Trail = d.Equipped.Trail or pack.Trail
 	elseif item.Kind == "Unlock" then
 		d.Unlocks[item.Key] = true
 		if item.Slot and not d.Equipped[item.Slot] then
@@ -71,6 +82,9 @@ local function thanks(player: Player, item: Shop.ItemDef)
 		text = `+{Economy.Short(Shop.CoinPacks[item.Key] * EconomyService.StageScale(player))} coins`
 	elseif item.Key == "SuperPlunge" or item.Key == "EmergencyDrain" then
 		text = "Use it from the boosts bar while you're in the water."
+	elseif item.Key == "StarterPack" then
+		local pack = Shop.StarterPack
+		text = `+{Economy.Short(pack.Coins * EconomyService.StageScale(player))} coins, 2x Coins for {pack.BoostSeconds // 60} min, a Super Plunge and the Sparkle Trail!`
 	end
 	notify(player, `Thank you! {item.Name}`, text)
 end
@@ -189,7 +203,61 @@ function ShopService.Owns(player: Player, key: string): boolean
 	return false
 end
 
+-- The one place unprompted offers come from (vault: "Pricing and Store
+-- Design": one pop-up gate, after a win, capped, never on join).
+local offeredThisServer: { [Player]: boolean } = {}
+local function maybeOffer(player: Player)
+	local offer = Shop.Offer
+	local item = Shop.Get(offer.Key)
+	local d = PlayerDataService.Get(player)
+	if not item or not d or offeredThisServer[player] or d.Unlocks[offer.Key] then
+		return
+	end
+	-- On the live game only offer what's actually on sale.
+	if item.Id == 0 and not RunService:IsStudio() then
+		return
+	end
+	local shows = d.Stats.OfferShows or 0
+	local last = d.Stats.OfferAt or 0
+	if shows >= offer.MaxShows or os.time() - last < offer.GapHours * 3600 then
+		return
+	end
+	offeredThisServer[player] = true
+	d.Stats.OfferShows = shows + 1
+	d.Stats.OfferAt = os.time()
+	PlayerDataService.Changed(player)
+	Remotes.Get("Offer"):FireClient(player, offer.Key)
+end
+
 function ShopService.Init()
+	for _, problem in Shop.CheckLadder() do
+		warn(`[ShopService] Coin ladder: {problem}`)
+	end
+
+	LobbyService.OnStageCleared(function()
+		task.delay(Shop.Offer.DelayAfterClear, function()
+			for _, player in Players:GetPlayers() do
+				maybeOffer(player)
+			end
+		end)
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		offeredThisServer[player] = nil
+	end)
+
+	-- Comfort settings (screen shake, flashes, reduced motion), saved as
+	-- flags so they follow you between lobbies.
+	local SETTINGS = { NoShake = true, NoFlash = true, ReducedMotion = true }
+	EconomyService.RegisterAction("Setting", function(player, name, on)
+		local d = PlayerDataService.Get(player)
+		if not d or typeof(name) ~= "string" or typeof(on) ~= "boolean" or not SETTINGS[name] then
+			return false, "Bad request"
+		end
+		d.Flags[name] = if on then true else nil
+		PlayerDataService.Changed(player)
+		return true, nil
+	end)
+
 	MarketplaceService.ProcessReceipt = processReceipt
 
 	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player: Player, passId: number, purchased: boolean)

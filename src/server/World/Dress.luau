@@ -71,6 +71,37 @@ local function pick(part: BasePart): Style.VariantDef?
 	return nil
 end
 
+-- Dresses one level in the asset-pack textures listed for it in
+-- Style.AreaVariants (by plain material). Parts marked NoDress, see-through
+-- parts and small trim are left alone. Call it before the level marks its
+-- parts NoDress for the general pass. Returns how many parts it dressed.
+function Dress.ApplyArea(root: Instance, area: string): number
+	local map = Style.AreaVariants[area]
+	if not map then
+		return 0
+	end
+	local count = 0
+	for _, part in root:GetDescendants() do
+		if not part:IsA("BasePart") or part:IsA("TrussPart") or part.Transparency > 0.3 or part:GetAttribute("NoDress") then
+			continue
+		end
+		local key = map[part.Material]
+		if not key then
+			continue
+		end
+		local size = part.Size
+		if math.max(size.X, size.Y, size.Z) < Style.AreaVariantMinSize then
+			continue
+		end
+		local def = Style.PackVariants[key]
+		if def and ensure(def) then
+			part.MaterialVariant = def.Name
+			count += 1
+		end
+	end
+	return count
+end
+
 function Dress.Apply(root: Instance)
 	for _, part in root:GetDescendants() do
 		if not part:IsA("BasePart") or part:IsA("TrussPart") or part.Transparency >= 1 or part:GetAttribute("NoDress") then

@@ -27,9 +27,10 @@ local Remotes = {}
 --   Notify(kind, title, text)    achievement / quest / daily popups
 --   SuperPlungeFx(player, pos)   someone used a Super Plunge here
 --   LobbyInfo(info)              who's in the lobby, contributions, owner
+--   Offer(key)                   show a one-time shop offer (Starter Pack)
 local NAMES = {
 	"Plunge", "SetGrip", "ClimbOut", "PlungeFx", "Reward", "Milestone", "StageCleared", "Drained", "TreasureFound", "FinalReward",
-	"Profile", "Find", "Notify", "SuperPlungeFx", "LobbyInfo",
+	"Profile", "Find", "Notify", "SuperPlungeFx", "LobbyInfo", "Offer",
 }
 -- RemoteFunctions (client asks, server answers):
 --   Action(name, ...) -> (ok, message)   buy, equip, claim, use...

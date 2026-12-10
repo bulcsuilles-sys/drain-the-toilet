@@ -6,6 +6,7 @@ local TweenService = game:GetService("TweenService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Style = require(ReplicatedStorage.Shared.Style)
+local Comfort = require(script.Parent.Parent.Controllers.Comfort)
 
 local Kit = {}
 
@@ -98,9 +99,38 @@ function Kit.Button(parent: Instance, text: string, color: Color3, size: UDim2, 
 	g.Parent = b
 	local scale = Instance.new("UIScale")
 	scale.Parent = b
+	-- Motion from the vault's "Game Feel and Juice" (UI juice): hover 1.06,
+	-- press 0.9, release with a Back bounce. Reduced motion: none of it.
+	local hovered = false
+	local function settle(target: number, time: number, style: Enum.EasingStyle)
+		if Comfort.ReducedMotion() then
+			scale.Scale = 1
+			return
+		end
+		TweenService:Create(scale, TweenInfo.new(time, style, Enum.EasingDirection.Out), { Scale = target }):Play()
+	end
+	b.MouseEnter:Connect(function()
+		hovered = true
+		settle(1.06, 0.15, Enum.EasingStyle.Quad)
+	end)
+	b.MouseLeave:Connect(function()
+		hovered = false
+		settle(1, 0.15, Enum.EasingStyle.Quad)
+	end)
+	b.SelectionGained:Connect(function()
+		settle(1.06, 0.15, Enum.EasingStyle.Quad)
+	end)
+	b.SelectionLost:Connect(function()
+		settle(1, 0.15, Enum.EasingStyle.Quad)
+	end)
+	b.MouseButton1Down:Connect(function()
+		settle(0.9, 0.08, Enum.EasingStyle.Quad)
+	end)
 	b.Activated:Connect(function()
-		scale.Scale = 0.9
-		TweenService:Create(scale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		if not Comfort.ReducedMotion() then
+			scale.Scale = 0.9
+		end
+		settle(if hovered then 1.06 else 1, 0.3, Enum.EasingStyle.Back)
 		if onClick then
 			onClick()
 		end
@@ -142,8 +172,12 @@ end
 function Kit.Pop(inst: GuiObject)
 	local scale = inst:FindFirstChildOfClass("UIScale") or Instance.new("UIScale")
 	scale.Parent = inst
-	scale.Scale = 0.6
-	TweenService:Create(scale, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	if Comfort.ReducedMotion() then
+		scale.Scale = 1
+		return
+	end
+	scale.Scale = 0.82
+	TweenService:Create(scale, TweenInfo.new(0.26, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 end
 
 -- A progress bar. Returns the outer frame and a setter (0..1).

@@ -779,6 +779,8 @@ local function buildCaverns(parent: Instance): Model
 	end
 
 	dressCaverns(model, R, top, bottom)
+	-- Asset-pack textures: carved slate walls and mossy ruins.
+	Dress.ApplyArea(model, "Caverns")
 
 	return model
 end
@@ -1190,6 +1192,9 @@ local function buildDeep(parent: Instance): Model
 	end
 
 	dressDeep(model, R, top, bottom)
+	-- Asset-pack iron plates on the catwalks and floors only (the dark
+	-- pipes stay plain, see below).
+	Dress.ApplyArea(model, "Deep")
 	-- Plain rusty materials read better here than the generated textures,
 	-- which turned the dark pipes black.
 	for _, d in model:GetDescendants() do
@@ -1670,6 +1675,8 @@ local function buildBottom(parent: Instance): Model
 	end
 
 	dressBottom(model, R, top, bottom)
+	-- Asset-pack textures: dressed sandstone blocks and hammered gold.
+	Dress.ApplyArea(model, "Bottom")
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
 			d:SetAttribute("NoDress", true)
