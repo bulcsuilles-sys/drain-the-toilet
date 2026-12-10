@@ -166,6 +166,9 @@ Config.Water = {
 	-- Players stand on an invisible floor this far below the surface,
 	-- so they wade waist-deep.
 	WadeDepth = 3.3,
+	-- Rippling pool-light texture on the water and the floor under it
+	-- (UnderwaterController). Empty = none.
+	CausticsId = "rbxassetid://108493181757890",
 	-- How quickly the visible water catches up with the real level.
 	-- Higher is snappier, lower is smoother.
 	FollowSpeed = 1.2,
