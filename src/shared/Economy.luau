@@ -28,8 +28,8 @@ export type UpgradeDef = {
 -- 40 coins) buys an upgrade, so the first minutes have no dead time. The
 -- growth is steeper so the top levels cost about what they used to.
 Economy.Upgrades = {
-	{ Id = "Power", Name = "Plunge Power", Description = "+15% drain from every plunge", BaseCost = 40, Growth = 1.53, MaxLevel = 25, PerLevel = 0.15, Icon = "\u{1F4AA}" },
-	{ Id = "Speed", Name = "Plunge Speed", Description = "Plunge 3% faster", BaseCost = 120, Growth = 2.17, MaxLevel = 10, PerLevel = 0.03, Icon = "\u{26A1}" },
+	{ Id = "Power", Name = "Plunge Power", Description = "+25% drain from every plunge", BaseCost = 40, Growth = 1.5, MaxLevel = 25, PerLevel = 0.25, Icon = "\u{1F4AA}" },
+	{ Id = "Speed", Name = "Plunge Speed", Description = "Plunge 10% faster", BaseCost = 60, Growth = 1.75, MaxLevel = 15, PerLevel = 0.1, Icon = "\u{26A1}" },
 	{ Id = "Coins", Name = "Bigger Scoops", Description = "+10% water from every plunge", BaseCost = 50, Growth = 1.54, MaxLevel = 25, PerLevel = 0.1, Icon = "\u{1FAA3}" },
 	{ Id = "Luck", Name = "Lucky Hands", Description = "+10% chance to dredge up finds", BaseCost = 1000, Growth = 1.8, MaxLevel = 10, PerLevel = 0.1, Icon = "\u{1F340}" },
 	-- The main early buy (like the bucket/jug upgrades in drain-and-sell
@@ -336,6 +336,14 @@ export type Stats = {
 	Light: boolean,
 }
 
+-- Seconds between plunges: the plunger's own speed, made quicker by the
+-- Plunge Speed upgrade (each level adds 10% more plunges per second).
+function Economy.Cooldown(base: number, speedLevel: number): number
+	local def = Economy.GetUpgrade("Speed")
+	local per = if def then def.PerLevel else 0
+	return math.max(base / (1 + per * speedLevel), 0.12)
+end
+
 function Economy.Stats(input: StatsInput): Stats
 	local plunger = Config.Plungers[input.Plunger] or Config.Plungers[Config.DefaultPlunger]
 	local function level(id: string): number
@@ -385,7 +393,7 @@ function Economy.Stats(input: StatsInput): Stats
 	end
 	return {
 		Power = power,
-		Cooldown = plunger.Cooldown * (1 - per("Speed") * level("Speed")),
+		Cooldown = Economy.Cooldown(plunger.Cooldown, level("Speed")),
 		CoinMultiplier = coins,
 		FindChance = math.min(chance, 0.5),
 		RareBoost = rare,

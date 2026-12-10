@@ -36,8 +36,7 @@ local function cooldown(): number
 	-- The Plunge Speed upgrade makes it quicker (same maths as the server).
 	local profile = Profile.Get()
 	local level = if profile and profile.Upgrades then profile.Upgrades.Speed or 0 else 0
-	local speed = Economy.GetUpgrade("Speed")
-	return def.Cooldown * (1 - (if speed then speed.PerLevel else 0) * level)
+	return Economy.Cooldown(def.Cooldown, level)
 end
 
 local function rootPart(): BasePart?

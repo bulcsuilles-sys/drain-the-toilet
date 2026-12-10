@@ -366,9 +366,19 @@ local function buildFountain()
 		end
 	end
 	duck(CFrame.new(c + Vector3.new(0, 22.6, 5.4)), 1.3, m)
-	-- A little plaque.
-	local plaque = part({ Name = "Plaque", Size = Vector3.new(12, 3, 0.6), CFrame = CFrame.new(c + Vector3.new(0, 3.2, -25.6)) * CFrame.Angles(-0.35, 0, 0), Color = GOLD, Material = Enum.Material.Metal, Parent = m })
-	surfaceText(plaque, Enum.NormalId.Front, "PLEASE DON'T DRINK THE FOUNTAIN", NAVY, Enum.Font.FredokaOne, Color3.fromRGB(255, 240, 180))
+	-- A little plaque on its own stand, out on the floor in front of the
+	-- steps so nothing cuts through it.
+	local signAt = c + Vector3.new(0, 0, -33)
+	part({ Name = "PlaqueStand", Size = Vector3.new(4, 2.6, 1.2), CFrame = CFrame.new(signAt + Vector3.new(0, 1.3, 0.4)), Color = Color3.fromRGB(236, 244, 250), Material = Enum.Material.Marble, Parent = m })
+	local plaque = part({ Name = "Plaque", Size = Vector3.new(14, 3.6, 0.5), CFrame = CFrame.new(signAt + Vector3.new(0, 4.2, 0)) * CFrame.Angles(-0.25, 0, 0), Color = GOLD, Material = Enum.Material.Metal, Parent = m })
+	part({ Name = "PlaqueBack", Size = Vector3.new(14.8, 4.4, 0.3), CFrame = plaque.CFrame * CFrame.new(0, 0, 0.35), Color = NAVY, Parent = m })
+	local plaqueText = surfaceText(plaque, Enum.NormalId.Front, "PLEASE DON'T DRINK THE FOUNTAIN", NAVY, Enum.Font.FredokaOne, Color3.fromRGB(255, 240, 180))
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0.04, 0)
+	pad.PaddingRight = UDim.new(0.04, 0)
+	pad.PaddingTop = UDim.new(0.1, 0)
+	pad.PaddingBottom = UDim.new(0.1, 0)
+	pad.Parent = plaqueText
 end
 
 ---------------------------------------------------------------------------
@@ -697,7 +707,7 @@ local function buildDecor()
 	plunger(at(-88, 0, 50), 1.6, 0.08)
 
 	-- A giant rubber duck watching over the spawn, and a duck family.
-	duck(CFrame.lookAt(at(84, 0, -64), at(0, 0, -40)), 4)
+	duck(CFrame.lookAt(at(72, 0, -70), at(0, 0, -40)), 4)
 	for i = 0, 3 do
 		duck(CFrame.lookAt(at(60 - i * 5, 0, -66 + i * 1.5), at(0, 0, -40)), 0.8 - i * 0.1)
 	end
@@ -726,13 +736,38 @@ local function buildDecor()
 			part({ Name = "Fish", Size = Vector3.new(0.6, 1.2, 2.4), CFrame = CFrame.new(seat + Vector3.new(0, 0.8, 0)) * CFrame.Angles(0, 0.6, 0.3), Color = Color3.fromRGB(255, 140, 40), Parent = t })
 		end
 	end
-	-- Toilet stall doors along the right wall (behind the booth), purely for looks.
+	-- A row of toilet stalls along the right wall (behind the booth), purely
+	-- for looks: cubicles with side panels, a top rail, and doors standing on
+	-- the floor with handles, hinges and FREE / OCCUPIED locks.
+	local DEPTH = 7
+	local DOOR = Color3.fromRGB(96, 176, 214)
+	local PANEL = Color3.fromRGB(236, 246, 252)
+	local STEEL = Color3.fromRGB(190, 200, 210)
+	local wallX = W / 2
+	local frontX = wallX - DEPTH
+	for i = 0, 4 do
+		-- Side panels between the cubicles (one more than the doors).
+		local z = -71 + i * 10
+		part({ Name = "StallPanel", Size = Vector3.new(DEPTH, 14, 0.5), CFrame = CFrame.new(at(wallX - DEPTH / 2, 7, z)), Color = PANEL, Material = Enum.Material.SmoothPlastic, Parent = root })
+		part({ Name = "StallPost", Size = Vector3.new(0.8, 15, 0.8), CFrame = CFrame.new(at(frontX, 7.5, z)), Color = STEEL, Material = Enum.Material.Metal, Parent = root })
+		part({ Name = "StallFoot", Size = Vector3.new(1.4, 0.4, 1.4), CFrame = CFrame.new(at(frontX, 0.2, z)), Color = STEEL, Material = Enum.Material.Metal, Parent = root })
+	end
+	part({ Name = "StallRail", Size = Vector3.new(0.6, 0.6, 41), CFrame = CFrame.new(at(frontX, 15, -51)), Color = STEEL, Material = Enum.Material.Metal, Parent = root })
 	for i = 0, 3 do
 		local z = -66 + i * 10
-		local cf = CFrame.lookAt(at(W / 2 - 2.2, 0, z), at(0, 0, z))
-		part({ Name = "StallDoor", Size = Vector3.new(8, 14, 0.5), CFrame = cf * CFrame.new(0, 8, 0), Color = Color3.fromRGB(236, 246, 252), Parent = root })
-		local plate = part({ Name = "StallPlate", Size = Vector3.new(3, 1.4, 0.2), CFrame = cf * CFrame.new(0, 11, -0.35), Color = if i == 2 then Color3.fromRGB(236, 60, 60) else Color3.fromRGB(70, 200, 110), Parent = root })
-		surfaceText(plate, Enum.NormalId.Front, if i == 2 then "OCCUPIED" else "FREE", Color3.new(1, 1, 1))
+		local occupied = i == 2
+		local cf = CFrame.lookAt(at(frontX, 0, z), at(0, 0, z))
+		-- The door sits on the floor and fills the gap between the posts.
+		local door = part({ Name = "StallDoor", Size = Vector3.new(9.1, 13.6, 0.4), CFrame = cf * CFrame.new(0, 6.8, 0), Color = DOOR, Material = Enum.Material.SmoothPlastic, Parent = root })
+		part({ Name = "DoorTrim", Size = Vector3.new(7.6, 9.6, 0.1), CFrame = door.CFrame * CFrame.new(0, 0.6, -0.25), Color = DOOR:Lerp(Color3.new(1, 1, 1), 0.2), Material = Enum.Material.SmoothPlastic, Parent = root })
+		for _, hy in { 3, 10.6 } do
+			part({ Name = "Hinge", Size = Vector3.new(0.3, 1.4, 0.6), CFrame = cf * CFrame.new(4.35, hy, 0), Color = STEEL, Material = Enum.Material.Metal, Parent = root })
+		end
+		part({ Name = "Handle", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.6, 0.5, 0.5), CFrame = cf * CFrame.new(-3.6, 6.8, -0.5) * CFrame.Angles(0, math.pi / 2, 0), Color = STEEL, Material = Enum.Material.Metal, Parent = root })
+		local lock = part({ Name = "StallLock", Size = Vector3.new(2.6, 0.9, 0.15), CFrame = cf * CFrame.new(-3, 8.2, -0.28), Color = if occupied then Color3.fromRGB(236, 60, 60) else Color3.fromRGB(70, 200, 110), Material = Enum.Material.Neon, Parent = root })
+		surfaceText(lock, Enum.NormalId.Front, if occupied then "OCCUPIED" else "FREE", Color3.new(1, 1, 1))
+		local sign = part({ Name = "StallNumber", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.15, 2, 2), CFrame = cf * CFrame.new(0, 11.4, -0.3) * CFrame.Angles(0, math.pi / 2, 0), Color = Color3.new(1, 1, 1), Parent = root })
+		surfaceText(sign, Enum.NormalId.Right, `{i + 1}`, NAVY)
 	end
 
 	-- A bathtub full of bubbles near the VIP stage.

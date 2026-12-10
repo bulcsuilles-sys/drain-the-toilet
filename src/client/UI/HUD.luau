@@ -353,7 +353,9 @@ local function update(dt: number)
 	end
 	shownProgress += (progress - shownProgress) * (1 - math.exp(-8 * dt))
 	barFill.Size = UDim2.fromScale(shownProgress, 1)
-	percentLabel.Text = `{math.floor(shownProgress * 100 + 0.5)}%`
+	-- One decimal while it is small, so every plunge visibly moves it.
+	local pct = shownProgress * 100
+	percentLabel.Text = if pct < 10 and pct > 0 then string.format("%.1f%%", math.floor(pct * 10) / 10) else `{math.floor(pct + 0.5)}%`
 
 	-- Where the player is actually standing. If the water has already moved
 	-- on to a deeper stage, name this level instead of the water's stage.

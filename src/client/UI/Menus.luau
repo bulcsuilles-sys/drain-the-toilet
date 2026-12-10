@@ -438,7 +438,7 @@ local function drawPlungers(p: any)
 			icon.Position = UDim2.new(0.5, 0, 0, 2)
 			icon.Rotation = -8
 		end
-		cardHeader(f, if image and image ~= "" then "" else "\u{1F6BD}", def.DisplayName, `Power {def.Power}  \u{2022}  {def.Description or ""}`)
+		cardHeader(f, if image and image ~= "" then "" else "\u{1F6BD}", def.DisplayName, `Power {def.Power}  \u{2022}  {string.format("%.1f", 1 / def.Cooldown)}/s  \u{2022}  {def.Description or ""}`)
 		if p.Plungers[id] then
 			local equipped = p.EquippedPlunger == id
 			cardButton(f, if equipped then "EQUIPPED" else "EQUIP", if equipped then K.Grey else K.Blue, if equipped then nil else function()
@@ -482,7 +482,7 @@ local function drawBooth(p: any)
 			icon.Position = UDim2.new(0.5, 0, 0, 2)
 			icon.Rotation = -8
 		end
-		cardHeader(f, if image and image ~= "" then "" else "\u{1F6BD}", def.DisplayName, `Power {def.Power}  \u{2022}  x{def.CoinMultiplier} coins{extra}. You start every game with it.`)
+		cardHeader(f, if image and image ~= "" then "" else "\u{1F6BD}", def.DisplayName, `Power {def.Power}  \u{2022}  {string.format("%.1f", 1 / def.Cooldown)} plunges/s  \u{2022}  x{def.CoinMultiplier} coins{extra}. You start every game with it.`)
 		if p.Unlocks[item.Key] then
 			cardButton(f, "OWNED \u{2714}", K.Grey)
 		elseif def.Order and def.Order <= start then
@@ -505,7 +505,20 @@ local function drawUpgrades(p: any)
 		name.Size = UDim2.new(1, -260, 0, 26)
 		name.Position = UDim2.fromOffset(64, 10)
 		name.TextXAlignment = Enum.TextXAlignment.Left
-		local desc = Kit.Label(f, def.Description, 14, K.Sub, Enum.Font.GothamMedium)
+		-- Show what it does right now with your plunger, and after the next level.
+		local text = def.Description
+		local pdef = Config.Plungers[p.EquippedPlunger] or Config.Plungers[Config.DefaultPlunger]
+		local maxed = level >= def.MaxLevel
+		if def.Id == "Power" then
+			local now = pdef.Power * (1 + def.PerLevel * level)
+			local nxt = pdef.Power * (1 + def.PerLevel * (level + 1))
+			text = if maxed then `Power {string.format("%.1f", now)} per plunge` else `Power {string.format("%.1f", now)} \u{2192} {string.format("%.1f", nxt)} per plunge`
+		elseif def.Id == "Speed" then
+			local now = 1 / Economy.Cooldown(pdef.Cooldown, level)
+			local nxt = 1 / Economy.Cooldown(pdef.Cooldown, level + 1)
+			text = if maxed then `{string.format("%.2f", now)} plunges a second` else `{string.format("%.2f", now)} \u{2192} {string.format("%.2f", nxt)} plunges a second`
+		end
+		local desc = Kit.Label(f, text, 14, K.Sub, Enum.Font.GothamMedium)
 		desc.Size = UDim2.new(1, -260, 0, 20)
 		desc.Position = UDim2.fromOffset(64, 40)
 		desc.TextXAlignment = Enum.TextXAlignment.Left

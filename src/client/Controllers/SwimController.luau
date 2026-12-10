@@ -147,6 +147,36 @@ local function stepR6(w: number, mv: number)
 	end
 end
 
+-- In the water you stand on an invisible floor, so Roblox thinks you are
+-- walking and plays footsteps. Mute them there and play water strokes.
+local swish: Sound? = nil
+local function waterSounds(root: BasePart, w: number, mv: number)
+	local running = root:FindFirstChild("Running")
+	if running and running:IsA("Sound") then
+		if running:GetAttribute("DryVolume") == nil then
+			running:SetAttribute("DryVolume", running.Volume)
+		end
+		local dry = running:GetAttribute("DryVolume") :: number
+		running.Volume = if w > 0.3 then 0 else dry
+	end
+	if not swish or swish.Parent ~= root then
+		local s = Instance.new("Sound")
+		s.Name = "WaterStrokes"
+		s.SoundId = "rbxasset://sounds/action_swim.mp3"
+		s.Looped = true
+		s.Volume = 0
+		s.PlaybackSpeed = 0.9
+		s.RollOffMinDistance = 8
+		s.RollOffMaxDistance = 80
+		s.Parent = root
+		s:Play()
+		swish = s
+	end
+	local sw = swish :: Sound
+	sw.Volume = 0.35 * w * mv
+	sw.PlaybackSpeed = 0.8 + 0.25 * mv
+end
+
 local function step(_: number, dt: number)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -165,11 +195,12 @@ local function step(_: number, dt: number)
 	end
 	local target = if inWater(root) and humanoid.Health > 0 then 1 else 0
 	weight += (target - weight) * (1 - math.exp(-6 * dt))
+	local moving = humanoid.MoveDirection.Magnitude > 0.1
+	moveWeight += ((if moving then 1 else 0) - moveWeight) * (1 - math.exp(-5 * dt))
+	waterSounds(root :: BasePart, weight, moveWeight)
 	if weight < 0.01 then
 		return
 	end
-	local moving = humanoid.MoveDirection.Magnitude > 0.1
-	moveWeight += ((if moving then 1 else 0) - moveWeight) * (1 - math.exp(-5 * dt))
 	clock += dt
 	holdingTool = character:FindFirstChildOfClass("Tool") ~= nil
 	if rig.R6 then

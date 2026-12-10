@@ -153,7 +153,7 @@ export type StageDef = {
 	Gate: string?, -- name of the gate model that opens when cleared
 }
 Config.Stages = {
-	{ Name = "The Bowl", TopY = 140, EndY = 66, Work = 1300, Gate = "BowlGrate" },
+	{ Name = "The Bowl", TopY = 140, EndY = 66, Work = 800, Gate = "BowlGrate" },
 	{ Name = "Pipe Junction", TopY = -45, EndY = -118, Work = 9000, Gate = "JunctionGrate" },
 	{ Name = "The Sewer", TopY = -151, EndY = -224, Work = 56000, Gate = "SewerGrate" },
 	{ Name = "Underground Caverns", TopY = -306, EndY = -408, Work = 300000, Gate = "CavernGrate" },
@@ -230,32 +230,32 @@ Config.Plungers = {
 	Basic = {
 		DisplayName = "Basic Plunger",
 		Description = "Trusty red rubber. Everyone starts somewhere.",
-		Power = 1, Cooldown = 0.38, CoinMultiplier = 1, Cost = 0, Order = 1,
+		Power = 1, Cooldown = 0.8, CoinMultiplier = 1, Cost = 0, Order = 1,
 		StickColor = Color3.fromRGB(176, 120, 74), CupColor = Color3.fromRGB(236, 48, 64), StickMaterial = Enum.Material.Wood,
 	},
 	Wooden = {
 		DisplayName = "Wooden Plunger",
 		Description = "A sturdy oak handle and a thicker cup.",
-		Power = 2.5, Cooldown = 0.37, CoinMultiplier = 1.1, Cost = 1500, Order = 2,
+		Power = 2.5, Cooldown = 0.68, CoinMultiplier = 1.1, Cost = 1500, Order = 2,
 		StickColor = Color3.fromRGB(140, 96, 60), CupColor = Color3.fromRGB(120, 80, 50), StickMaterial = Enum.Material.WoodPlanks, CupMaterial = Enum.Material.Wood,
 	},
 	Professional = {
 		DisplayName = "Professional Plunger",
 		Description = "What real plumbers use. Steel shaft, industrial cup.",
-		Power = 6, Cooldown = 0.36, CoinMultiplier = 1.25, Cost = 12000, Order = 3,
+		Power = 6, Cooldown = 0.58, CoinMultiplier = 1.25, Cost = 12000, Order = 3,
 		StickColor = Color3.fromRGB(170, 180, 190), CupColor = Color3.fromRGB(40, 40, 46), StickMaterial = Enum.Material.Metal,
 	},
 	Golden = {
 		DisplayName = "Golden Plunger",
 		Description = "Solid gold. Every plunge pays a little extra.",
-		Power = 15, Cooldown = 0.34, CoinMultiplier = 1.5, Cost = 90000, Order = 4,
+		Power = 15, Cooldown = 0.5, CoinMultiplier = 1.5, Cost = 90000, Order = 4,
 		StickColor = Color3.fromRGB(255, 200, 60), CupColor = Color3.fromRGB(255, 176, 40), StickMaterial = Enum.Material.Foil, CupMaterial = Enum.Material.Foil,
 		Glow = Color3.fromRGB(255, 220, 120),
 	},
 	Diamond = {
 		DisplayName = "Diamond Plunger",
 		Description = "Diamond-hard. 5% of plunges are MEGA plunges (x4).",
-		Power = 40, Cooldown = 0.32, CoinMultiplier = 1.75, Cost = 600000, Order = 5,
+		Power = 40, Cooldown = 0.43, CoinMultiplier = 1.75, Cost = 600000, Order = 5,
 		CritChance = 0.05, CritPower = 4,
 		StickColor = Color3.fromRGB(200, 240, 255), CupColor = Color3.fromRGB(120, 220, 255), StickMaterial = Enum.Material.Glass, CupMaterial = Enum.Material.Glass,
 		Glow = Color3.fromRGB(170, 240, 255),
@@ -263,7 +263,7 @@ Config.Plungers = {
 	Legendary = {
 		DisplayName = "Legendary Plunger",
 		Description = "Forged in the deep. 8% MEGA plunges (x5) and lucky finds.",
-		Power = 100, Cooldown = 0.3, CoinMultiplier = 2, Cost = 3500000, Order = 6,
+		Power = 100, Cooldown = 0.37, CoinMultiplier = 2, Cost = 3500000, Order = 6,
 		CritChance = 0.08, CritPower = 5, Luck = 0.25,
 		StickColor = Color3.fromRGB(60, 30, 90), CupColor = Color3.fromRGB(255, 80, 200), StickMaterial = Enum.Material.Neon, CupMaterial = Enum.Material.SmoothPlastic,
 		Glow = Color3.fromRGB(255, 120, 230),
@@ -271,7 +271,7 @@ Config.Plungers = {
 	Duck = {
 		DisplayName = "Rubber Duck Plunger",
 		Description = "Special: earned by completing the Finds collection. +50% find luck. Squeak!",
-		Power = 15, Cooldown = 0.34, CoinMultiplier = 1.5, Cost = 0,
+		Power = 15, Cooldown = 0.5, CoinMultiplier = 1.5, Cost = 0,
 		Luck = 0.5,
 		StickColor = Color3.fromRGB(255, 204, 40), CupColor = Color3.fromRGB(255, 120, 30), StickMaterial = Enum.Material.SmoothPlastic,
 		Glow = Color3.fromRGB(255, 230, 120),
@@ -279,7 +279,7 @@ Config.Plungers = {
 	Royal = {
 		DisplayName = "Royal Plunger",
 		Description = "Special: the prize of the Throne Vault. 10% MEGA plunges (x6).",
-		Power = 120, Cooldown = 0.28, CoinMultiplier = 2.5, Cost = 0,
+		Power = 120, Cooldown = 0.34, CoinMultiplier = 2.5, Cost = 0,
 		CritChance = 0.1, CritPower = 6, Luck = 0.25,
 		StickColor = Color3.fromRGB(255, 196, 60), CupColor = Color3.fromRGB(150, 40, 200), StickMaterial = Enum.Material.Foil,
 		Glow = Color3.fromRGB(255, 210, 100),
