@@ -211,6 +211,99 @@ if game:GetService("RunService"):IsStudio() then
 	end)
 end
 
+-- Studio only: shop audit helpers. AuditState reads back the real server
+-- values (data, stats, what's on the character) so every shop item can be
+-- proven to work; AuditReset gives a clean "new player" to buy things on.
+if game:GetService("RunService"):IsStudio() then
+	local Economy = require(ReplicatedStorage.Shared.Economy)
+	EconomyService.RegisterAction("AuditReset", function(player, coins)
+		local d = PlayerDataService.Get(player)
+		if not d then
+			return false, nil
+		end
+		d.Coins = if typeof(coins) == "number" then coins else 0
+		d.Passes, d.Unlocks, d.Equipped, d.Charges, d.Boosts = {}, {}, {}, {}, {}
+		d.Gear, d.EquippedGear, d.Upgrades = {}, {}, {}
+		d.Plungers = { [Config.DefaultPlunger] = true }
+		d.EquippedPlunger = Config.DefaultPlunger
+		d.BagWater, d.BagValue, d.BagCount = 0, 0, 0
+		d.AutoPlunge = false
+		PlayerDataService.Changed(player)
+		EconomyService.ApplyCharacter(player)
+		return true, nil
+	end)
+	EconomyService.RegisterAction("AuditState", function(player)
+		local d = PlayerDataService.Get(player)
+		if not d then
+			return false, nil
+		end
+		local now = os.time()
+		local boosts = {}
+		for k, t in d.Boosts do
+			boosts[k] = math.max(0, t - now)
+		end
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local head = character and character:FindFirstChild("Head")
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local look: { [string]: any } = { Trail = false, Aura = false, HatParts = 0, Tag = {}, Headlamp = false }
+		if root then
+			for _, x in root:GetChildren() do
+				if x:IsA("Trail") then
+					look.Trail = x.Color.Keypoints[1].Value:ToHex()
+				elseif x:IsA("ParticleEmitter") and x:GetAttribute("DTT_Cosmetic") then
+					look.Aura = x.Color.Keypoints[1].Value:ToHex()
+				end
+			end
+		end
+		if head then
+			for _, x in head:GetChildren() do
+				if x.Name == "Hat" then
+					look.HatParts += 1
+				elseif x.Name == "NameTag" then
+					for _, l in x:GetChildren() do
+						if l:IsA("TextLabel") then
+							table.insert(look.Tag, l.Text)
+						end
+					end
+				end
+			end
+			look.Headlamp = head:FindFirstChild("Headlamp") ~= nil
+		end
+		local tool = character and character:FindFirstChild("Plunger") or player.Backpack:FindFirstChildOfClass("Tool")
+		local cup = tool and tool:FindFirstChild("Cup", true)
+		look.Cup = if cup then `{cup.Material.Name} #{(cup :: BasePart).Color:ToHex()}` else nil
+		look.WalkSpeed = humanoid and humanoid.WalkSpeed
+		look.PlungeAnim = player:GetAttribute("PlungeAnim")
+		look.Skin = player:GetAttribute("PlungerSkin")
+		look.IsVIP = player:GetAttribute("IsVIP")
+		local state = Remotes.GetStateFolder()
+		return true, {
+			Coins = d.Coins, Passes = d.Passes, Unlocks = d.Unlocks, Equipped = d.Equipped, Charges = d.Charges, Boosts = boosts,
+			Plungers = d.Plungers, EquippedPlunger = d.EquippedPlunger, Upgrades = d.Upgrades, Gear = d.Gear, EquippedGear = d.EquippedGear,
+			AutoPlunge = d.AutoPlunge, Plunges = d.Plunges, BagWater = d.BagWater, Stats = EconomyService.Stats(player),
+			StageScale = EconomyService.StageScale(player), Phase = LobbyService.GetPhase(), Stage = LobbyService.GetStage(), Progress = LobbyService.GetProgress(),
+			Look = look,
+			Styles = (function()
+				local toilet = workspace:FindFirstChild("GiantToilet")
+				local bowl = toilet and toilet:FindFirstChildWhichIsA("BasePart", true)
+				local music = game:GetService("SoundService"):FindFirstChild("LobbyMusic") :: Sound?
+				return {
+					Owner = PartyService.GetOwnerId(),
+					ToiletPart = if bowl then `{bowl.Name} {bowl.Material.Name} #{bowl.Color:ToHex()}` else nil,
+					Water = state:GetAttribute("WaterStyle"),
+					Entrance = state:GetAttribute("Entrance"),
+					Theme = game:GetService("Lighting"):GetAttribute("Theme"),
+					ClockTime = game:GetService("Lighting").ClockTime,
+					GoldenPipes = workspace:FindFirstChild("GoldenPipes") ~= nil,
+					Music = if music then `{music.SoundId} playing={music.IsPlaying}` else nil,
+				}
+			end)(),
+			BagCap = Economy.BagCapacity(d.Upgrades.Bag or 0, d.Passes.VIP == true, d.Passes.UnlimitedBag == true),
+		}
+	end)
+end
+
 -- "Dive" button: jump straight to the water, wherever it has got to.
 EconomyService.RegisterAction("Dive", function(player)
 	local character = player.Character

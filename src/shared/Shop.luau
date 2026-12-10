@@ -211,8 +211,8 @@ Shop.AutoPlungeRate = 0.6
 
 -- Music for the lobby music items (any audio id you're allowed to use).
 Shop.Music = {
-	MusicChill = "", -- paste an audio id here, e.g. "rbxassetid://123"
-	MusicAdventure = "",
+	MusicChill = "rbxassetid://9046862941", -- "Sunset Chill" (APM, free Creator Store audio)
+	MusicAdventure = "rbxassetid://113554213644551", -- "Fantastic Race" (APM, free Creator Store audio)
 }
 
 Shop.Categories = { "Featured", "Gamepasses", "Boosts", "Coins", "Plungers", "Cosmetics", "Lobby" }

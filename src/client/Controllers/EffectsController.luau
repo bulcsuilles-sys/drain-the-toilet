@@ -451,28 +451,43 @@ function EffectsController.Start(hud: any, water: any)
 	end)
 
 	-- Entrance effect for players arriving in a lobby that has one.
-	local function onArrive(other: Player)
-		other.CharacterAdded:Once(function(character)
-			local style = Remotes.GetStateFolder():GetAttribute("Entrance")
-			if style ~= "EntranceFlush" and style ~= "EntranceConfetti" then
-				return
-			end
-			local root = character:WaitForChild("HumanoidRootPart", 10) :: BasePart?
-			if not root then
-				return
-			end
-			task.wait(0.3)
-			if style == "EntranceFlush" then
-				EffectsController.Splash(root.Position, 2)
-				EffectsController.DrainBurst(root.Position - Vector3.new(0, 2, 0), 6)
-				EffectsController.PlaySound("Flush", root.Position)
-			else
-				EffectsController.Confetti(root.Position)
-				EffectsController.PlaySound("Milestone", root.Position)
-			end
-		end)
+	local function playEntrance(character: Model, waitForStyle: number)
+		local state = Remotes.GetStateFolder()
+		-- When we are the one arriving, the lobby's style may still be on
+		-- its way, so give it a moment.
+		local deadline = os.clock() + waitForStyle
+		local style = state:GetAttribute("Entrance")
+		while style ~= "EntranceFlush" and style ~= "EntranceConfetti" and os.clock() < deadline do
+			task.wait(0.25)
+			style = state:GetAttribute("Entrance")
+		end
+		if style ~= "EntranceFlush" and style ~= "EntranceConfetti" then
+			return
+		end
+		local root = character:WaitForChild("HumanoidRootPart", 10) :: BasePart?
+		if not root then
+			return
+		end
+		task.wait(0.3)
+		if style == "EntranceFlush" then
+			EffectsController.Splash(root.Position, 2)
+			EffectsController.DrainBurst(root.Position - Vector3.new(0, 2, 0), 6)
+			EffectsController.PlaySound("Flush", root.Position)
+		else
+			EffectsController.Confetti(root.Position)
+			EffectsController.PlaySound("Milestone", root.Position)
+		end
 	end
-	Players.PlayerAdded:Connect(onArrive)
+	Players.PlayerAdded:Connect(function(other: Player)
+		other.CharacterAdded:Once(function(character)
+			playEntrance(character, 0)
+		end)
+	end)
+	-- Our own arrival: we see our own entrance too.
+	task.spawn(function()
+		local me = Players.LocalPlayer
+		playEntrance(me.Character or me.CharacterAdded:Wait(), 4)
+	end)
 
 	Remotes.Get("PlungeFx").OnClientEvent:Connect(function(_player: Player, position: Vector3)
 		EffectsController.Splash(position, 0.8)
