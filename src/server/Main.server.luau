@@ -15,6 +15,7 @@ local BathroomBuilder = require(World.BathroomBuilder)
 local ToiletBuilder = require(World.ToiletBuilder)
 local UndergroundBuilder = require(World.UndergroundBuilder)
 local ExtrasBuilder = require(World.ExtrasBuilder)
+local ZFight = require(World.ZFight)
 local LobbyService = require(Services.LobbyService)
 local PlayerDataService = require(Services.PlayerDataService)
 local ToolService = require(Services.ToolService)
@@ -72,6 +73,17 @@ TreasureService.Init()
 FinaleService.Init()
 PartyService.Init()
 LobbyStyleService.Init(extras.VIPPad, extras.LoungeCFrame, spawnCFrame)
+
+-- Stop flickering where built faces overlap in the same plane.
+do
+	local started = os.clock()
+	local left = ZFight.FixWorld()
+	if left > 0 then
+		warn(`[{Config.GameName}] {left} z-fighting pairs left (run ZFight.Report() to list them)`)
+	elseif Config.Debug.Verbose then
+		print(`[{Config.GameName}] Z-fighting fixed in {string.format("%.2f", os.clock() - started)} s`)
+	end
+end
 
 -- Achievements that come from the finale and treasures.
 FinaleService.OnRewardClaimed(function(player)
