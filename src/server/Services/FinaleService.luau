@@ -125,6 +125,62 @@ function FinaleService.IsVaultOpen(): boolean
 	return vaultOpen
 end
 
+-- Whoever claimed the Throne wears a golden crown from then on (every
+-- spawn), so everyone in the server can see who the Toilet King is.
+local function giveCrown(character: Model)
+	local head = character:WaitForChild("Head", 10) :: BasePart?
+	if not head or character:FindFirstChild("ThroneCrown") then
+		return
+	end
+	local crown = Instance.new("Model")
+	crown.Name = "ThroneCrown"
+	local gold = Color3.fromRGB(255, 200, 60)
+	local top = head.CFrame * CFrame.new(0, head.Size.Y / 2 + 0.25, 0)
+	local function piece(size: Vector3, cf: CFrame, color: Color3, material: Enum.Material, shape: Enum.PartType?)
+		local p = Instance.new("Part")
+		p.Shape = shape or Enum.PartType.Block
+		p.Size = size
+		p.CFrame = top * cf
+		p.Color = color
+		p.Material = material
+		p.Reflectance = if material == Enum.Material.Foil then 0.25 else 0
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.Massless = true
+		p.Parent = crown
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = head
+		weld.Part1 = p
+		weld.Parent = p
+		return p
+	end
+	piece(Vector3.new(0.45, 1.5, 1.5), CFrame.Angles(0, 0, math.pi / 2), gold, Enum.Material.Foil, Enum.PartType.Cylinder)
+	for k = 0, 4 do
+		local a = k / 5 * math.pi * 2
+		local spike = piece(Vector3.new(0.22, 0.55, 0.22), CFrame.new(math.cos(a) * 0.62, 0.42, math.sin(a) * 0.62) * CFrame.Angles(0, -a, math.rad(10)), gold, Enum.Material.Foil)
+		spike.Name = "Spike"
+		piece(Vector3.one * 0.2, CFrame.new(math.cos(a) * 0.64, 0.75, math.sin(a) * 0.64), if k % 2 == 0 then Color3.fromRGB(255, 60, 120) else Color3.fromRGB(80, 200, 255), Enum.Material.Neon, Enum.PartType.Ball)
+	end
+	local sparkle = Instance.new("Sparkles")
+	sparkle.SparkleColor = gold
+	sparkle.Parent = crown:FindFirstChildWhichIsA("BasePart")
+	crown.Parent = character
+end
+
+local function watchCrown(player: Player)
+	local function check(character: Model)
+		local d = PlayerDataService.WaitFor(player, 30)
+		if d and d.Flags.Finale then
+			giveCrown(character)
+		end
+	end
+	player.CharacterAdded:Connect(check)
+	if player.Character then
+		task.spawn(check, player.Character)
+	end
+end
+
 local function onRewardTouched(hit: BasePart)
 	if not vaultOpen then
 		return
@@ -141,6 +197,15 @@ local function onRewardTouched(hit: BasePart)
 	PlayerDataService.AddCoins(player, coins)
 	PlayerDataService.GrantPlunger(player, Config.FinalePlunger)
 	Remotes.Get("FinalReward"):FireClient(player, coins, Config.FinalePlunger)
+	if player.Character then
+		giveCrown(player.Character)
+	end
+	-- Tell everyone else too: a new Toilet King!
+	for _, other in Players:GetPlayers() do
+		if other ~= player then
+			Remotes.Get("FinalReward"):FireClient(other, 0, "", player.DisplayName)
+		end
+	end
 	for _, callback in rewardListeners do
 		task.spawn(callback, player)
 	end
@@ -169,6 +234,11 @@ function FinaleService.Init()
 		table.insert(doors, { Part = right, Closed = right.CFrame, Open = right.CFrame + slide })
 	else
 		warn("[FinaleService] No ThroneVault doors in the world")
+	end
+
+	Players.PlayerAdded:Connect(watchCrown)
+	for _, p in Players:GetPlayers() do
+		task.spawn(watchCrown, p)
 	end
 
 	local reward = workspace:FindFirstChild("RoyalPlunger", true)

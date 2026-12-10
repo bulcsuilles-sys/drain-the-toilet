@@ -482,14 +482,47 @@ function EffectsController.Start(hud: any, water: any)
 		Juice.Confetti(120)
 	end)
 
-	Remotes.Get("FinalReward").OnClientEvent:Connect(function(coins: number, plunger: string)
+	Remotes.Get("FinalReward").OnClientEvent:Connect(function(coins: number, plunger: string, kingName: string?)
+		if kingName then
+			-- Someone else in the server claimed it.
+			HUD.Banner("\u{1F451} A NEW TOILET KING!", `{kingName} claimed the Throne`)
+			EffectsController.PlaySound("Milestone")
+			Juice.Confetti(40)
+			return
+		end
 		local def = Config.Plungers[plunger]
-		HUD.Banner("YOU CLAIMED THE THRONE!", `{if def then def.DisplayName else plunger} unlocked   +{coins} coins`)
 		EffectsController.PlaySound("Treasure")
 		EffectsController.PlaySound("Milestone")
+		EffectsController.PlaySound("MilestoneWhoosh")
 		EffectsController.Shake(1, 0.6)
-		Juice.Flash(Style.UI.Gold, 0.6)
+		Juice.Flash(Style.UI.Gold, 0.8)
 		Juice.Confetti(150)
+		HUD.Banner("\u{1F451} YOU ARE THE TOILET KING!", `{if def then def.DisplayName else plunger} unlocked   +{coins} coins   Golden Crown earned`)
+		-- A slow victory orbit around the throne, then back to the player.
+		local throne = workspace:FindFirstChild("GoldenThrone", true)
+		local camera = workspace.CurrentCamera
+		if throne and throne:IsA("Folder") == false and camera and not Comfort.ReducedMotion() then
+			local center = (throne :: any):GetPivot().Position + Vector3.new(0, 16, 0)
+			local oldType = camera.CameraType
+			camera.CameraType = Enum.CameraType.Scriptable
+			local start = os.clock()
+			local conn
+			conn = RunService.RenderStepped:Connect(function()
+				local t = os.clock() - start
+				if t > 5 then
+					conn:Disconnect()
+					camera.CameraType = oldType
+					return
+				end
+				local a = t / 5 * math.pi * 1.2 - math.pi * 0.6
+				local r = 46 - t * 3
+				camera.CFrame = CFrame.lookAt(center + Vector3.new(math.sin(a) * r, 8 + t * 2, math.cos(a) * r), center)
+			end)
+			task.delay(1.2, function()
+				Juice.Confetti(120)
+				EffectsController.PlaySound("Coin", nil, 0.1)
+			end)
+		end
 	end)
 
 	Remotes.Get("TreasureFound").OnClientEvent:Connect(function(id: string, coins: number)

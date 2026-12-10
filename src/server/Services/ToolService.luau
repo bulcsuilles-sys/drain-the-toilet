@@ -13,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Shop = require(ReplicatedStorage.Shared.Shop)
+local Icons = require(ReplicatedStorage.Shared.Icons)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local PlayerDataService = require(script.Parent.PlayerDataService)
 
@@ -101,6 +102,12 @@ function ToolService.BuildPlunger(def: Config.PlungerDef, skinKey: string?): Too
 	tool.ToolTip = `{def.DisplayName}: click or tap to plunge`
 	tool.CanBeDropped = false
 	tool.RequiresHandle = true
+	-- Inventory picture for this plunger (hotbar slot).
+	for key, other in Config.Plungers do
+		if other.DisplayName == def.DisplayName then
+			tool.TextureId = (Icons.Plungers :: any)[key] or ""
+		end
+	end
 
 	local handle = Instance.new("Part")
 	handle.Name = "Handle"

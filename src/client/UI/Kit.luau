@@ -184,8 +184,17 @@ function Kit.Button(parent: Instance, text: string, color: Color3, size: UDim2, 
 		shadow.TextColor3 = darken(c, 0.55)
 	end
 	local function syncText()
+		-- With an image icon the emoji line is dropped and the name sits
+		-- along the bottom, under the icon.
+		local hasIcon = b:GetAttribute("HasIcon") == true
+		local text = b.Text
+		if hasIcon then
+			text = string.match(text, "\n(.+)$") or text
+		end
 		for _, l in { label, shadow } do
-			l.Text = b.Text
+			l.Text = text
+			l.TextYAlignment = if hasIcon then Enum.TextYAlignment.Bottom else Enum.TextYAlignment.Center
+			l.Size = if hasIcon then UDim2.new(1, -8, 1, -5) else UDim2.new(1, -8, 1, 0)
 			l.Font = b.Font
 			l.TextSize = b.TextSize
 			l.TextScaled = b.TextScaled
@@ -197,6 +206,7 @@ function Kit.Button(parent: Instance, text: string, color: Color3, size: UDim2, 
 	end
 	syncColor()
 	syncText()
+	b:GetAttributeChangedSignal("HasIcon"):Connect(syncText)
 	b:GetPropertyChangedSignal("BackgroundColor3"):Connect(syncColor)
 	for _, prop in { "Text", "Font", "TextSize", "TextScaled", "TextWrapped", "RichText", "TextXAlignment", "TextColor3" } do
 		b:GetPropertyChangedSignal(prop):Connect(syncText)
@@ -254,6 +264,52 @@ function Kit.Button(parent: Instance, text: string, color: Color3, size: UDim2, 
 		end
 	end)
 	return b
+end
+
+-- Put a big image icon on a Kit.Button. It pops out over the top edge
+-- like a sticker, and the button's text shows as a name under it. An
+-- empty image keeps the plain emoji button.
+function Kit.SetIcon(b: TextButton, image: string, scale: number?): ImageLabel?
+	if image == "" then
+		return nil
+	end
+	local icon = b:FindFirstChild("Icon") :: ImageLabel?
+	if not icon then
+		local new = Instance.new("ImageLabel")
+		new.Name = "Icon"
+		new.BackgroundTransparency = 1
+		new.AnchorPoint = Vector2.new(0.5, 0.5)
+		new.ScaleType = Enum.ScaleType.Fit
+		new.ZIndex = 3
+		new.Parent = b
+		icon = new
+	end
+	local s = scale or 0.86
+	local i = icon :: ImageLabel
+	i.Image = image
+	i.Size = UDim2.fromScale(s, s)
+	i.Position = UDim2.fromScale(0.5, 0.34)
+	i.Rotation = -6
+	local ratio = i:FindFirstChildOfClass("UIAspectRatioConstraint") or Instance.new("UIAspectRatioConstraint")
+	ratio.Parent = i
+	b:SetAttribute("HasIcon", true)
+	return i
+end
+
+-- A plain image (or the emoji fallback when there is no image yet).
+function Kit.Icon(parent: Instance, image: string, fallback: string, size: number): GuiObject
+	if image ~= "" then
+		local i = Instance.new("ImageLabel")
+		i.BackgroundTransparency = 1
+		i.Image = image
+		i.ScaleType = Enum.ScaleType.Fit
+		i.Size = UDim2.fromOffset(size, size)
+		i.Parent = parent
+		return i
+	end
+	local l = Kit.Label(parent, fallback, math.floor(size * 0.7))
+	l.Size = UDim2.fromOffset(size, size)
+	return l
 end
 
 function Kit.List(parent: Instance, padding: number, horizontal: boolean?): UIListLayout

@@ -11,6 +11,7 @@ local TweenService = game:GetService("TweenService")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Shop = require(ReplicatedStorage.Shared.Shop)
+local Icons = require(ReplicatedStorage.Shared.Icons)
 local Kit = require(script.Parent.Kit)
 local HUD = require(script.Parent.HUD)
 
@@ -23,6 +24,7 @@ local Menus: any
 
 local timers: Frame
 local bagLabel: TextLabel
+local hasBagIcon = false
 local autoButton: TextButton
 local chargeButtons: { [string]: TextButton } = {}
 local timerLabels: { [string]: TextLabel } = {}
@@ -51,7 +53,7 @@ local function updateBag()
 	local cap = Economy.BagCapacity(p.Upgrades.Bag or 0, p.Passes.VIP == true, p.Passes.UnlimitedBag == true)
 	local water = (player:GetAttribute("BagWater") :: number?) or 0
 	local full = water >= cap
-	bagLabel.Text = `\u{1F392} {Economy.Short(water)} / {Economy.Short(cap)} L` .. (if (p.BagCount or 0) > 0 then `  +{p.BagCount}\u{1F48E}` else "")
+	bagLabel.Text = (if hasBagIcon then "" else "\u{1F392} ") .. `{Economy.Short(water)} / {Economy.Short(cap)} L` .. (if (p.BagCount or 0) > 0 then `  +{p.BagCount}\u{1F48E}` else "")
 	bagLabel.TextColor3 = if full then Color3.fromRGB(255, 220, 220) else K.Text
 	bagFill.Size = UDim2.fromScale(math.clamp(water / math.max(cap, 1), 0, 1), 1)
 	bagFill.BackgroundColor3 = if full then K.Red else Color3.fromRGB(60, 170, 255)
@@ -174,6 +176,7 @@ function BoostBar.Start(gui: ScreenGui, profile: any, menus: any)
 	end)
 	dive.LayoutOrder = 1
 	dive.TextSize = 17
+	Kit.SetIcon(dive, Icons.Get("Dive"))
 
 	autoButton = Kit.Button(bar, "", K.Grey, UDim2.fromOffset(86, 80), function()
 		local p = Profile.Get()
@@ -185,6 +188,7 @@ function BoostBar.Start(gui: ScreenGui, profile: any, menus: any)
 	end)
 	autoButton.LayoutOrder = 2
 	autoButton.TextSize = 15
+	Kit.SetIcon(autoButton, Icons.Get("Auto"))
 
 	for i, def in { { Key = "SuperPlunge", Text = "\u{1F4A5}\nSUPER" }, { Key = "EmergencyDrain", Text = "\u{1F6A8}\nDRAIN" } } do
 		local b = Kit.Button(bar, def.Text, K.Gold, UDim2.fromOffset(86, 80), function()
@@ -197,6 +201,7 @@ function BoostBar.Start(gui: ScreenGui, profile: any, menus: any)
 		end)
 		b.LayoutOrder = 2 + i
 		b.TextSize = 17
+		Kit.SetIcon(b, Icons.Get(if def.Key == "SuperPlunge" then "Super" else "Drain"))
 		badge(b)
 		chargeButtons[def.Key] = b
 	end
@@ -239,6 +244,11 @@ function BoostBar.Start(gui: ScreenGui, profile: any, menus: any)
 	bagLabel.Position = UDim2.fromOffset(14, 0)
 	bagLabel.TextXAlignment = Enum.TextXAlignment.Left
 	bagLabel.ZIndex = 2
+	if HUD.BigIcon(bagPanel, Icons.Get("Bag"), 58, UDim2.new(0, -12, 0.5, -3)) then
+		hasBagIcon = true
+		bagLabel.Position = UDim2.fromOffset(50, 0)
+		bagLabel.Size = UDim2.new(1, -56, 1, 0)
+	end
 	local hint = Kit.Label(bagPanel, "Sell water at a \u{1F4B0} Sell Station", 12, K.Sub, Enum.Font.GothamBold)
 	hint.Size = UDim2.new(1, 0, 0, 16)
 	hint.Position = UDim2.new(0, 0, 1, 2)

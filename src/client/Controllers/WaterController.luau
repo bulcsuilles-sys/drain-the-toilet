@@ -261,8 +261,11 @@ local function applyZone(zone: DrainMath.Zone)
 	if waterStyle == "WaterNeon" then
 		colors = { Color3.fromRGB(60, 255, 230), Color3.fromRGB(20, 140, 200), Color3.fromRGB(10, 60, 120), Color3.fromRGB(200, 255, 250) }
 	end
-	surface.Material = if waterStyle == "WaterNeon" then Enum.Material.Neon else Enum.Material.SmoothPlastic
-	surface.Transparency = if waterStyle == "WaterNeon" then 0.55 else 0.68
+	-- Glass with Future lighting bends and reflects what is around it, so
+	-- the water reads as real water instead of a tinted plastic sheet.
+	surface.Material = if waterStyle == "WaterNeon" then Enum.Material.Neon else Enum.Material.Glass
+	surface.Transparency = if waterStyle == "WaterNeon" then 0.55 else 0.42
+	surface.Reflectance = if waterStyle == "WaterNeon" then 0.12 else 0.22
 	local glitter = surface:FindFirstChild("Glitter") :: ParticleEmitter?
 	if waterStyle == "WaterGlitter" and not glitter then
 		local e = Instance.new("ParticleEmitter")
@@ -511,6 +514,70 @@ local function update(dt: number)
 end
 
 -- Spin the swirl faster for a moment (plunges, milestones).
+-- Ripples: rings of little foam flecks spreading out from the player
+-- while they float (more often while swimming) and from every plunge.
+local RIPPLE_BITS = 18
+local ripplePool: { { Part } } = {}
+local function ripple(at: Vector3, startR: number, endR: number, life: number)
+	if not folder or not surface then
+		return
+	end
+	local bits = table.remove(ripplePool)
+	if not bits then
+		local made = {}
+		for _ = 1, RIPPLE_BITS do
+			local p = newPart("Ripple", Enum.PartType.Block, C.Foam, 1)
+			p.Size = Vector3.new(0.9, 0.08, 0.35)
+			table.insert(made, p)
+		end
+		bits = made
+	end
+	local y = currentY + 0.24
+	local start = os.clock()
+	local conn: RBXScriptConnection
+	conn = RunService.Heartbeat:Connect(function()
+		local t = (os.clock() - start) / life
+		if t >= 1 then
+			conn:Disconnect()
+			for _, p in bits do
+				p.Transparency = 1
+			end
+			table.insert(ripplePool, bits)
+			return
+		end
+		local r = startR + (endR - startR) * (1 - (1 - t) ^ 2)
+		for i, p in bits do
+			local a = (i / RIPPLE_BITS) * math.pi * 2
+			p.Size = Vector3.new(r * 0.33, 0.08, 0.3)
+			p.CFrame = CFrame.new(at.X + math.cos(a) * r, y, at.Z + math.sin(a) * r) * CFrame.Angles(0, -a + math.pi / 2, 0)
+			p.Transparency = 0.45 + 0.55 * t
+		end
+	end)
+end
+WaterController.Ripple = function(at: Vector3)
+	ripple(at, 0.6, 7, 1.4)
+end
+
+local rippleClock = 0
+local function playerRipples(dt: number)
+	local character = Players.LocalPlayer.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not root or not humanoid then
+		return
+	end
+	local p = root.Position
+	if p.Y > currentY + 2.5 or p.Y < currentY - 6 or not DrainMath.IsOverWater(p, currentY, -1) then
+		return
+	end
+	rippleClock -= dt
+	if rippleClock <= 0 then
+		local moving = humanoid.MoveDirection.Magnitude > 0.1
+		rippleClock = if moving then 0.35 else 1.1
+		ripple(p, 1.4, if moving then 5 else 4, if moving then 1.1 else 1.8)
+	end
+end
+
 function WaterController.Boost(amount: number)
 	swirlBoost = math.min(swirlBoost + amount, WaterCfg.SwirlMax)
 end
@@ -539,6 +606,7 @@ function WaterController.Start()
 	build()
 	task.spawn(watchFollowers)
 	RunService.Heartbeat:Connect(update)
+	RunService.Heartbeat:Connect(playerRipples)
 	-- Redraw colours when the lobby's water style changes.
 	Remotes.GetStateFolder():GetAttributeChangedSignal("WaterStyle"):Connect(function()
 		currentZone = ""

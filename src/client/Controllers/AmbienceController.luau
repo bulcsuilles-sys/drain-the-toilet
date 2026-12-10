@@ -40,15 +40,15 @@ type Look = { Ambient: Color3, Exposure: number, Density: number, Haze: number, 
 local U = Config.Underground
 local LOOKS: { { BelowY: number, Look: Look } } = {
 	-- Pipe Junction: pale concrete in daylight from above, soft bright haze.
-	{ BelowY = UNDERGROUND_BELOW_Y, Look = { Ambient = Color3.fromRGB(138, 140, 132), Exposure = 0.1, Density = 0.26, Haze = 1.2, Offset = 0, Color = Color3.fromRGB(214, 218, 208), Decay = Color3.fromRGB(150, 160, 150), Tint = Color3.fromRGB(255, 250, 240), Saturation = 0.05 } },
+	{ BelowY = UNDERGROUND_BELOW_Y, Look = { Ambient = Color3.fromRGB(112, 114, 106), Exposure = 0.1, Density = 0.26, Haze = 1.2, Offset = 0, Color = Color3.fromRGB(214, 218, 208), Decay = Color3.fromRGB(150, 160, 150), Tint = Color3.fromRGB(255, 250, 240), Saturation = 0.05 } },
 	-- Sewer: dark old brick, murky green-brown haze, warm lamps.
-	{ BelowY = U.Junction.FloorY - 12, Look = { Ambient = Color3.fromRGB(84, 80, 70), Exposure = 0, Density = 0.28, Haze = 1.1, Offset = 0, Color = Color3.fromRGB(104, 106, 86), Decay = Color3.fromRGB(58, 60, 42), Tint = Color3.fromRGB(246, 240, 224), Saturation = -0.08 } },
+	{ BelowY = U.Junction.FloorY - 12, Look = { Ambient = Color3.fromRGB(62, 58, 50), Exposure = 0, Density = 0.28, Haze = 1.1, Offset = 0, Color = Color3.fromRGB(104, 106, 86), Decay = Color3.fromRGB(58, 60, 42), Tint = Color3.fromRGB(246, 240, 224), Saturation = -0.08 } },
 	-- Caverns: deep blue-violet, a little more colour for the crystals.
-	{ BelowY = U.Caverns.CeilingY + 6, Look = { Ambient = Color3.fromRGB(90, 88, 100), Exposure = 0, Density = 0.3, Haze = 1, Offset = 0, Color = Color3.fromRGB(120, 130, 150), Decay = Color3.fromRGB(70, 66, 100), Tint = Color3.fromRGB(240, 238, 255), Saturation = 0.25 } },
+	{ BelowY = U.Caverns.CeilingY + 6, Look = { Ambient = Color3.fromRGB(64, 62, 78), Exposure = 0, Density = 0.3, Haze = 1, Offset = 0, Color = Color3.fromRGB(120, 130, 150), Decay = Color3.fromRGB(70, 66, 100), Tint = Color3.fromRGB(240, 238, 255), Saturation = 0.25 } },
 	-- Deep Drainage: grim, rusty, smoky.
-	{ BelowY = U.Deep.CeilingY + 6, Look = { Ambient = Color3.fromRGB(100, 92, 84), Exposure = 0.3, Density = 0.3, Haze = 1.2, Offset = 0, Color = Color3.fromRGB(116, 108, 98), Decay = Color3.fromRGB(70, 50, 38), Tint = Color3.fromRGB(242, 228, 214), Saturation = -0.12 } },
+	{ BelowY = U.Deep.CeilingY + 6, Look = { Ambient = Color3.fromRGB(74, 66, 58), Exposure = 0.3, Density = 0.3, Haze = 1.2, Offset = 0, Color = Color3.fromRGB(116, 108, 98), Decay = Color3.fromRGB(70, 50, 38), Tint = Color3.fromRGB(242, 228, 214), Saturation = -0.12 } },
 	-- The Bottom: warm, golden and mysterious.
-	{ BelowY = U.Bottom.CeilingY + 6, Look = { Ambient = Color3.fromRGB(140, 116, 84), Exposure = 0.2, Density = 0.3, Haze = 1.4, Offset = 0, Color = Color3.fromRGB(222, 182, 112), Decay = Color3.fromRGB(140, 92, 40), Tint = Color3.fromRGB(255, 238, 206), Saturation = 0.15 } },
+	{ BelowY = U.Bottom.CeilingY + 6, Look = { Ambient = Color3.fromRGB(108, 88, 62), Exposure = 0.2, Density = 0.3, Haze = 1.4, Offset = 0, Color = Color3.fromRGB(222, 182, 112), Decay = Color3.fromRGB(140, 92, 40), Tint = Color3.fromRGB(255, 238, 206), Saturation = 0.15 } },
 }
 
 local function lookFor(y: number, base: Look): Look
@@ -90,6 +90,25 @@ function AmbienceController.Start()
 	local now: Look = table.clone(base)
 
 	task.delay(2, findScrollers)
+
+	-- Realistic shadows: every lamp, torch and glow in the levels casts
+	-- real shadows (Future lighting), so pipes, railings and players throw
+	-- shadows on the walls. Tiny glows (short range) are left out to keep
+	-- it fast. Runs again for anything that streams in later.
+	local function shadowLight(d: Instance)
+		if d:IsA("PointLight") or d:IsA("SpotLight") or d:IsA("SurfaceLight") then
+			local light = d :: any
+			if light.Range >= 14 then
+				light.Shadows = true
+			end
+		end
+	end
+	task.delay(3, function()
+		for _, d in workspace:GetDescendants() do
+			shadowLight(d)
+		end
+		workspace.DescendantAdded:Connect(shadowLight)
+	end)
 
 	-- Warning lights the server marked with a Blink period flash on and off.
 	local blinkers: { BasePart } = {}

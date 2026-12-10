@@ -1247,6 +1247,60 @@ local function goldenThrone(parent: Instance, base: CFrame)
 	end
 	local glow = anchor("ThroneGlow", (base * CFrame.new(0, y + 14, -10)).Position, model)
 	pointLight(glow, C.Throne, 50, 2)
+
+	-- The real throne: a detailed 3D model (a private asset on the
+	-- creator's account). When it loads it replaces the simple part-built
+	-- toilet above; if it can't load (offline, other owner) the part
+	-- throne stays.
+	local id = Config.ThroneModelId
+	if id and id ~= 0 then
+		task.spawn(function()
+			local ok, container = pcall(function()
+				return game:GetService("InsertService"):LoadAsset(id)
+			end)
+			if not ok or not container then
+				warn("[DeepBuilder] Throne model did not load:", container)
+				return
+			end
+			local mesh = container:FindFirstChildWhichIsA("Model") or container
+			local throne = Instance.new("Model")
+			throne.Name = "ThroneModel"
+			for _, child in mesh:GetChildren() do
+				child.Parent = throne
+			end
+			container:Destroy()
+			for _, d in throne:GetDescendants() do
+				if d:IsA("BasePart") then
+					d.Anchored = true
+					d.CanCollide = true
+					d:SetAttribute("NoDress", true)
+				elseif d:IsA("Script") or d:IsA("LocalScript") then
+					d:Destroy()
+				end
+			end
+			local _, size = throne:GetBoundingBox()
+			if size.Y < 0.01 then
+				throne:Destroy()
+				return
+			end
+			throne:ScaleTo(Config.ThroneModelHeight / size.Y * throne:GetScale())
+			local boxCf, boxSize = throne:GetBoundingBox()
+			-- Stand it on the top step, centred, facing down the hall.
+			local target = base * CFrame.new(0, y + boxSize.Y / 2, 1) * CFrame.Angles(0, math.rad(Config.ThroneModelYaw), 0)
+			throne:PivotTo(target * boxCf:ToObjectSpace(throne:GetPivot()) * CFrame.Angles(0, 0, 0))
+			-- Line the box up again (PivotTo moves the pivot, not the box centre).
+			local nowCf = throne:GetBoundingBox()
+			throne:PivotTo(throne:GetPivot() + (target.Position - nowCf.Position))
+			for _, name in { "Foot", "Bowl", "Seat", "Tank", "TankLid", "Lid", "Handle", "Jewel" } do
+				for _, p in model:GetChildren() do
+					if p.Name == name then
+						p:Destroy()
+					end
+				end
+			end
+			throne.Parent = model
+		end)
+	end
 	return model
 end
 
@@ -1663,7 +1717,59 @@ local function buildBottom(parent: Instance): Model
 		block("Carpet", Vector3.new(10, 0.3, HALL_LEN - 20), Vector3.new(hallMid.X, bottom + 0.15, hallMid.Z) - outward * 6, Color3.fromRGB(170, 30, 60), Enum.Material.Fabric)
 		local throneBase = CFrame.lookAt(Vector3.new(hallEnd.X, bottom, hallEnd.Z) - outward * 20, Vector3.new(hallStart.X, bottom, hallStart.Z))
 		goldenThrone(hall, throneBase)
-		royalPlunger(hall, (throneBase * CFrame.new(0, 28, -1)).Position)
+		-- A king's hoard: heaps of gold coins and gems spilling around the
+		-- steps, and two tall golden pillars with glowing crowns.
+		do
+			local rng = Random.new(77)
+			for _, sgn in { -1, 1 } do
+				for heap = 0, 2 do
+					local hc = throneBase * CFrame.new(sgn * (22 + heap * 2), 0, -6 + heap * 7)
+					local hr = 6 - heap
+					for n = 1, 34 do
+						local a = rng:NextNumber(0, math.pi * 2)
+						local d = hr * math.sqrt(rng:NextNumber())
+						local h = (1 - d / hr) * (hr * 0.7) + 0.2
+						local gem = n % 9 == 0
+						local p = Build.Part({
+							Name = if gem then "HoardGem" else "HoardCoin",
+							Shape = if gem then Enum.PartType.Block else Enum.PartType.Cylinder,
+							Size = if gem then Vector3.one * 0.9 else Vector3.new(0.3, 1.6, 1.6),
+							CFrame = hc * CFrame.new(math.cos(a) * d, h, math.sin(a) * d) * CFrame.Angles(rng:NextNumber(-0.6, 0.6), rng:NextNumber(0, 6.28), math.pi / 2 + rng:NextNumber(-0.5, 0.5)),
+							Color = if gem then Color3.fromHSV(rng:NextNumber(), 0.7, 1) else C.Throne,
+							Material = if gem then Enum.Material.Glass else Enum.Material.Foil,
+							Reflectance = 0.2,
+							CanCollide = false,
+							CastShadow = not gem,
+							Parent = hall,
+						})
+						p:SetAttribute("NoDress", true)
+					end
+					-- The heap's body under the loose coins.
+					local mound = Build.Part({ Name = "HoardMound", Shape = Enum.PartType.Ball, Size = Vector3.new(hr * 2, hr * 1.4, hr * 2), CFrame = hc * CFrame.new(0, -hr * 0.15, 0), Color = C.Throne, Material = Enum.Material.Foil, Reflectance = 0.15, Parent = hall })
+					mound:SetAttribute("NoDress", true)
+				end
+				local base = throneBase * CFrame.new(sgn * 24, 0, 17)
+				local pillar = Build.Part({ Name = "KingPillar", Shape = Enum.PartType.Cylinder, Size = Vector3.new(VAULT_H - 4, 3.4, 3.4), CFrame = base * CFrame.new(0, (VAULT_H - 4) / 2, 0) * CFrame.Angles(0, 0, math.pi / 2), Color = C.Throne, Material = Enum.Material.Foil, Reflectance = 0.2, Parent = hall })
+				pillar:SetAttribute("NoDress", true)
+				local orb = Build.Part({ Name = "KingOrb", Shape = Enum.PartType.Ball, Size = Vector3.one * 3, CFrame = base * CFrame.new(0, 22, -2.4), Color = Color3.fromRGB(255, 80, 160), Material = Enum.Material.Neon, CanCollide = false, CastShadow = false, Parent = hall })
+				orb:SetAttribute("NoDress", true)
+				pointLight(orb, Color3.fromRGB(255, 120, 190), 22, 1.4)
+			end
+			-- A spotlight from the roof onto the throne, casting real shadows.
+			local lamp = anchor("ThroneSpot", (throneBase * CFrame.new(0, VAULT_H - 2, -22)).Position, hall)
+			local spot = Instance.new("SpotLight")
+			spot.Face = Enum.NormalId.Front
+			spot.Angle = 55
+			spot.Range = 60
+			spot.Brightness = 3
+			spot.Color = Color3.fromRGB(255, 230, 170)
+			spot.Shadows = true
+			spot.Parent = lamp
+			lamp.CFrame = CFrame.lookAt(lamp.Position, (throneBase * CFrame.new(0, 14, 0)).Position)
+		end
+		-- The Royal Plunger floats in front of the throne, in reach from
+		-- the first step.
+		royalPlunger(hall, (throneBase * CFrame.new(0, 13, -17)).Position)
 		Fx.LightShaft(hall, (throneBase * CFrame.new(0, VAULT_H, 0)).Position, (throneBase * CFrame.new(0, 8, 0)).Position, 14, 26, C.Throne, 0.8)
 	end
 
@@ -1681,6 +1787,7 @@ local function buildBottom(parent: Instance): Model
 	dressBottom(model, R, top, bottom)
 	-- Asset-pack textures: dressed sandstone blocks and hammered gold.
 	Dress.ApplyArea(model, "Bottom")
+	Dress.ApplyNamed(model, "Bottom")
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
 			d:SetAttribute("NoDress", true)

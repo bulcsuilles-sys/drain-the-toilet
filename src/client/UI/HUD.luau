@@ -16,6 +16,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Style = require(ReplicatedStorage.Shared.Style)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local DrainMath = require(ReplicatedStorage.Shared.DrainMath)
+local Icons = require(ReplicatedStorage.Shared.Icons)
 
 local HUD = {}
 
@@ -90,6 +91,26 @@ local function panel(parent: Instance, size: UDim2, position: UDim2, anchor: Vec
 	g.Parent = f
 	return f
 end
+
+-- A big picture icon hanging over the left edge of a panel. Returns nil
+-- when there is no image yet.
+local function bigIcon(parent: GuiObject, image: string, size: number, position: UDim2): ImageLabel?
+	if image == "" then
+		return nil
+	end
+	local i = Instance.new("ImageLabel")
+	i.Name = "BigIcon"
+	i.BackgroundTransparency = 1
+	i.Image = image
+	i.ScaleType = Enum.ScaleType.Fit
+	i.Size = UDim2.fromOffset(size, size)
+	i.AnchorPoint = Vector2.new(0, 0.5)
+	i.Position = position
+	i.ZIndex = 4
+	i.Parent = parent
+	return i
+end
+HUD.BigIcon = bigIcon
 
 local function build()
 	gui = Instance.new("ScreenGui")
@@ -195,6 +216,11 @@ local function build()
 	coinShine.BackgroundTransparency = 0.25
 	coinShine.Parent = coin
 	corner(coinShine, 5)
+	if Icons.Get("Coin") ~= "" then
+		-- The big picture coin replaces the drawn one.
+		coin.Visible = false
+		bigIcon(coinPanel, Icons.Get("Coin"), 70, UDim2.new(0, -8, 0.5, 0))
+	end
 	coinsLabel = label(coinPanel, "0", 32, UI.Gold)
 	coinsLabel.Size = UDim2.new(1, -70, 1, 0)
 	coinsLabel.Position = UDim2.fromOffset(62, 0)
@@ -216,6 +242,10 @@ local function build()
 	treasureLabel = label(treasurePanel, "Treasures: 0/0", 20, UI.Gold)
 	treasureLabel.Size = UDim2.new(1, -24, 1, 0)
 	treasureLabel.Position = UDim2.fromOffset(14, 0)
+	if bigIcon(treasurePanel, Icons.Get("Treasure"), 58, UDim2.new(0, -12, 0.5, -2)) then
+		treasureLabel.Position = UDim2.fromOffset(50, 0)
+		treasureLabel.Size = UDim2.new(1, -56, 1, 0)
+	end
 	treasureLabel.TextXAlignment = Enum.TextXAlignment.Left
 
 	-- Hint

@@ -102,10 +102,36 @@ function Dress.ApplyArea(root: Instance, area: string): number
 	return count
 end
 
+-- Dresses parts by name (see Style.NamedVariants), switching them to the
+-- variant's base material. Returns how many parts it dressed.
+function Dress.ApplyNamed(root: Instance, area: string): number
+	local map = Style.NamedVariants[area]
+	if not map then
+		return 0
+	end
+	local count = 0
+	for _, part in root:GetDescendants() do
+		if not part:IsA("BasePart") or part.Transparency > 0.3 then
+			continue
+		end
+		local key = map[part.Name]
+		local def = key and key ~= "" and Style.PackVariants[key]
+		if def and ensure(def) then
+			part.Material = def.Base
+			part.MaterialVariant = def.Name
+			count += 1
+		end
+	end
+	return count
+end
+
 function Dress.Apply(root: Instance)
 	for _, part in root:GetDescendants() do
 		if not part:IsA("BasePart") or part:IsA("TrussPart") or part.Transparency >= 1 or part:GetAttribute("NoDress") then
 			continue
+		end
+		if part.MaterialVariant ~= "" then
+			continue -- already dressed by its level
 		end
 		local def = pick(part)
 		if def and ensure(def) then

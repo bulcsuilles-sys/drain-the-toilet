@@ -978,7 +978,10 @@ function UndergroundBuilder.Build(): Model
 	buildDrainPipe(root)
 	buildJunction(root)
 	buildShaft(root)
-	buildSewer(root)
+	local sewer = buildSewer(root)
+	if sewer then
+		Dress.ApplyArea(sewer, "Sewer")
+	end
 	DeepBuilder.Build(root)
 	Dress.Apply(root)
 

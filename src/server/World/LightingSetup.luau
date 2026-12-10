@@ -44,9 +44,9 @@ function LightingSetup.Apply()
 	Lighting.OutdoorAmbient = Color3.fromRGB(128, 124, 120)
 	Lighting.ColorShift_Top = Color3.fromRGB(255, 232, 204)
 	Lighting.ColorShift_Bottom = Color3.fromRGB(0, 0, 0)
-	Lighting.EnvironmentDiffuseScale = 0.7
+	Lighting.EnvironmentDiffuseScale = 0.85
 	Lighting.EnvironmentSpecularScale = 1
-	Lighting.ShadowSoftness = 0.4
+	Lighting.ShadowSoftness = 0.18 -- crisp, sun-like shadow edges
 	Lighting.GlobalShadows = true
 
 	-- Clear out anything the template place came with, then add our own.

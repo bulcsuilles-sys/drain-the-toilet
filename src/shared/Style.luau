@@ -343,9 +343,25 @@ Style.PackVariants = {
 -- Per level: which plain material gets which pack texture.
 -- Small parts (under AreaVariantMinSize studs on their longest side) stay
 -- plain, so rings, rods and trim don't get a blurry patch of texture.
+-- Second round of pack textures (better looks for levels 1, 3, 4 and 6).
+local function packVariant(name: string, base: Enum.Material, studs: number, pattern: Enum.MaterialPattern, color: string, normal: string, rough: string)
+	return { Name = name, Base = base, StudsPerTile = studs, Pattern = pattern, Color = "rbxassetid://" .. color, Normal = "rbxassetid://" .. normal, Roughness = "rbxassetid://" .. rough, Metalness = "" }
+end
+-- Level 1: glazed cream bathroom tiles on the walls.
+Style.PackVariants.BathTiles = packVariant("DTT_BathTiles", Enum.Material.Marble, 6, Enum.MaterialPattern.Regular, "109343930315499", "131328155911622", "86950015749442")
+-- Level 3: real grey sewer bricks (neutral, so the walls keep their colour).
+Style.PackVariants.SewerBrickGrey = packVariant("DTT_SewerBrickGrey", Enum.Material.Brick, 8, Enum.MaterialPattern.Regular, "74526716940674", "125561556366413", "105061918694219")
+-- Level 4: rough dark basalt for the cave rock.
+Style.PackVariants.CaveBasalt = packVariant("DTT_CaveBasalt", Enum.Material.Slate, 18, Enum.MaterialPattern.Organic, "74111190282507", "140575298503533", "112836813037934")
+-- Level 6: a mosaic floor for the royal vault.
+Style.PackVariants.VaultMosaic = packVariant("DTT_VaultMosaic", Enum.Material.Marble, 10, Enum.MaterialPattern.Regular, "95847551673801", "107585023879834", "106338385813129")
+
 Style.AreaVariants = {
+	Sewer = {
+		[Enum.Material.Brick] = "SewerBrickGrey",
+	},
 	Caverns = {
-		[Enum.Material.Slate] = "CaveSlate",
+		[Enum.Material.Slate] = "CaveBasalt",
 		[Enum.Material.Cobblestone] = "MossyCobble",
 	},
 	Deep = {
@@ -358,6 +374,11 @@ Style.AreaVariants = {
 	},
 } :: { [string]: { [Enum.Material]: string } }
 Style.AreaVariantMinSize = 3
+-- Parts picked by name (they switch to the variant's base material).
+Style.NamedVariants = {
+	Bathroom = { Tiles = "BathTiles", TileTrim = "BathTiles" },
+	Bottom = { Floor = "VaultMosaic", Carpet = "" },
+} :: { [string]: { [string]: string } }
 
 -- UI palette
 Style.UI = {

@@ -147,7 +147,7 @@ Config.Stages = {
 Config.Water = {
 	-- Players stand on an invisible floor this far below the surface,
 	-- so they wade waist-deep.
-	WadeDepth = 2.6,
+	WadeDepth = 3.3,
 	-- How quickly the visible water catches up with the real level.
 	-- Higher is snappier, lower is smoother.
 	FollowSpeed = 1.2,
@@ -197,6 +197,12 @@ export type PlungerDef = {
 	CupMaterial: Enum.Material?,
 	Glow: Color3?, -- sparkles on the cup
 }
+
+-- The 3D throne in the Throne Vault (a private Model asset; 0 = use the
+-- simple part-built throne). Height in studs; yaw turns it to face the hall.
+Config.ThroneModelId = 94980166687732
+Config.ThroneModelHeight = 28
+Config.ThroneModelYaw = 0
 
 Config.DefaultPlunger = "Basic"
 Config.Plungers = {

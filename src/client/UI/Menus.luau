@@ -16,6 +16,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Shop = require(ReplicatedStorage.Shared.Shop)
+local Icons = require(ReplicatedStorage.Shared.Icons)
 local Kit = require(script.Parent.Kit)
 local Comfort = require(script.Parent.Parent.Controllers.Comfort)
 
@@ -27,6 +28,7 @@ local Profile: any
 
 local window: Frame
 local titleLabel: TextLabel
+local titleIcon: ImageLabel
 local tabRow: Frame
 local content: ScrollingFrame
 local openKind: string? = nil
@@ -822,7 +824,13 @@ function Menus.Open(kind: string, tab: string?)
 	end
 	openKind = kind
 	openTab = tab or TABS[kind][1]
-	titleLabel.Text = TITLES[kind] or kind
+	local image = Icons.Get(kind)
+	titleIcon.Image = image
+	titleIcon.Visible = image ~= ""
+	local title = TITLES[kind] or kind
+	-- With a picture the emoji in front of the name is not needed.
+	titleLabel.Text = if image ~= "" then (string.match(title, "^%S+%s+(.+)$") or title) else title
+	titleLabel.Position = UDim2.fromOffset(if image ~= "" then 86 else 24, -30)
 	window.Visible = true
 	Kit.Pop(window)
 	content.CanvasPosition = Vector2.zero
@@ -853,27 +861,47 @@ local function buildWindow(gui: ScreenGui)
 	g.Color = ColorSequence.new(Color3.fromRGB(60, 84, 140), K.Panel)
 	g.Parent = window
 
-	titleLabel = Kit.Label(window, "", 32, K.Gold)
-	titleLabel.Size = UDim2.new(1, -120, 0, 42)
-	titleLabel.Position = UDim2.fromOffset(20, 8)
-	titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+	-- The title sits on the top edge, half outside the window, with a big
+	-- picture hanging over the corner (like a sticker on the panel).
+	titleIcon = Instance.new("ImageLabel")
+	titleIcon.Name = "TitleIcon"
+	titleIcon.BackgroundTransparency = 1
+	titleIcon.ScaleType = Enum.ScaleType.Fit
+	titleIcon.Size = UDim2.fromOffset(104, 104)
+	titleIcon.Position = UDim2.fromOffset(-30, -62)
+	titleIcon.Rotation = -8
+	titleIcon.ZIndex = 8
+	titleIcon.Parent = window
 
-	local close = Kit.Button(window, "X", K.Red, UDim2.fromOffset(46, 46), Menus.Close)
-	close.AnchorPoint = Vector2.new(1, 0)
-	close.Position = UDim2.new(1, -10, 0, 8)
-	close.TextSize = 26
+	titleLabel = Kit.Label(window, "", 44, K.Text)
+	titleLabel.Size = UDim2.new(1, -200, 0, 56)
+	titleLabel.Position = UDim2.fromOffset(86, -30)
+	titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+	titleLabel.ZIndex = 8
+	local ts = titleLabel:FindFirstChildOfClass("UIStroke") or Instance.new("UIStroke")
+	ts.Thickness = 4
+	ts.Color = K.Stroke
+	ts.Parent = titleLabel
+
+	-- A chunky red X, tilted, sitting on the top-right corner.
+	local close = Kit.Button(window, "X", K.Red, UDim2.fromOffset(58, 58), Menus.Close)
+	close.AnchorPoint = Vector2.new(0.5, 0.5)
+	close.Position = UDim2.new(1, -8, 0, 6)
+	close.Rotation = 10
+	close.TextSize = 32
+	close.ZIndex = 8
 
 	tabRow = Instance.new("Frame")
 	tabRow.BackgroundTransparency = 1
 	tabRow.Size = UDim2.new(1, -24, 0, 42)
-	tabRow.Position = UDim2.fromOffset(12, 58)
+	tabRow.Position = UDim2.fromOffset(12, 40)
 	tabRow.Parent = window
 	local tl = Kit.List(tabRow, 6, true)
 	tl.HorizontalAlignment = Enum.HorizontalAlignment.Center
 
 	local inner = Kit.Frame(window, K.CardDark, 16)
-	inner.Size = UDim2.new(1, -24, 1, -116)
-	inner.Position = UDim2.fromOffset(12, 106)
+	inner.Size = UDim2.new(1, -24, 1, -98)
+	inner.Position = UDim2.fromOffset(12, 88)
 	inner.BackgroundTransparency = 0.3
 	content = Kit.Scroller(inner)
 	content.Size = UDim2.new(1, -8, 1, -12)
@@ -889,12 +917,12 @@ local function buildButtons(gui: ScreenGui): Frame
 	local holder = Instance.new("Frame")
 	holder.Name = "MenuButtons"
 	holder.BackgroundTransparency = 1
-	holder.Size = UDim2.fromOffset(210, 184)
+	holder.Size = UDim2.fromOffset(210, 192)
 	holder.AnchorPoint = Vector2.new(0, 1)
 	holder.Position = UDim2.new(0, 16, 0.5, -76)
 	holder.Parent = gui
 	local layout = Instance.new("UIGridLayout")
-	layout.CellSize = UDim2.fromOffset(101, 88)
+	layout.CellSize = UDim2.fromOffset(101, 92)
 	layout.CellPadding = UDim2.fromOffset(8, 8)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = holder
@@ -912,6 +940,9 @@ local function buildButtons(gui: ScreenGui): Frame
 		b.LayoutOrder = i
 		b.TextSize = 19
 		b.Name = def.Kind .. "Button"
+		if Kit.SetIcon(b, Icons.Get(def.Kind)) then
+			b.TextSize = 18
+		end
 		if def.Kind == "Shop" then
 			-- Easy to find: a shine sweeping across it every few seconds and a
 			-- tilt wiggle (not while you're hovering or with reduced motion).
@@ -963,6 +994,11 @@ local function buildButtons(gui: ScreenGui): Frame
 	end)
 	gear.Name = "SettingsButton"
 	gear.TextSize = 26
+	if Icons.Get("Settings") ~= "" then
+		Kit.SetIcon(gear, Icons.Get("Settings"), 1.15)
+		local icon = gear:FindFirstChild("Icon") :: ImageLabel
+		icon.Position = UDim2.fromScale(0.5, 0.45)
+	end
 	gear.AnchorPoint = Vector2.new(0, 1)
 	gear.Position = UDim2.new(0, 16, 0.5, -268)
 	return holder

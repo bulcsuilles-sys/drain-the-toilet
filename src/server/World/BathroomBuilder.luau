@@ -14,6 +14,7 @@
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
 local Style = require(game:GetService("ReplicatedStorage").Shared.Style)
 local Build = require(script.Parent.Build)
+local Dress = require(script.Parent.Dress)
 
 local BathroomBuilder = {}
 
@@ -581,6 +582,7 @@ function BathroomBuilder.Build()
 		end
 	end
 
+	Dress.ApplyNamed(bathroom, "Bathroom")
 	bathroom.Parent = workspace
 end
 

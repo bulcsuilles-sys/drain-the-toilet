@@ -111,21 +111,28 @@ local function groundLift(tool: Tool): number
 	return math.clamp(length - hit.Distance + 0.15, 0, 2.5)
 end
 
--- Animate the stroke each frame: fast push down, springy return.
-local PUSH = 0.07
-local RETURN = 0.22
+-- Animate the stroke each frame, like a real plunge: a short wind-up
+-- (lift), a hard push down, a moment pressed into the drain, then a
+-- springy pull back up. strokeS is how far down the stroke is (negative
+-- during the wind-up); the body pose below follows it.
+local LIFT = 0.06
+local PUSH = 0.08
+local HOLD = 0.05
+local RETURN = 0.2
+local strokeS = 0
 local function animate()
 	local tool = equippedTool
 	if not tool or not restGrip then
 		return
 	end
 	if strokeStart < 0 then
+		strokeS = 0
 		-- Resting: still keep the cup out of the floor.
 		tool.Grip = CFrame.new(0, -groundLift(tool), 0) * restGrip
 		return
 	end
 	local t = os.clock() - strokeStart
-	local total = PUSH + RETURN
+	local total = LIFT + PUSH + HOLD + RETURN
 	local style = player:GetAttribute("PlungeAnim")
 	local spin = if style == "AnimSpin" and t < total then CFrame.Angles(0, t / total * math.pi * 2, 0) else CFrame.identity
 	if style == "AnimDouble" and t < total then
@@ -136,15 +143,21 @@ local function animate()
 		end
 	end
 	local s: number
-	if t < PUSH then
-		s = t / PUSH
-	elseif t < PUSH + RETURN then
-		local u = (t - PUSH) / RETURN
+	if t < LIFT then
+		s = -0.3 * math.sin(t / LIFT * math.pi / 2)
+	elseif t < LIFT + PUSH then
+		local u = (t - LIFT) / PUSH
+		s = -0.3 + 1.3 * (u * u) -- accelerate into the drain
+	elseif t < LIFT + PUSH + HOLD then
+		s = 1
+	elseif t < total then
+		local u = (t - LIFT - PUSH - HOLD) / RETURN
 		-- ease out with a tiny overshoot
 		s = 1 - (1 - (1 - u) ^ 3) - math.sin(u * math.pi) * 0.12
 	else
 		s = 0
 	end
+	strokeS = s
 	if os.clock() - strokeStart >= total then
 		strokeStart = -1
 	end
@@ -154,6 +167,52 @@ local function animate()
 	if mesh then
 		local squash = math.max(s, 0) * depth
 		mesh.Scale = Vector3.new(1 + 0.28 * squash, 1 - 0.42 * squash, 1 + 0.28 * squash)
+	end
+end
+
+-- The body plunges too: both hands on the stick, the knees bend and the
+-- back leans over the drain as the cup goes down, then everything springs
+-- back. Set after the animator each frame (Stepped), on top of its pose.
+local holdWeight = 0
+local function bodyPose(_: number, dt: number)
+	local character = player.Character
+	if not character then
+		return
+	end
+	local target = if equippedTool and equippedTool.Parent == character then 1 else 0
+	holdWeight += (target - holdWeight) * (1 - math.exp(-10 * dt))
+	if holdWeight < 0.01 then
+		return
+	end
+	local w = holdWeight
+	local s = strokeS
+	local down = math.max(s, 0)
+	local function joint(part: string, name: string): Motor6D?
+		local p = character:FindFirstChild(part)
+		local m = p and p:FindFirstChild(name)
+		return if m and m:IsA("Motor6D") then m else nil
+	end
+	local function apply(m: Motor6D?, cf: CFrame)
+		if m then
+			m.Transform = m.Transform * CFrame.identity:Lerp(cf, w)
+		end
+	end
+	if character:FindFirstChild("LowerTorso") then
+		-- R15
+		apply(joint("LowerTorso", "Root"), CFrame.new(0, -0.32 * down + 0.06 * math.min(s, 0), 0))
+		apply(joint("UpperTorso", "Waist"), CFrame.Angles(-0.38 * down + 0.12 * math.min(s, 0), 0, 0))
+		apply(joint("RightUpperArm", "RightShoulder"), CFrame.Angles(-0.4 * s, 0, 0))
+		-- The left hand joins the right one on the stick.
+		apply(joint("LeftUpperArm", "LeftShoulder"), CFrame.Angles(1.3 - 0.45 * s, 0, 0.42))
+		apply(joint("LeftLowerArm", "LeftElbow"), CFrame.Angles(0.35, 0, 0))
+		for _, side in { "Left", "Right" } do
+			apply(joint(side .. "UpperLeg", side .. "Hip"), CFrame.Angles(0.45 * down, 0, 0))
+			apply(joint(side .. "LowerLeg", side .. "Knee"), CFrame.Angles(-0.7 * down, 0, 0))
+		end
+	else
+		-- R6: lean and push with the arms.
+		apply(joint("Torso", "Right Shoulder"), CFrame.Angles(0, 0, 0.4 * s))
+		apply(joint("Torso", "Left Shoulder"), CFrame.Angles(0, 0, -(1.3 - 0.45 * s)))
 	end
 end
 
@@ -197,6 +256,9 @@ local function tryPlunge()
 	Remotes.Get("Plunge"):FireServer()
 	local tip = tipPosition() or (root.Position + root.CFrame.LookVector * 3)
 	Effects.LocalPlunge(Vector3.new(tip.X, Water.GetWaterY(), tip.Z))
+	if Water.Ripple then
+		Water.Ripple(tip)
+	end
 	Water.Boost(Config.Water.SwirlPerPlunge)
 end
 
@@ -272,6 +334,7 @@ function PlungerController.Start(hud: any, effects: any, water: any)
 	end
 
 	RunService.RenderStepped:Connect(animate)
+	RunService.Stepped:Connect(bodyPose)
 end
 
 return PlungerController

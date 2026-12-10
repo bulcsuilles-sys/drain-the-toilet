@@ -1,11 +1,13 @@
 --!strict
--- Swimming legs. While your character is in the water it treads water:
--- the legs kick up and down (a flutter kick), faster when you move, so it
--- looks like you are swimming to stay on top instead of standing on an
--- invisible floor.
+-- Treading water. While your character is in the water it floats at the
+-- surface (it never swims under): the body bobs gently, the legs pedal in
+-- slow alternating circles (an "eggbeater" kick, the way water polo
+-- players stay up) and the arms scull side to side just under the
+-- surface. Moving leans the body forward and turns the pedalling into a
+-- quicker kick with a small breaststroke pull.
 --
--- Works for R15 and R6 avatars. The kick is layered on top of whatever
--- animation is playing by adjusting the leg joints after the animator has
+-- Works for R15 and R6 avatars. The pose is layered on top of whatever
+-- animation is playing by setting joint Transforms after the animator has
 -- posed them each frame (RunService.Stepped).
 
 local Players = game:GetService("Players")
@@ -19,31 +21,58 @@ local SwimController = {}
 local player = Players.LocalPlayer
 local Water: any
 
-type Leg = { Hip: Motor6D, Knee: Motor6D?, Side: number, R6: boolean }
+type Joint = { M: Motor6D, Side: number }
 
-local legs: { Leg } = {}
-local weight = 0 -- 0 = walking normally, 1 = fully swimming
+local rig = {
+	R6 = false,
+	Root = nil :: Motor6D?,
+	Waist = nil :: Motor6D?,
+	Hips = {} :: { Joint },
+	Knees = {} :: { Joint },
+	Shoulders = {} :: { Joint },
+	Elbows = {} :: { Joint },
+}
+local weight = 0 -- 0 = walking normally, 1 = fully floating
+local moveWeight = 0 -- 0 = treading in place, 1 = swimming along the top
 local clock = 0
 
-local function findLegs(character: Model)
-	table.clear(legs)
+local function findRig(character: Model)
+	rig.Root, rig.Waist = nil, nil
+	for _, list in { rig.Hips, rig.Knees, rig.Shoulders, rig.Elbows } do
+		table.clear(list)
+	end
 	local function motor(partName: string, jointName: string): Motor6D?
 		local part = character:FindFirstChild(partName)
 		local m = part and part:FindFirstChild(jointName)
 		return if m and m:IsA("Motor6D") then m else nil
 	end
-	-- R15
-	local lHip, rHip = motor("LeftUpperLeg", "LeftHip"), motor("RightUpperLeg", "RightHip")
-	if lHip and rHip then
-		table.insert(legs, { Hip = lHip, Knee = motor("LeftLowerLeg", "LeftKnee"), Side = 1, R6 = false })
-		table.insert(legs, { Hip = rHip, Knee = motor("RightLowerLeg", "RightKnee"), Side = -1, R6 = false })
-		return
+	local function add(list: { Joint }, m: Motor6D?, side: number)
+		if m then
+			table.insert(list, { M = m, Side = side })
+		end
 	end
-	-- R6: the hips live in the Torso.
-	local l6, r6 = motor("Torso", "Left Hip"), motor("Torso", "Right Hip")
-	if l6 and r6 then
-		table.insert(legs, { Hip = l6, Side = 1, R6 = true })
-		table.insert(legs, { Hip = r6, Side = -1, R6 = true })
+	if character:FindFirstChild("LowerTorso") then
+		rig.R6 = false
+		rig.Root = motor("LowerTorso", "Root")
+		rig.Waist = motor("UpperTorso", "Waist")
+		add(rig.Hips, motor("LeftUpperLeg", "LeftHip"), 1)
+		add(rig.Hips, motor("RightUpperLeg", "RightHip"), -1)
+		add(rig.Knees, motor("LeftLowerLeg", "LeftKnee"), 1)
+		add(rig.Knees, motor("RightLowerLeg", "RightKnee"), -1)
+		add(rig.Shoulders, motor("LeftUpperArm", "LeftShoulder"), 1)
+		add(rig.Shoulders, motor("RightUpperArm", "RightShoulder"), -1)
+		add(rig.Elbows, motor("LeftLowerArm", "LeftElbow"), 1)
+		add(rig.Elbows, motor("RightLowerArm", "RightElbow"), -1)
+	else
+		-- R6: hips and shoulders live in the Torso.
+		rig.R6 = true
+		local root = character:FindFirstChild("HumanoidRootPart")
+		local rj = root and root:FindFirstChild("RootJoint")
+		rig.Root = if rj and rj:IsA("Motor6D") then rj else nil
+		add(rig.Hips, motor("Torso", "Left Hip"), 1)
+		add(rig.Hips, motor("Torso", "Right Hip"), -1)
+		add(rig.Shoulders, motor("Torso", "Left Shoulder"), 1)
+		add(rig.Shoulders, motor("Torso", "Right Shoulder"), -1)
 	end
 end
 
@@ -53,36 +82,91 @@ local function inWater(root: BasePart): boolean
 	return p.Y < y + 2.5 and p.Y > y - 7 and DrainMath.IsOverWater(p, y, -1)
 end
 
+-- Blend a pose into the joint, so going in and out of water is smooth.
+local function pose(m: Motor6D, cf: CFrame, w: number)
+	m.Transform = m.Transform:Lerp(cf, w)
+end
+
+local holdingTool = false
+
+local function stepR15(w: number, mv: number)
+	local t = clock
+	-- Bob: the whole body rises a little on each push of the legs.
+	if rig.Root then
+		local bob = math.sin(t * 2) * 0.16
+		local lean = -0.35 * mv -- lean forward when swimming along
+		pose(rig.Root, CFrame.new(0, bob, 0) * CFrame.Angles(lean, math.sin(t) * 0.04, 0), w)
+	end
+	if rig.Waist then
+		pose(rig.Waist, CFrame.Angles(0.08 + 0.1 * mv, 0, 0), w)
+	end
+	-- Legs: thighs forward like sitting on a chair, each lower leg pedals
+	-- in a slow circle, the two legs half a turn apart.
+	for _, hip in rig.Hips do
+		local phase = t * (2 + 2.5 * mv) + (if hip.Side > 0 then 0 else math.pi)
+		local tread = CFrame.Angles(0.75 + 0.18 * math.sin(phase), 0, hip.Side * (0.22 + 0.08 * math.cos(phase)))
+		local kick = CFrame.Angles(math.sin(phase) * 0.5, 0, 0)
+		pose(hip.M, tread:Lerp(kick, mv), w)
+	end
+	for _, knee in rig.Knees do
+		local phase = t * (2 + 2.5 * mv) + (if knee.Side > 0 then 0 else math.pi)
+		local tread = CFrame.Angles(-1.05 - 0.3 * math.cos(phase), 0, 0)
+		local kick = CFrame.Angles(-(0.2 + 0.3 * math.max(0, math.sin(phase + 1.2))), 0, 0)
+		pose(knee.M, tread:Lerp(kick, mv), w)
+	end
+	-- Arms: held out to the sides just under the surface, sweeping
+	-- forward and back (sculling). Swimming adds a slow breaststroke pull.
+	-- Holding the plunger, the arms are busy plunging instead.
+	if holdingTool then
+		return
+	end
+	for _, sh in rig.Shoulders do
+		local s = math.sin(t * 2.6)
+		local tread = CFrame.Angles(0.35, sh.Side * 0.35 * s, -sh.Side * 1.15)
+		local pull = math.sin(t * 2.5)
+		local stroke = CFrame.Angles(1.3 + 0.35 * pull, sh.Side * 0.5 * pull, -sh.Side * 0.4)
+		pose(sh.M, tread:Lerp(stroke, mv), w)
+	end
+	for _, el in rig.Elbows do
+		local bend = 0.45 + 0.15 * math.sin(t * 2.6 + 0.8)
+		pose(el.M, CFrame.Angles(bend + 0.3 * mv, 0, 0), w)
+	end
+end
+
+local function stepR6(w: number, mv: number)
+	local t = clock
+	if rig.Root then
+		pose(rig.Root, CFrame.new(0, 0, math.sin(t * 2) * 0.16), w)
+	end
+	for _, hip in rig.Hips do
+		local phase = t * (2 + 2.5 * mv) + (if hip.Side > 0 then 0 else math.pi)
+		pose(hip.M, CFrame.Angles(0, 0, hip.Side * (0.5 + 0.35 * math.sin(phase))), w)
+	end
+	for _, sh in (if holdingTool then {} else rig.Shoulders) :: { Joint } do
+		pose(sh.M, CFrame.Angles(-sh.Side * 1.1, 0, sh.Side * 0.4 * math.sin(t * 2.6)), w)
+	end
+end
+
 local function step(_: number, dt: number)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if not root or not humanoid or #legs == 0 then
+	if not root or not humanoid or #rig.Hips == 0 then
 		return
 	end
 	local target = if inWater(root) and humanoid.Health > 0 then 1 else 0
-	weight += (target - weight) * (1 - math.exp(-8 * dt))
+	weight += (target - weight) * (1 - math.exp(-6 * dt))
 	if weight < 0.01 then
 		return
 	end
 	local moving = humanoid.MoveDirection.Magnitude > 0.1
-	clock += dt * (if moving then 9 else 5.5)
-	local swing = if moving then 0.55 else 0.4
-	for _, leg in legs do
-		-- Legs kick in opposite phase, like a real flutter kick.
-		local phase = clock + (if leg.Side > 0 then 0 else math.pi)
-		local hip = math.sin(phase) * swing * weight
-		if leg.R6 then
-			-- R6 hips swing about their Z axis (the right hip is mirrored).
-			leg.Hip.Transform = CFrame.Angles(0, 0, hip * leg.Side)
-		else
-			leg.Hip.Transform = CFrame.Angles(hip, 0, 0)
-			if leg.Knee then
-				-- The knee bends on the way back and straightens on the kick.
-				local bend = (0.25 + 0.3 * math.max(0, math.sin(phase + 1.2))) * weight
-				leg.Knee.Transform = CFrame.Angles(-bend, 0, 0)
-			end
-		end
+	moveWeight += ((if moving then 1 else 0) - moveWeight) * (1 - math.exp(-5 * dt))
+	clock += dt
+	holdingTool = character:FindFirstChildOfClass("Tool") ~= nil
+	if rig.R6 then
+		stepR6(weight, moveWeight)
+	else
+		stepR15(weight, moveWeight)
 	end
 end
 
@@ -93,7 +177,7 @@ function SwimController.Start(water: any)
 		character:WaitForChild("Humanoid", 10)
 		-- Joints arrive with the parts; give the avatar a moment to load.
 		task.wait(0.5)
-		findLegs(character)
+		findRig(character)
 	end
 	player.CharacterAdded:Connect(onCharacter)
 	if player.Character then
