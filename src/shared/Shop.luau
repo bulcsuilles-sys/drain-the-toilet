@@ -53,16 +53,16 @@ Shop.Items = {
 	{ Key = "StarterPack", Name = "Starter Pack", Description = "A head start: a pile of coins, 15 min of 2x Coins, a Super Plunge and the Sparkle Trail. Once per player!", Category = "Featured", Kind = "Unlock", Id = 0, Price = 49, Icon = "\u{1F381}", Color = PINK },
 
 	-- A. Permanent gamepasses
-	{ Key = "VIP", Name = "VIP", Description = "VIP name tag and chat colour, the VIP Velvet plunger skin and VIP trail, +50% daily rewards, and the VIP lounge in your lobby.", Category = "Gamepasses", Kind = "Pass", Id = 0, Price = 199, Icon = "\u{1F451}", Color = GOLD },
+	{ Key = "VIP", Name = "VIP", Description = "+50% bag space, VIP name tag and chat colour, the VIP Velvet plunger skin and VIP trail, +50% daily rewards, and the VIP area on the tank.", Category = "Gamepasses", Kind = "Pass", Id = 0, Price = 199, Icon = "\u{1F451}", Color = GOLD },
 	{ Key = "Power2x", Name = "2x Plunging Power", Description = "Every plunge drains twice as much. Works with every plunger, forever.", Category = "Gamepasses", Kind = "Pass", Id = 0, Price = 249, Icon = "\u{1F4AA}", Color = ORANGE },
-	{ Key = "Coins2x", Name = "2x Coins", Description = "Earn twice the coins from plunging and finds, forever.", Category = "Gamepasses", Kind = "Pass", Id = 0, Price = 149, Icon = "\u{1F4B0}", Color = GOLD },
-	{ Key = "UnlimitedBag", Name = "Unlimited Storage", Description = "Your bag never fills up. Carry as many finds as you like.", Category = "Gamepasses", Kind = "Pass", Id = 0, Price = 99, Icon = "\u{1F392}", Color = GREEN },
+	{ Key = "Coins2x", Name = "2x Coins", Description = "Your water and finds sell for twice as much, forever.", Category = "Gamepasses", Kind = "Pass", Id = 0, Price = 149, Icon = "\u{1F4B0}", Color = GOLD },
+	{ Key = "UnlimitedBag", Name = "Mega Tank", Description = "Triple bag space: carry 3x the water, so you sell less often.", Category = "Gamepasses", Kind = "Pass", Id = 0, Price = 99, Icon = "\u{1F392}", Color = GREEN },
 	{ Key = "AutoPlunge", Name = "Auto Plunge", Description = "Plunges for you while you stand in the water (at 60% of your normal speed), so you can look around. Toggle it on the HUD.", Category = "Gamepasses", Kind = "Pass", Id = 0, Price = 299, Icon = "\u{1F916}", Color = BLUE },
 	{ Key = "PremiumPlungers", Name = "Premium Plunger Collection", Description = "Three exclusive plunger skins with their own effects: Toxic, Lava and Frost. Looks only, no extra power.", Category = "Gamepasses", Kind = "Pass", Id = 0, Price = 199, Icon = "\u{2728}", Color = PURPLE },
 	{ Key = "ExtraSlot", Name = "Extra Equipment Slot", Description = "Equip a second piece of gear at the same time.", Category = "Gamepasses", Kind = "Pass", Id = 0, Price = 149, Icon = "\u{2795}", Color = TEAL },
 
 	-- B. Boosts (repeatable). Timed boosts stack: buying again adds time.
-	{ Key = "CoinsBoost", Name = "2x Coins Boost", Description = "Double coins for 15 minutes. Follows you to any lobby.", Category = "Boosts", Kind = "Product", Id = 0, Price = 49, Icon = "\u{1F4B0}", Color = GOLD, Duration = 15 * 60 },
+	{ Key = "CoinsBoost", Name = "2x Coins Boost", Description = "Water and finds sell for double for 15 minutes. Follows you to any lobby.", Category = "Boosts", Kind = "Product", Id = 0, Price = 49, Icon = "\u{1F4B0}", Color = GOLD, Duration = 15 * 60 },
 	{ Key = "PowerBoost", Name = "2x Power Boost", Description = "Double plunging power for 15 minutes. Follows you to any lobby.", Category = "Boosts", Kind = "Product", Id = 0, Price = 79, Icon = "\u{1F4AA}", Color = ORANGE, Duration = 15 * 60 },
 	{ Key = "LuckyBoost", Name = "Lucky Discovery", Description = "For 15 minutes: twice as many finds, and rare ones are 3x as likely.", Category = "Boosts", Kind = "Product", Id = 0, Price = 39, Icon = "\u{1F340}", Color = GREEN, Duration = 15 * 60 },
 	{ Key = "SuperPlunge", Name = "Super Plunge", Description = "A giant golden plunger SLAM that drains 3% of the current stage at once. Saved until you use it.", Category = "Boosts", Kind = "Product", Id = 0, Price = 99, Icon = "\u{1F4A5}", Color = GOLD },

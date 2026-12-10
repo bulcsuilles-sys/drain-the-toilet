@@ -27,9 +27,11 @@ export type UpgradeDef = {
 Economy.Upgrades = {
 	{ Id = "Power", Name = "Plunge Power", Description = "+15% drain from every plunge", BaseCost = 150, Growth = 1.45, MaxLevel = 25, PerLevel = 0.15, Icon = "\u{1F4AA}" },
 	{ Id = "Speed", Name = "Plunge Speed", Description = "Plunge 3% faster", BaseCost = 400, Growth = 1.9, MaxLevel = 10, PerLevel = 0.03, Icon = "\u{26A1}" },
-	{ Id = "Coins", Name = "Coin Bonus", Description = "+10% coins from plunging", BaseCost = 200, Growth = 1.45, MaxLevel = 25, PerLevel = 0.1, Icon = "\u{1F4B0}" },
+	{ Id = "Coins", Name = "Bigger Scoops", Description = "+10% water from every plunge", BaseCost = 200, Growth = 1.45, MaxLevel = 25, PerLevel = 0.1, Icon = "\u{1FAA3}" },
 	{ Id = "Luck", Name = "Lucky Hands", Description = "+10% chance to dredge up finds", BaseCost = 1000, Growth = 1.8, MaxLevel = 10, PerLevel = 0.1, Icon = "\u{1F340}" },
-	{ Id = "Bag", Name = "Bigger Bag", Description = "Carry 10 more finds", BaseCost = 500, Growth = 1.7, MaxLevel = 10, PerLevel = 10, Icon = "\u{1F392}" },
+	-- The main early buy (like the bucket/jug upgrades in drain-and-sell
+	-- games): each level carries 45% more water, so fewer trips to sell.
+	{ Id = "Bag", Name = "Bigger Bag", Description = "Carry 45% more water", BaseCost = 100, Growth = 1.75, MaxLevel = 20, PerLevel = 0.45, Icon = "\u{1F392}" },
 } :: { UpgradeDef }
 
 function Economy.GetUpgrade(id: string): UpgradeDef?
@@ -118,8 +120,39 @@ Economy.Finds = {
 	{ Id = "Ruby", Name = "Sewer Ruby", Rarity = "Legendary", Value = 2500 },
 } :: { FindDef }
 
-Economy.FindChance = 0.015 -- per plunge, before luck
-Economy.BaseBagSize = 30
+Economy.FindChance = 0.008 -- per plunge, before luck
+
+---------------------------------------------------------------------------
+-- Water: every plunge scoops drained water into your bag. When the bag is
+-- full you can't plunge until you sell it at a Sell Station (one floats on
+-- the water on every level, and there's a Sell Bin on every floor).
+-- Deeper water is worth more. See docs/pacing.md for how this was chosen
+-- (it pays about what plunging used to pay directly, plus the trips).
+---------------------------------------------------------------------------
+Economy.LitersPerPlunge = 5 -- times the player's water multiplier
+Economy.CoinsPerLiter = 0.25 -- times Config.StageCoinMultiplier[stage]
+Economy.BaseBagSize = 150 -- litres, before upgrades
+Economy.VIPBagBonus = 1.5 -- VIP carries 50% more
+Economy.MegaTankBonus = 3 -- the Mega Tank gamepass triples it
+
+-- Litres a bag holds at a Bigger Bag level, with or without VIP / Mega Tank.
+function Economy.BagCapacity(level: number, vip: boolean, megaTank: boolean): number
+	local def = Economy.GetUpgrade("Bag")
+	local growth = 1 + (if def then def.PerLevel else 0.45)
+	local size = Economy.BaseBagSize * growth ^ level
+	if vip then
+		size *= Economy.VIPBagBonus
+	end
+	if megaTank then
+		size *= Economy.MegaTankBonus
+	end
+	return math.floor(size / 5 + 0.5) * 5
+end
+
+-- Coins one litre of water from this stage sells for.
+function Economy.LiterValue(stage: number): number
+	return Economy.CoinsPerLiter * Config.StageCoinMultiplier[math.clamp(stage, 1, #Config.StageCoinMultiplier)]
+end
 -- Lucky Discovery boost: this many times the chance, and rarer finds are
 -- this many times more likely.
 Economy.LuckyBoostChance = 2
@@ -245,7 +278,8 @@ export type StatsInput = {
 	Gear: { string }, -- equipped
 	HasPower2x: boolean, -- gamepass
 	HasCoins2x: boolean, -- gamepass
-	HasUnlimitedBag: boolean, -- gamepass
+	HasUnlimitedBag: boolean, -- Mega Tank gamepass (key kept for old saves)
+	HasVIP: boolean?, -- VIP gamepass: bigger bag
 	PowerBoost: boolean, -- 15-minute boost active
 	CoinsBoost: boolean,
 	LuckyBoost: boolean,
@@ -257,7 +291,9 @@ export type Stats = {
 	CoinMultiplier: number,
 	FindChance: number,
 	RareBoost: number,
-	BagSize: number,
+	BagSize: number, -- litres of water
+	Liters: number, -- litres scooped per plunge
+	LiterBonus: number, -- multiplier on what each litre sells for (2x Coins, boosts, rounds)
 	CritChance: number,
 	CritPower: number,
 	WalkSpeed: number,
@@ -275,6 +311,10 @@ function Economy.Stats(input: StatsInput): Stats
 	end
 	local power = plunger.Power * (1 + per("Power") * level("Power"))
 	local coins = plunger.CoinMultiplier * (1 + per("Coins") * level("Coins"))
+	-- How much each plunge scoops: the plunger and the Bigger Scoops
+	-- upgrade. Passes and boosts make the water worth more instead, so
+	-- they don't just fill the bag faster.
+	local scoop = coins
 	local luck = 1 + (plunger.Luck or 0) + per("Luck") * level("Luck")
 	local walk = 1
 	local light = false
@@ -313,7 +353,9 @@ function Economy.Stats(input: StatsInput): Stats
 		CoinMultiplier = coins,
 		FindChance = math.min(chance, 0.5),
 		RareBoost = rare,
-		BagSize = if input.HasUnlimitedBag then math.huge else Economy.BaseBagSize + per("Bag") * level("Bag"),
+		BagSize = Economy.BagCapacity(level("Bag"), input.HasVIP == true, input.HasUnlimitedBag),
+		Liters = Economy.LitersPerPlunge * scoop,
+		LiterBonus = coins / math.max(scoop, 0.001),
 		CritChance = plunger.CritChance or 0,
 		CritPower = plunger.CritPower or 1,
 		WalkSpeed = walk,

@@ -139,6 +139,25 @@ function DrainMath.WaterYFromState(state: Instance): number
 	return DrainMath.StageWaterY(stage, work / math.max(required, 1))
 end
 
+-- Which level (stage index) a position is physically in, going by height.
+-- The HUD uses it so the title names the place you are standing in, even
+-- when the water has already moved on to a deeper stage.
+function DrainMath.LevelAt(position: Vector3): number
+	local y = position.Y
+	if y >= U.DrainPipeTopY - 2 then
+		return 1
+	elseif y >= U.Junction.FloorY - 6 then
+		return 2
+	elseif y >= Sewer.FloorY - 6 then
+		return 3
+	elseif y >= U.Caverns.FloorY - 6 then
+		return 4
+	elseif y >= U.Deep.FloorY - 6 then
+		return 5
+	end
+	return 6
+end
+
 -- Is a position in the water, close enough to plunge?
 function DrainMath.IsInPlungeZone(position: Vector3, waterY: number, slack: number): boolean
 	local P = Config.Plunge

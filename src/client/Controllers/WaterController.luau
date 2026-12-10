@@ -44,6 +44,8 @@ local vortexInner: Part
 local armParts: { Part } = {}
 local foamParts: { Part } = {}
 local duckParts: { Part } = {}
+local duckRest: CFrame? = nil -- where the duck sits once the water is gone
+local DUCK_REST_HEIGHT = 8 -- body centre above the floor when it sits on it
 local duckOffsets: { CFrame } = {}
 
 -- Junk floating in the murky underground water: barrels, tyres, a pallet.
@@ -160,11 +162,12 @@ local function build()
 	folder.Name = "LocalWater"
 	folder.Parent = workspace
 
-	-- Glass looked milky and washed everything out, so the surface is a
-	-- tinted see-through layer over an opaque deep-blue layer below the feet.
-	surface = newPart("Surface", Enum.PartType.Cylinder, C.Water, 0.3)
-	surface.Reflectance = 0.18
-	deep = newPart("Deep", Enum.PartType.Cylinder, C.WaterDeep, 0)
+	-- Clear water: a lightly tinted, mostly see-through surface so you can
+	-- see the floor, treasures and your own legs underneath. (The old
+	-- opaque deep layer is kept but hidden, in case a style wants it.)
+	surface = newPart("Surface", Enum.PartType.Cylinder, C.Water, 0.68)
+	surface.Reflectance = 0.12
+	deep = newPart("Deep", Enum.PartType.Cylinder, C.WaterDeep, 1)
 	vortexOuter = newPart("VortexOuter", Enum.PartType.Cylinder, C.WaterDeep, 0.15)
 	vortexInner = newPart("VortexInner", Enum.PartType.Cylinder, C.WaterVortex, 0.05)
 
@@ -259,7 +262,7 @@ local function applyZone(zone: DrainMath.Zone)
 		colors = { Color3.fromRGB(60, 255, 230), Color3.fromRGB(20, 140, 200), Color3.fromRGB(10, 60, 120), Color3.fromRGB(200, 255, 250) }
 	end
 	surface.Material = if waterStyle == "WaterNeon" then Enum.Material.Neon else Enum.Material.SmoothPlastic
-	surface.Transparency = if waterStyle == "WaterNeon" then 0.45 else 0.3
+	surface.Transparency = if waterStyle == "WaterNeon" then 0.55 else 0.68
 	local glitter = surface:FindFirstChild("Glitter") :: ParticleEmitter?
 	if waterStyle == "WaterGlitter" and not glitter then
 		local e = Instance.new("ParticleEmitter")
@@ -288,8 +291,8 @@ local function applyZone(zone: DrainMath.Zone)
 		part.Color = colors[4]
 	end
 	local round = zone.Kind ~= "Box"
-	vortexOuter.Transparency = if round then 0.15 else 1
-	vortexInner.Transparency = if round then 0.05 else 1
+	vortexOuter.Transparency = if round then 0.55 else 1
+	vortexInner.Transparency = if round then 0.4 else 1
 	-- Flowing streaks in the tunnel are fainter than the swirl arms.
 	for i, part in armParts do
 		local t = ((i - 1) % ARM_SEGMENTS) / ARM_SEGMENTS
@@ -442,8 +445,13 @@ local function update(dt: number)
 	local follow = if rising then WaterCfg.RefillFollowSpeed else WaterCfg.FollowSpeed
 	currentY += (targetY - currentY) * (1 - math.exp(-follow * dt))
 
+	-- With the toilet fully drained there is no water left, so nothing
+	-- swirls and the duck sits still on the floor like a real one would.
+	local dry = state:GetAttribute("Phase") == "Drained"
 	swirlBoost *= math.exp(-WaterCfg.SwirlDecay * dt)
-	rotation += (WaterCfg.SwirlBase + swirlBoost) * dt
+	if not dry then
+		rotation += (WaterCfg.SwirlBase + swirlBoost) * dt
+	end
 
 	local y = currentY
 	local zone = DrainMath.ZoneAt(y)
@@ -459,7 +467,18 @@ local function update(dt: number)
 	table.clear(bulkCFrames)
 
 	local duckCF = if zone.Kind == "Box" then placeTunnel(zone, y, resize) else placeRound(zone, y, resize)
-	duckCF *= CFrame.Angles(math.sin(clock * 1.3) * 0.05, 0, math.sin(clock * 1.7) * 0.07)
+	if dry then
+		-- Rest on the floor: keep where it stranded, no bobbing or tilting.
+		if not duckRest then
+			local p = duckCF.Position
+			local restY = Config.Underground.Bottom.FloorY + DUCK_REST_HEIGHT
+			duckRest = CFrame.new(p.X, restY, p.Z) * duckCF.Rotation
+		end
+		duckCF = duckRest :: CFrame
+	else
+		duckRest = nil
+		duckCF *= CFrame.Angles(math.sin(clock * 1.3) * 0.05, 0, math.sin(clock * 1.7) * 0.07)
+	end
 	for i, part in duckParts do
 		table.insert(bulkParts, part)
 		table.insert(bulkCFrames, duckCF * duckOffsets[i])

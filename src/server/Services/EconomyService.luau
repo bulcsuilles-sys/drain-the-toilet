@@ -41,6 +41,7 @@ function EconomyService.Stats(player: Player): Economy.Stats
 		HasPower2x = d.Passes.Power2x == true,
 		HasCoins2x = d.Passes.Coins2x == true,
 		HasUnlimitedBag = d.Passes.UnlimitedBag == true,
+		HasVIP = d.Passes.VIP == true,
 		PowerBoost = PlayerDataService.BoostActive(player, "PowerBoost"),
 		CoinsBoost = PlayerDataService.BoostActive(player, "CoinsBoost"),
 		LuckyBoost = PlayerDataService.BoostActive(player, "LuckyBoost"),
@@ -156,17 +157,32 @@ end
 -- Plunging
 ---------------------------------------------------------------------------
 
--- Called by PlungeService for every plunge that counted. Pays coins, maybe
--- dredges up a find, moves quests along. Returns the coins paid.
-function EconomyService.OnPlunge(player: Player, stats: Economy.Stats, mega: boolean): number
+-- Is this player's bag too full to scoop any more water?
+function EconomyService.BagFull(player: Player, stats: Economy.Stats?): boolean
 	local d = PlayerDataService.Get(player)
 	if not d then
-		return 0
+		return false
+	end
+	local s = stats or EconomyService.Stats(player)
+	return (d.BagWater or 0) >= s.BagSize - 0.01
+end
+
+-- Called by PlungeService for every plunge that counted. Scoops water into
+-- the bag (worth more the deeper the stage), maybe dredges up a find,
+-- moves quests along. Returns the litres scooped and what they'll sell for.
+function EconomyService.OnPlunge(player: Player, stats: Economy.Stats, mega: boolean): (number, number)
+	local d = PlayerDataService.Get(player)
+	if not d then
+		return 0, 0
 	end
 	local stage = LobbyService.GetStage()
-	local coins = Config.Rewards.CoinsPerPlunge * stats.CoinMultiplier * Config.StageCoinMultiplier[stage] * (if mega then 2 else 1)
+	local space = math.max(0, stats.BagSize - (d.BagWater or 0))
+	local liters = math.min(space, stats.Liters * (if mega then 2 else 1))
+	local value = liters * Economy.LiterValue(stage) * stats.LiterBonus
+	d.BagWater = (d.BagWater or 0) + liters
+	d.BagValue += value
 	PlayerDataService.AddPlunge(player)
-	PlayerDataService.AddCoins(player, coins)
+	PlayerDataService.Changed(player)
 	EconomyService.Progress(player, "Plunge", 1)
 	if mega then
 		PlayerDataService.AddStat(player, "Megas", 1)
@@ -175,9 +191,7 @@ function EconomyService.OnPlunge(player: Player, stats: Economy.Stats, mega: boo
 
 	-- A find?
 	if rng:NextNumber() < stats.FindChance then
-		if d.BagCount >= stats.BagSize then
-			Remotes.Get("Find"):FireClient(player, "", true)
-		else
+		do
 			local find = Economy.RollFind(rng, stats.RareBoost)
 			local value = math.floor(find.Value * Config.StageCoinMultiplier[stage] * stats.CoinMultiplier + 0.5)
 			d.BagCount += 1
@@ -196,7 +210,7 @@ function EconomyService.OnPlunge(player: Player, stats: Economy.Stats, mega: boo
 	if d.Plunges % 25 == 0 then
 		EconomyService.CheckAchievements(player)
 	end
-	return coins
+	return liters, value
 end
 
 ---------------------------------------------------------------------------
@@ -208,18 +222,24 @@ function EconomyService.Sell(player: Player): (boolean, string?)
 	if not d then
 		return false, "Still loading..."
 	end
-	if d.BagCount <= 0 then
-		return false, "Your bag is empty. Plunge to dredge up finds!"
+	local water = d.BagWater or 0
+	if d.BagCount <= 0 and water < 0.5 then
+		return false, "Your bag is empty. Plunge in the water to fill it!"
 	end
-	local value = d.BagValue
+	local value = math.floor(d.BagValue + 0.5)
 	local count = d.BagCount
 	d.BagCount = 0
 	d.BagValue = 0
+	d.BagWater = 0
 	PlayerDataService.AddCoins(player, value)
 	PlayerDataService.AddStat(player, "Sold", count)
 	EconomyService.Progress(player, "Sell", 1)
 	Remotes.Get("Reward"):FireClient(player, value, "Sell", nil)
-	return true, `Sold {count} finds for {Economy.Short(value)} coins`
+	local what = `{Economy.Short(water)} L of water`
+	if count > 0 then
+		what ..= ` and {count} find{if count == 1 then "" else "s"}`
+	end
+	return true, `Sold {what} for {Economy.Short(value)} coins`
 end
 
 -- Every part with the attribute ScrapBin gets a "Sell finds" prompt.
@@ -229,16 +249,16 @@ local function hookScrapBin(part: BasePart)
 	end
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "SellPrompt"
-	prompt.ActionText = "Sell finds"
-	prompt.ObjectText = "Scrap Bin"
-	prompt.HoldDuration = 0.3
+	prompt.ActionText = "Sell water"
+	prompt.ObjectText = "Sell Station"
+	prompt.HoldDuration = 0.4
 	prompt.MaxActivationDistance = 16
 	prompt.RequiresLineOfSight = false
 	prompt.KeyboardKeyCode = Enum.KeyCode.E
 	prompt.Parent = part
 	prompt.Triggered:Connect(function(player)
 		local ok, message = EconomyService.Sell(player)
-		notify(player, if ok then "Sell" else "Info", if ok then "Sold!" else "Scrap Bin", message or "")
+		notify(player, if ok then "Sell" else "Info", if ok then "Sold!" else "Sell Station", message or "")
 	end)
 end
 
@@ -464,12 +484,18 @@ function EconomyService.Init()
 		return result, message
 	end
 
-	-- Scrap Bins in the world.
+	-- Sell Stations in the world (bins on the floors, the floating dock),
+	-- including any built later.
 	for _, d in workspace:GetDescendants() do
 		if d:IsA("BasePart") and d:GetAttribute("ScrapBin") then
 			hookScrapBin(d)
 		end
 	end
+	workspace.DescendantAdded:Connect(function(d)
+		if d:IsA("BasePart") and d:GetAttribute("ScrapBin") then
+			hookScrapBin(d)
+		end
+	end)
 
 	-- Deepest stage reached, for everyone in the lobby.
 	local function recordStage(stage: number)

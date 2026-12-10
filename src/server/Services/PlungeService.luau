@@ -59,16 +59,32 @@ local function doPlunge(player: Player, root: BasePart, auto: boolean)
 	if not LobbyService.AddWork(power, player) then
 		return
 	end
-	local coins = EconomyService.OnPlunge(player, stats, mega)
+	local liters = EconomyService.OnPlunge(player, stats, mega)
 	local waterY = currentWaterY()
 	local fxPosition = Vector3.new(root.Position.X, waterY, root.Position.Z) + root.CFrame.LookVector * 3
-	Remotes.Get("Reward"):FireClient(player, coins, if mega then "Mega" elseif auto then "Auto" else "Plunge", fxPosition)
+	-- Water goes in the bag (coins come when you sell it).
+	Remotes.Get("Reward"):FireClient(player, liters, if mega then "WaterMega" elseif auto then "WaterAuto" else "Water", fxPosition)
 	local fx = Remotes.Get("PlungeFx")
 	for _, other in Players:GetPlayers() do
 		if other ~= player then
 			fx:FireClient(other, player, fxPosition)
 		end
 	end
+end
+
+-- A full bag stops you plunging until you sell. Tell them, but not on
+-- every click.
+local lastFullNote: { [Player]: number } = {}
+local function bagFull(player: Player): boolean
+	if not EconomyService.BagFull(player) then
+		return false
+	end
+	local now = os.clock()
+	if now - (lastFullNote[player] or 0) > 3 then
+		lastFullNote[player] = now
+		Remotes.Get("Reward"):FireClient(player, 0, "BagFull", nil)
+	end
+	return true
 end
 
 local function onPlunge(player: Player)
@@ -87,6 +103,9 @@ local function onPlunge(player: Player)
 		return
 	end
 	if not inWater(root) then
+		return
+	end
+	if bagFull(player) then
 		return
 	end
 	lastPlunge[player] = now
@@ -112,7 +131,7 @@ local function autoLoop()
 				continue
 			end
 			local root = rootOf(player)
-			if root and inWater(root) then
+			if root and inWater(root) and not bagFull(player) then
 				lastPlunge[player] = now
 				doPlunge(player, root, true)
 			end
@@ -157,6 +176,7 @@ function PlungeService.Init()
 	Remotes.Get("Plunge").OnServerEvent:Connect(onPlunge)
 	Players.PlayerRemoving:Connect(function(player)
 		lastPlunge[player] = nil
+		lastFullNote[player] = nil
 	end)
 	EconomyService.RegisterAction("UseCharge", useCharge)
 	EconomyService.RegisterAction("ToggleAuto", function(player)

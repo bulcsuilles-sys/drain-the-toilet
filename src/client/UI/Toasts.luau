@@ -98,7 +98,7 @@ function Toasts.Start(gui: ScreenGui)
 	end)
 	Remotes.Get("Find").OnClientEvent:Connect(function(id: string, bagFull: boolean, value: number?, first: boolean?)
 		if bagFull then
-			Toasts.Show("Error", "Bag full!", "Sell your finds at a Scrap Bin to keep collecting.")
+			Toasts.Show("Error", "Bag full!", "Sell your water at a Sell Station to keep plunging.")
 			return
 		end
 		local def = Economy.GetFind(id)

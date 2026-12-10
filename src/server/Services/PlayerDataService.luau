@@ -40,8 +40,9 @@ export type PlayerData = {
 	EquippedGear: { string },
 	Treasures: { [string]: boolean },
 	Discovered: { [string]: number }, -- finds: how many of each ever found
-	BagCount: number,
-	BagValue: number,
+	BagCount: number, -- finds in the bag
+	BagValue: number, -- what the whole bag (water + finds) sells for
+	BagWater: number, -- litres of water in the bag
 	Quests: { Quest },
 	Achievements: { [string]: boolean }, -- claimed
 	Stats: { [string]: number },
@@ -67,6 +68,11 @@ local MAX_RECEIPTS = 60
 local store: DataStore? = nil
 local saving = true
 local data: { [Player]: PlayerData } = {}
+-- Treasures that exist now (old saves may list ones that were taken out).
+local treasureIds: { [string]: boolean } = {}
+for _, def in Config.Treasures do
+	treasureIds[def.Id] = true
+end
 local loaded: { [Player]: boolean } = {}
 local dirty: { [Player]: boolean } = {}
 local loadedListeners: { (player: Player, d: PlayerData) -> () } = {}
@@ -107,6 +113,7 @@ local function defaultData(): PlayerData
 		Discovered = {},
 		BagCount = 0,
 		BagValue = 0,
+		BagWater = 0,
 		Quests = {},
 		Achievements = {},
 		Stats = {},
@@ -174,10 +181,13 @@ local function sync(player: Player)
 	player:SetAttribute("Plunges", d.Plunges)
 	player:SetAttribute("EquippedPlunger", d.EquippedPlunger)
 	player:SetAttribute("BagCount", d.BagCount)
+	player:SetAttribute("BagWater", math.floor(d.BagWater + 0.5))
 	player:SetAttribute("Title", d.Title)
 	local found = {}
 	for id in d.Treasures do
-		table.insert(found, id)
+		if treasureIds[id] then -- only treasures that still exist
+			table.insert(found, id)
+		end
 	end
 	table.sort(found)
 	player:SetAttribute("Treasures", table.concat(found, ","))
@@ -481,8 +491,10 @@ function PlayerDataService.AddTreasure(player: Player, id: string): boolean
 	end
 	d.Treasures[id] = true
 	local count = 0
-	for _ in d.Treasures do
-		count += 1
+	for found in d.Treasures do
+		if treasureIds[found] then
+			count += 1
+		end
 	end
 	d.Stats.Treasures = count
 	PlayerDataService.Changed(player)

@@ -78,25 +78,143 @@ function Kit.Frame(parent: Instance, color: Color3, radius: number?): Frame
 	return f
 end
 
--- A chunky button. Returns the button; set .Text later as needed.
+-- Colour helpers for the depth style.
+local function lighten(c: Color3, t: number): Color3
+	return c:Lerp(Color3.new(1, 1, 1), t)
+end
+local function darken(c: Color3, t: number): Color3
+	return c:Lerp(Color3.new(0, 0, 0), t)
+end
+Kit.Lighten = lighten
+Kit.Darken = darken
+
+local DEPTH = 5 -- px of darker "side" under each button face
+
+-- A chunky 3D button in the style of "Make Your Roblox UI Look 10x Better"
+-- (Develuper): a saturated gradient face with the brightest colour at the
+-- top, a darker copy underneath for depth, one thick dark outline round
+-- both, a light inner edge highlight, a glossy top shine, and Fredoka One
+-- text with a thick stroke and its own drop shadow.
+--
+-- The TextButton itself stays the thing callers use: set .Text,
+-- .TextSize, .TextColor3 or .BackgroundColor3 on it as before and the
+-- face and label follow.
 function Kit.Button(parent: Instance, text: string, color: Color3, size: UDim2, onClick: (() -> ())?): TextButton
 	local b = Instance.new("TextButton")
 	b.Size = size
 	b.BackgroundColor3 = color
+	b.BackgroundTransparency = 1
 	b.Font = Style.Font
 	b.Text = text
 	b.TextSize = 20
 	b.TextColor3 = UI.Text
-	b.AutoButtonColor = true
+	b.TextTransparency = 1
+	b.AutoButtonColor = false
 	b.TextWrapped = true
 	b.Parent = parent
 	Kit.Corner(b, 12)
 	Kit.Stroke(b, 2.5, UI.PanelStroke, true)
-	Kit.Stroke(b, 1.6, UI.TextStroke)
-	local g = Instance.new("UIGradient")
-	g.Rotation = 90
-	g.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(200, 200, 210))
-	g.Parent = b
+
+	local lip = Instance.new("Frame")
+	lip.Name = "Lip"
+	lip.BorderSizePixel = 0
+	lip.Size = UDim2.fromScale(1, 1)
+	lip.Parent = b
+	Kit.Corner(lip, 12)
+
+	local face = Instance.new("Frame")
+	face.Name = "Face"
+	face.BorderSizePixel = 0
+	face.BackgroundColor3 = Color3.new(1, 1, 1)
+	face.Size = UDim2.new(1, 0, 1, -DEPTH)
+	face.Parent = b
+	Kit.Corner(face, 12)
+	local faceGrad = Instance.new("UIGradient")
+	faceGrad.Rotation = 90
+	faceGrad.Parent = face
+
+	-- Glossy shine across the top of the face.
+	local shine = Instance.new("Frame")
+	shine.Name = "Shine"
+	shine.BorderSizePixel = 0
+	shine.BackgroundColor3 = Color3.new(1, 1, 1)
+	shine.BackgroundTransparency = 0.78
+	shine.Position = UDim2.fromOffset(3, 3)
+	shine.Size = UDim2.new(1, -6, 0.42, -3)
+	shine.Parent = face
+	Kit.Corner(shine, 9)
+	local shineGrad = Instance.new("UIGradient")
+	shineGrad.Rotation = 90
+	shineGrad.Transparency = NumberSequence.new(0.1, 1)
+	shineGrad.Parent = shine
+
+	-- Edge highlight: a thin light line just inside the face.
+	local edge = Instance.new("Frame")
+	edge.Name = "Edge"
+	edge.BackgroundTransparency = 1
+	edge.Position = UDim2.fromOffset(2, 2)
+	edge.Size = UDim2.new(1, -4, 1, -4)
+	edge.Parent = face
+	Kit.Corner(edge, 10)
+	local edgeStroke = Kit.Stroke(edge, 1.5, Color3.new(1, 1, 1), true)
+	edgeStroke.Transparency = 0.55
+
+	-- Text with a drop shadow (the same depth trick as the button).
+	local function textLabel(name: string): TextLabel
+		local l = Instance.new("TextLabel")
+		l.Name = name
+		l.BackgroundTransparency = 1
+		l.Size = UDim2.new(1, -8, 1, 0)
+		l.Position = UDim2.fromOffset(4, 0)
+		l.Parent = face
+		return l
+	end
+	local shadow = textLabel("TextShadow")
+	shadow.Position = UDim2.fromOffset(4, 3)
+	shadow.TextTransparency = 0.35
+	local label = textLabel("Label")
+	Kit.Stroke(label, 2.2, UI.TextStroke)
+	local shadowStroke = Kit.Stroke(shadow, 2.2, UI.TextStroke)
+	shadowStroke.Transparency = 0.35
+
+	local function syncColor()
+		local c = b.BackgroundColor3
+		lip.BackgroundColor3 = darken(c, 0.38)
+		faceGrad.Color = ColorSequence.new(lighten(c, 0.28), c)
+		shadow.TextColor3 = darken(c, 0.55)
+	end
+	local function syncText()
+		for _, l in { label, shadow } do
+			l.Text = b.Text
+			l.Font = b.Font
+			l.TextSize = b.TextSize
+			l.TextScaled = b.TextScaled
+			l.TextWrapped = b.TextWrapped
+			l.RichText = b.RichText
+			l.TextXAlignment = b.TextXAlignment
+		end
+		label.TextColor3 = b.TextColor3
+	end
+	syncColor()
+	syncText()
+	b:GetPropertyChangedSignal("BackgroundColor3"):Connect(syncColor)
+	for _, prop in { "Text", "Font", "TextSize", "TextScaled", "TextWrapped", "RichText", "TextXAlignment", "TextColor3" } do
+		b:GetPropertyChangedSignal(prop):Connect(syncText)
+	end
+	-- Pressing pushes the face down onto its darker side.
+	local function press(down: boolean)
+		face.Position = UDim2.fromOffset(0, if down then DEPTH - 1 else 0)
+	end
+	b.MouseButton1Down:Connect(function()
+		press(true)
+	end)
+	b.MouseButton1Up:Connect(function()
+		press(false)
+	end)
+	b.MouseLeave:Connect(function()
+		press(false)
+	end)
+
 	local scale = Instance.new("UIScale")
 	scale.Parent = b
 	-- Motion from the vault's "Game Feel and Juice" (UI juice): hover 1.06,

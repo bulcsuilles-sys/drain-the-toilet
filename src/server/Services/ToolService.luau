@@ -113,9 +113,10 @@ function ToolService.BuildPlunger(def: Config.PlungerDef, skinKey: string?): Too
 	handle.CFrame = CFrame.new()
 	handle.Parent = tool
 
-	-- K scales the whole plunger. Bigger than life so it reads clearly in
-	-- third person and on small phone screens.
-	local K = 1.35
+	-- K scales the whole plunger. 0.62 makes it a real plunger next to a
+	-- Roblox character: about 3.5 studs long, reaching from the hand to
+	-- just above the feet.
+	local K = 0.62
 	local upright = CFrame.Angles(0, 0, math.pi / 2) -- cylinders run along X; turn them to Y
 	local rubber = Enum.Material.SmoothPlastic
 	visualPart("Stick", Enum.PartType.Cylinder, Vector3.new(4.8, 0.42, 0.42) * K, CFrame.new(0, -1.75 * K, 0) * upright, def.StickColor, def.StickMaterial, handle, tool)

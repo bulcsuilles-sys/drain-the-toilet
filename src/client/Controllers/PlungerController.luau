@@ -81,12 +81,47 @@ local function tipPosition(): Vector3?
 	return tip and tip.WorldPosition
 end
 
+-- How far to pull the plunger back up the hand so the cup never sinks
+-- into the floor (stairs, slopes, the edge of the water floor...).
+local rayParams = RaycastParams.new()
+rayParams.FilterType = Enum.RaycastFilterType.Exclude
+rayParams.RespectCanCollide = true
+local function groundLift(tool: Tool): number
+	local handle = tool:FindFirstChild("Handle") :: BasePart?
+	local tip = handle and handle:FindFirstChild("Tip") :: Attachment?
+	local character = player.Character
+	if not handle or not tip or not character then
+		return 0
+	end
+	-- Measure from the hand (it doesn't move when we lift the plunger, so
+	-- this never feeds back on itself), along the plunger, for its full
+	-- length plus a stroke.
+	local hand = character:FindFirstChild("RightHand") or character:FindFirstChild("Right Arm")
+	local from = if hand and hand:IsA("BasePart") then hand.Position else handle.Position
+	local dir = tip.WorldPosition - handle.Position
+	if dir.Magnitude < 0.1 then
+		return 0
+	end
+	local length = tip.Position.Magnitude + Config.Plunge.StrokeLength
+	rayParams.FilterDescendantsInstances = { character }
+	local hit = workspace:Raycast(from, dir.Unit * length, rayParams)
+	if not hit then
+		return 0
+	end
+	return math.clamp(length - hit.Distance + 0.15, 0, 2.5)
+end
+
 -- Animate the stroke each frame: fast push down, springy return.
 local PUSH = 0.07
 local RETURN = 0.22
 local function animate()
 	local tool = equippedTool
-	if not tool or not restGrip or strokeStart < 0 then
+	if not tool or not restGrip then
+		return
+	end
+	if strokeStart < 0 then
+		-- Resting: still keep the cup out of the floor.
+		tool.Grip = CFrame.new(0, -groundLift(tool), 0) * restGrip
 		return
 	end
 	local t = os.clock() - strokeStart
@@ -114,7 +149,7 @@ local function animate()
 		strokeStart = -1
 	end
 	local depth = if strokeHit then 1 else 0.45
-	tool.Grip = CFrame.new(0, s * Config.Plunge.StrokeLength * depth, 0) * spin * restGrip
+	tool.Grip = CFrame.new(0, s * Config.Plunge.StrokeLength * depth - groundLift(tool), 0) * spin * restGrip
 	local mesh = cupMesh()
 	if mesh then
 		local squash = math.max(s, 0) * depth
@@ -145,6 +180,17 @@ local function tryPlunge()
 		Effects.PlaySound("NotInWater")
 		HUD.FlashHint()
 		return
+	end
+
+	-- Bag full: no scoop. The server says so too (and won't count it).
+	local p = Profile.Get()
+	if p then
+		local cap = Economy.BagCapacity(p.Upgrades and p.Upgrades.Bag or 0, p.Passes and p.Passes.VIP == true, p.Passes and p.Passes.UnlimitedBag == true)
+		if ((player:GetAttribute("BagWater") :: number?) or 0) >= cap then
+			strokeHit = false
+			Remotes.Get("Plunge"):FireServer() -- lets the server tell us, rate-limited
+			return
+		end
 	end
 
 	strokeHit = true

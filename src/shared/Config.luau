@@ -290,21 +290,18 @@ export type TreasureDef = {
 	Secret: boolean,
 }
 Config.Treasures = {
-	{ Id = "Ring", Name = "Lost Wedding Ring", Stage = 1, Position = Vector3.new(-26, 68.9, 29), Yaw = 30, Coins = 150, Secret = false },
-	{ Id = "Sock", Name = "Soggy Sock", Stage = 2, Position = Vector3.new(34, -120, 38), Yaw = 70, Coins = 400, Secret = false },
-	{ Id = "Phone", Name = "Dropped Phone", Stage = 2, Position = Vector3.new(-48, -120, 22), Yaw = -20, Coins = 600, Secret = false },
-	{ Id = "ToyCar", Name = "Toy Race Car", Stage = 2, Position = Vector3.new(29.4, -100, -80.8), Yaw = 20, Coins = 1200, Secret = true },
-	{ Id = "Teeth", Name = "Grandpa's Teeth", Stage = 3, Position = Vector3.new(118, -208, 29), Yaw = 200, Coins = 2500, Secret = false },
-	{ Id = "Watch", Name = "Gold Watch", Stage = 3, Position = Vector3.new(214, -226, -4), Yaw = 15, Coins = 3000, Secret = false },
-	{ Id = "Chest", Name = "Pirate Treasure", Stage = 3, Position = Vector3.new(280, -208, -44), Yaw = 0, Coins = 6000, Secret = true },
-	{ Id = "Geode", Name = "Glowing Geode", Stage = 4, Position = Vector3.new(206, -338, 76.1), Yaw = 30, Coins = 15000, Secret = false },
-	{ Id = "Lantern", Name = "Lost Hiker's Lantern", Stage = 4, Position = Vector3.new(374.6, -382, -88.9), Yaw = 120, Coins = 15000, Secret = false },
-	{ Id = "CrystalSkull", Name = "Crystal Skull", Stage = 4, Position = Vector3.new(161.8, -372, -46.9), Yaw = 70, Coins = 40000, Secret = true },
-	{ Id = "DiverHelmet", Name = "Diver's Helmet", Stage = 5, Position = Vector3.new(221.2, -528, 45.5), Yaw = 60, Coins = 60000, Secret = false },
-	{ Id = "GoldenValve", Name = "Golden Valve", Stage = 5, Position = Vector3.new(300, -502, 34), Yaw = 0, Coins = 80000, Secret = false },
-	{ Id = "RobotToy", Name = "Wind-up Robot", Stage = 5, Position = Vector3.new(368.9, -528, -103.1), Yaw = 124, Coins = 150000, Secret = true },
-	{ Id = "AncientPlunger", Name = "Ancient Plunger", Stage = 6, Position = Vector3.new(281.9, -740, -67.6), Yaw = 0, Coins = 250000, Secret = false },
-	{ Id = "KingsCrown", Name = "Sewer King's Crown", Stage = 6, Position = Vector3.new(215, -702, -22.8), Yaw = 0, Coins = 500000, Secret = true },
+	-- Only a few, so each one feels special. One on every level, plus two
+	-- hidden secrets. They pay coins on the spot, but not so much that you
+	-- skip the grind: about a minute or two of plunging at that depth,
+	-- and deeper ones are worth more.
+	{ Id = "Ring", Name = "Lost Wedding Ring", Stage = 1, Position = Vector3.new(-26, 68.9, 29), Yaw = 30, Coins = 75, Secret = false },
+	{ Id = "Phone", Name = "Dropped Phone", Stage = 2, Position = Vector3.new(-48, -120, 22), Yaw = -20, Coins = 250, Secret = false },
+	{ Id = "Watch", Name = "Gold Watch", Stage = 3, Position = Vector3.new(214, -226, -4), Yaw = 15, Coins = 800, Secret = false },
+	{ Id = "Chest", Name = "Pirate Treasure", Stage = 3, Position = Vector3.new(280, -208, -44), Yaw = 0, Coins = 2000, Secret = true },
+	{ Id = "Geode", Name = "Glowing Geode", Stage = 4, Position = Vector3.new(206, -338, 76.1), Yaw = 30, Coins = 3500, Secret = false },
+	{ Id = "DiverHelmet", Name = "Diver's Helmet", Stage = 5, Position = Vector3.new(221.2, -528, 45.5), Yaw = 60, Coins = 9000, Secret = false },
+	{ Id = "AncientPlunger", Name = "Ancient Plunger", Stage = 6, Position = Vector3.new(281.9, -740, -67.6), Yaw = 0, Coins = 22000, Secret = false },
+	{ Id = "KingsCrown", Name = "Sewer King's Crown", Stage = 6, Position = Vector3.new(215, -702, -22.8), Yaw = 0, Coins = 50000, Secret = true },
 } :: { TreasureDef }
 
 -- Where you have to be to plunge: in the water, inside the bowl.
@@ -317,9 +314,9 @@ Config.Plunge = {
 	EdgeSlack = 6,
 	ServerSlack = 6,
 	-- How far the plunger pushes down when you plunge (studs).
-	StrokeLength = 1.8,
+	StrokeLength = 0.9,
 	-- Plunger tilt: 0 = straight down, 1 = 45 degrees forward.
-	ForwardLean = 1,
+	ForwardLean = 0.7,
 }
 
 -- Sounds. These use sounds that ship with every Roblox client so they work

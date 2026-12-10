@@ -1,15 +1,17 @@
 --!strict
 -- Bottom-right: Dive, Auto Plunge, Super Plunge and Emergency Drain
 -- buttons, with active boost timers above them.
--- Left: the bag (finds carried / bag size).
+-- Left: the bag (litres of water carried / bag size, plus finds).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Shop = require(ReplicatedStorage.Shared.Shop)
 local Kit = require(script.Parent.Kit)
+local HUD = require(script.Parent.HUD)
 
 local BoostBar = {}
 
@@ -37,6 +39,23 @@ local function badge(button: TextButton): TextLabel
 	return b
 end
 
+-- The bag: litres of water (filled by plunging) out of what it holds.
+local bagFill: Frame
+local bagScale: UIScale
+local function updateBag()
+	local p = Profile.Get()
+	if not p or not bagLabel then
+		return
+	end
+	local cap = Economy.BagCapacity(p.Upgrades.Bag or 0, p.Passes.VIP == true, p.Passes.UnlimitedBag == true)
+	local water = (player:GetAttribute("BagWater") :: number?) or 0
+	local full = water >= cap
+	bagLabel.Text = `\u{1F392} {Economy.Short(water)} / {Economy.Short(cap)} L` .. (if (p.BagCount or 0) > 0 then `  +{p.BagCount}\u{1F48E}` else "")
+	bagLabel.TextColor3 = if full then Color3.fromRGB(255, 220, 220) else K.Text
+	bagFill.Size = UDim2.fromScale(math.clamp(water / math.max(cap, 1), 0, 1), 1)
+	bagFill.BackgroundColor3 = if full then K.Red else Color3.fromRGB(60, 170, 255)
+end
+
 local function refresh()
 	local p = Profile.Get()
 	if not p then
@@ -56,13 +75,7 @@ local function refresh()
 		b.Text = if count > 0 then tostring(count) else "+"
 		b.BackgroundColor3 = if count > 0 then K.Red else K.Robux
 	end
-	local bagSize = Economy.BaseBagSize + 10 * (p.Upgrades.Bag or 0)
-	if p.Passes.UnlimitedBag then
-		bagLabel.Text = `\u{1F392} Bag: {p.BagCount} (\u{221E})`
-	else
-		bagLabel.Text = `\u{1F392} Bag: {p.BagCount}/{bagSize}`
-		bagLabel.TextColor3 = if p.BagCount >= bagSize then K.Red else K.Text
-	end
+	updateBag()
 end
 
 local function updateTimers()
@@ -151,13 +164,35 @@ function BoostBar.Start(gui: ScreenGui, profile: any, menus: any)
 	bagPanel.Position = UDim2.new(0, 16, 0.5, 140)
 	bagPanel.BackgroundTransparency = 0.12
 	Kit.Stroke(bagPanel, 3, K.Stroke, true)
-	bagLabel = Kit.Label(bagPanel, "\u{1F392} Bag: 0/30", 19)
+	bagPanel.ClipsDescendants = false
+	bagScale = Instance.new("UIScale")
+	bagScale.Parent = bagPanel
+	-- A water bar fills the panel as the bag fills up.
+	local clip = Kit.Frame(bagPanel, Color3.new(0, 0, 0), 15)
+	clip.BackgroundTransparency = 1
+	clip.Size = UDim2.new(1, -6, 1, -6)
+	clip.Position = UDim2.fromOffset(3, 3)
+	clip.ClipsDescendants = true
+	bagFill = Kit.Frame(clip, Color3.fromRGB(60, 170, 255), 15)
+	bagFill.Size = UDim2.fromScale(0, 1)
+	bagFill.BackgroundTransparency = 0.25
+	local fillGrad = Instance.new("UIGradient")
+	fillGrad.Rotation = 90
+	fillGrad.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(170, 170, 190))
+	fillGrad.Parent = bagFill
+	bagLabel = Kit.Label(bagPanel, "\u{1F392} 0 / 150 L", 19)
 	bagLabel.Size = UDim2.new(1, -24, 1, 0)
 	bagLabel.Position = UDim2.fromOffset(14, 0)
 	bagLabel.TextXAlignment = Enum.TextXAlignment.Left
-	local hint = Kit.Label(bagPanel, "Sell finds at a Scrap Bin", 12, K.Sub, Enum.Font.GothamBold)
+	bagLabel.ZIndex = 2
+	local hint = Kit.Label(bagPanel, "Sell water at a \u{1F4B0} Sell Station", 12, K.Sub, Enum.Font.GothamBold)
 	hint.Size = UDim2.new(1, 0, 0, 16)
 	hint.Position = UDim2.new(0, 0, 1, 2)
+	player:GetAttributeChangedSignal("BagWater"):Connect(updateBag)
+	HUD.BumpBag = function()
+		bagScale.Scale = 1.08
+		TweenService:Create(bagScale, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+	end
 
 	Profile.Changed:Connect(refresh)
 	refresh()
@@ -169,7 +204,6 @@ function BoostBar.Start(gui: ScreenGui, profile: any, menus: any)
 			updateTimers()
 		end
 	end)
-	local _ = player
 end
 
 return BoostBar

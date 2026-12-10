@@ -319,7 +319,17 @@ local function update(dt: number)
 	barFill.Size = UDim2.fromScale(shownProgress, 1)
 	percentLabel.Text = `{math.floor(shownProgress * 100 + 0.5)}%`
 
-	if phase == "Drained" then
+	-- Where the player is actually standing. If the water has already moved
+	-- on to a deeper stage, name this level instead of the water's stage.
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local here = if root and DrainMath.IsInPlayArea(root.Position) then DrainMath.LevelAt(root.Position) else stage
+	local hereDef = Config.Stages[math.clamp(here, 1, stageCount)]
+
+	if phase ~= "Drained" and phase ~= "Refilling" and here < stage then
+		titleLabel.Text = `LEVEL {here}: {string.upper(hereDef.Name)} (DRAINED)`
+		subLabel.Text = `The water is now in Stage {stage}: {stageDef.Name}. Head down!`
+	elseif phase == "Drained" then
 		titleLabel.Text = "THE TOILET IS DRAINED!"
 		subLabel.Text = "Explore every level and claim the Throne"
 
@@ -345,8 +355,6 @@ local function update(dt: number)
 	plungesLabel.Text = `Plunges: {(player:GetAttribute("Plunges") :: number?) or 0}`
 	treasureLabel.Text = `Treasures: {(player:GetAttribute("TreasureCount") :: number?) or 0}/{#Config.Treasures}`
 
-	local character = player.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	hintLabel.Text = currentHint(phase, root)
 	local seatY = Config.World.BowlCenter.Y
 	climbButton.Visible = root ~= nil and DrainMath.IsInPlayArea(root.Position) and root.Position.Y < seatY - 6
@@ -357,6 +365,9 @@ function HUD.BumpCoins()
 	coinsScale.Scale = 1.15
 	TweenService:Create(coinsScale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 end
+
+-- Bag counter pop (BoostBar fills this in when it builds the bag panel).
+function HUD.BumpBag() end
 
 function HUD.BumpTreasures()
 	treasureScale.Scale = 1.25

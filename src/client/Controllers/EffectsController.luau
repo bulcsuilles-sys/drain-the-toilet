@@ -17,6 +17,7 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Comfort = require(script.Parent.Comfort)
 local Juice = require(script.Parent.Parent.UI.Juice)
+local TreasureReveal = require(script.Parent.Parent.UI.TreasureReveal)
 
 local EffectsController = {}
 
@@ -127,7 +128,7 @@ function EffectsController.Splash(position: Vector3, strength: number)
 end
 
 -- Floating "+1" that rises from the water.
-function EffectsController.CoinPopup(amount: number, position: Vector3, mega: boolean?)
+function EffectsController.CoinPopup(amount: number, position: Vector3, mega: boolean?, unit: string?)
 	local holder = anchoredPart(Vector3.one, CFrame.new(position + Vector3.new(math.random(-10, 10) / 10, 2.5, 0)), Color3.new(1, 1, 1), 1)
 	local billboard = Instance.new("BillboardGui")
 	billboard.Size = UDim2.fromOffset(120, 50)
@@ -139,16 +140,17 @@ function EffectsController.CoinPopup(amount: number, position: Vector3, mega: bo
 	label.BackgroundTransparency = 1
 	label.Size = UDim2.fromScale(1, 1)
 	label.Font = Style.Font
-	label.Text = if mega then `MEGA! +{Economy.Short(amount)}` else `+{Economy.Short(amount)}`
+	local suffix = if unit then " " .. unit else ""
+	label.Text = if mega then `MEGA! +{Economy.Short(amount)}{suffix}` else `+{Economy.Short(amount)}{suffix}`
 	label.TextScaled = true
-	label.TextColor3 = if mega then Color3.fromRGB(255, 110, 200) else Style.UI.Gold
+	label.TextColor3 = if mega then Color3.fromRGB(255, 110, 200) elseif unit then Color3.fromRGB(120, 220, 255) else Style.UI.Gold
 	if mega then
 		billboard.Size = UDim2.fromOffset(200, 70)
 	end
 	label.Parent = billboard
 	local stroke = Instance.new("UIStroke")
 	stroke.Thickness = 2.5
-	stroke.Color = Style.UI.GoldDark:Lerp(Color3.new(0, 0, 0), 0.4)
+	stroke.Color = if unit and not mega then Color3.fromRGB(10, 40, 80) else Style.UI.GoldDark:Lerp(Color3.new(0, 0, 0), 0.4)
 	stroke.Parent = label
 
 	TweenService:Create(holder, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
@@ -338,6 +340,25 @@ function EffectsController.Start(hud: any, water: any)
 	Water = water
 
 	Remotes.Get("Reward").OnClientEvent:Connect(function(amount: number, reason: string, position: Vector3?)
+		-- Plunging scoops water into the bag: a blue "+5 L" pop, no coins.
+		if reason == "Water" or reason == "WaterMega" or reason == "WaterAuto" then
+			local mega = reason == "WaterMega"
+			if position and reason ~= "WaterAuto" and amount > 0 then
+				EffectsController.CoinPopup(amount, position, mega, "L")
+			end
+			if mega then
+				EffectsController.PlaySound("Milestone", nil, 0.1)
+				EffectsController.Shake(0.3, 0.25)
+			end
+			HUD.BumpBag()
+			return
+		end
+		if reason == "BagFull" then
+			HUD.Banner("BAG FULL!", "Sell your water at a Sell Station \u{1F4B0}")
+			EffectsController.PlaySound("NotInWater")
+			HUD.BumpBag()
+			return
+		end
 		if position and reason ~= "Auto" then
 			EffectsController.CoinPopup(amount, position, reason == "Mega")
 		end
@@ -472,14 +493,7 @@ function EffectsController.Start(hud: any, water: any)
 	end)
 
 	Remotes.Get("TreasureFound").OnClientEvent:Connect(function(id: string, coins: number)
-		local name = id
-		for _, def in Config.Treasures do
-			if def.Id == id then
-				name = def.Name
-				break
-			end
-		end
-		HUD.Banner("TREASURE FOUND!", `{name}   +{coins} coins`)
+		TreasureReveal.Show(id, coins)
 		HUD.BumpTreasures()
 		Juice.Flash(Style.UI.Gold, 0.3)
 		Juice.Confetti(40)

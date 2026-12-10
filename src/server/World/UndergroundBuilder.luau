@@ -387,7 +387,9 @@ local function buildPortal(parent: Instance)
 	addDust(dustBox, C.PortalGlow, 14)
 
 	-- Pipes bowing around the window, three on each side.
-	for _, spec in { { 13, 28, 2.6 }, { 19, 34.5, 3 }, { 26, 41.5, 3.4 } } do
+	-- Spaced so neighbours never touch, even where they lean round the
+	-- window (a slanted pipe's gap to the next one is narrower).
+	for _, spec in { { 12, 26.5, 2.6 }, { 19.5, 34.5, 3 }, { 27.5, 43, 3.4 } } do
 		for _, sign in { -1, 1 } do
 			wallPipe(model, PORTAL_DEG, sign * spec[1], sign * spec[2], PORTAL_Y, spec[3], C.PipeBlue)
 		end
@@ -778,7 +780,8 @@ local function buildSewer(parent: Instance): Model
 		ladder.Name = "Ladder"
 		ladder.Anchored = true
 		ladder.Size = Vector3.new(2, walkH, 2)
-		ladder.CFrame = CFrame.new(x, S.FloorY + walkH / 2, CZ + side * (S.ChannelHalfWidth - 1))
+		-- Stand clear of the wall and its moss strip (they flickered through).
+		ladder.CFrame = CFrame.new(x, S.FloorY + walkH / 2, CZ + side * (S.ChannelHalfWidth - 1.5))
 		ladder.Color = C.Catwalk
 		ladder.Material = Enum.Material.Metal
 		ladder.Parent = floor
@@ -929,7 +932,7 @@ local function buildSewer(parent: Instance): Model
 	mark(model, { M.Brick, M.Metal, M.CorrodedMetal })
 
 	-- Big friendly sign where you drop in (high up, so it shows early).
-	Build.Sign("SEWER \u{2022} LEVEL 1", CFrame.lookAt(Vector3.new(CX + 16, S.WallTopY - 4, CZ - S.HalfWidth + 0.6), Vector3.new(CX + 16, S.WallTopY - 4, CZ)), Vector2.new(26, 5.5), C.SignBack, C.SignText, model)
+	Build.Sign("SEWER \u{2022} LEVEL 3", CFrame.lookAt(Vector3.new(CX + 16, S.WallTopY - 4, CZ - S.HalfWidth + 0.6), Vector3.new(CX + 16, S.WallTopY - 4, CZ)), Vector2.new(26, 5.5), C.SignBack, C.SignText, model)
 
 	return model
 end

@@ -127,6 +127,9 @@ local function addNameTag(head: BasePart, player: Player, d: PlayerDataService.P
 	gui.MaxDistance = 120
 	gui.AlwaysOnTop = false
 	gui.Adornee = head
+	-- Other players see your tag; you don't, so it never floats in front of
+	-- your own view (it was covering signs and the HUD).
+	gui.PlayerToHideFrom = player
 	local layout = Instance.new("UIListLayout")
 	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	layout.Parent = gui
@@ -145,7 +148,6 @@ local function addNameTag(head: BasePart, player: Player, d: PlayerDataService.P
 		label.Parent = gui
 	end
 	gui.Parent = head
-	local _ = player
 end
 
 function CosmeticsService.Apply(player: Player)

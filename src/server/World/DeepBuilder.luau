@@ -774,7 +774,9 @@ local function buildCaverns(parent: Instance): Model
 
 	-- A sign where you drop in.
 	do
-		local p = onCircle(0, R - 6, top - 12)
+		-- Flat signs on round walls: stand them far enough off the wall that
+		-- their ends don't cut into it (or into the boulders).
+		local p = onCircle(-12, R - 7, top - 12)
 		Build.Sign("THE CAVERNS \u{2022} LEVEL 4", facingCenter(p), Vector2.new(30, 6), C.SignBack, C.SignText, model)
 	end
 
@@ -1185,9 +1187,9 @@ local function buildDeep(parent: Instance): Model
 	Fx.Dust(haze, C.ColdLight, 18)
 
 	do
-		local p = onCircle(180, R - 1, top - 14)
+		local p = onCircle(180, R - 2.8, top - 14)
 		Build.Sign("DEEP DRAINAGE \u{2022} LEVEL 5", facingCenter(p), Vector2.new(32, 6), C.PipeRed, C.SignText, model)
-		local q = onCircle(SECRET_DEG + 14, R - 1, CATWALK_Y + 8)
+		local q = onCircle(SECRET_DEG + 14, R - 1.8, CATWALK_Y + 8)
 		Build.Sign("DANGER: STEAM", facingCenter(q), Vector2.new(16, 4), C.Hazard, C.SignBack, model)
 	end
 
@@ -1670,7 +1672,7 @@ local function buildBottom(parent: Instance): Model
 	model:SetAttribute("CrownPillar", crownPillarPos)
 
 	do
-		local p = onCircle(270, R - 1, top - 14)
+		local p = onCircle(270, R - 2.6, top - 4)
 		Build.Sign("THE BOTTOM \u{2022} LEVEL 6", facingCenter(p), Vector2.new(30, 6), C.AncientDark, C.Rune, model)
 	end
 

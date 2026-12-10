@@ -16,6 +16,7 @@ local ToiletBuilder = require(World.ToiletBuilder)
 local UndergroundBuilder = require(World.UndergroundBuilder)
 local ExtrasBuilder = require(World.ExtrasBuilder)
 local ZFight = require(World.ZFight)
+local SellDock = require(World.SellDock)
 local LobbyService = require(Services.LobbyService)
 local PlayerDataService = require(Services.PlayerDataService)
 local ToolService = require(Services.ToolService)
@@ -84,6 +85,15 @@ do
 		print(`[{Config.GameName}] Z-fighting fixed in {string.format("%.2f", os.clock() - started)} s`)
 	end
 end
+
+-- The floating Sell Dock rides the water (built after the z-fight pass:
+-- it moves, so it never sits still against anything).
+SellDock.Start(function()
+	if LobbyService.GetPhase() == "Drained" then
+		return Config.Underground.Bottom.FloorY + 1
+	end
+	return DrainMath.StageWaterY(LobbyService.GetStage(), LobbyService.GetProgress())
+end)
 
 -- Achievements that come from the finale and treasures.
 FinaleService.OnRewardClaimed(function(player)

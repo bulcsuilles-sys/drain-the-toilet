@@ -29,19 +29,24 @@ function LightingSetup.Apply()
 		(Lighting :: any).Technology = Enum.Technology.Future
 	end)
 
-	Lighting.ClockTime = 14.6
-	Lighting.GeographicLatitude = 28
-	Lighting.Brightness = 2.4
-	Lighting.ExposureCompensation = 0
+	-- Late-afternoon sun: low enough for long soft shadows and warm light,
+	-- the look most "realistic" Roblox games go for.
+	Lighting.ClockTime = 15.4
+	Lighting.GeographicLatitude = 35
+	Lighting.Brightness = 2.6
+	Lighting.ExposureCompensation = -0.1
 	-- The bathroom is an indoor room lit by daylight: bright, warm-neutral
 	-- fill so the white tiles and porcelain stay white, not sky blue.
-	Lighting.Ambient = Color3.fromRGB(150, 146, 140)
-	Lighting.OutdoorAmbient = Color3.fromRGB(170, 166, 160)
-	Lighting.ColorShift_Top = Color3.fromRGB(255, 240, 220)
+	-- Lower flat ambient and more sky light (EnvironmentDiffuse/Specular) so
+	-- shading comes from the sky and the sun, not a flat grey fill: corners
+	-- darken, porcelain and metal pick up real reflections.
+	Lighting.Ambient = Color3.fromRGB(110, 106, 102)
+	Lighting.OutdoorAmbient = Color3.fromRGB(128, 124, 120)
+	Lighting.ColorShift_Top = Color3.fromRGB(255, 232, 204)
 	Lighting.ColorShift_Bottom = Color3.fromRGB(0, 0, 0)
-	Lighting.EnvironmentDiffuseScale = 0.25
-	Lighting.EnvironmentSpecularScale = 0.6
-	Lighting.ShadowSoftness = 0.25
+	Lighting.EnvironmentDiffuseScale = 0.7
+	Lighting.EnvironmentSpecularScale = 1
+	Lighting.ShadowSoftness = 0.4
 	Lighting.GlobalShadows = true
 
 	-- Clear out anything the template place came with, then add our own.
@@ -59,27 +64,34 @@ function LightingSetup.Apply()
 	sky.StarCount = 0
 
 	local atmosphere = getOrCreate("Atmosphere", "DTT_Atmosphere") :: Atmosphere
-	atmosphere.Density = 0.08
-	atmosphere.Offset = 0.1
-	atmosphere.Color = Color3.fromRGB(240, 232, 220)
-	atmosphere.Decay = Color3.fromRGB(200, 190, 176)
-	atmosphere.Glare = 0
-	atmosphere.Haze = 0.2
+	atmosphere.Density = 0.12
+	atmosphere.Offset = 0.15
+	atmosphere.Color = Color3.fromRGB(236, 226, 212)
+	atmosphere.Decay = Color3.fromRGB(190, 176, 160)
+	atmosphere.Glare = 0.3
+	atmosphere.Haze = 0.6
 
 	local bloom = getOrCreate("BloomEffect", "DTT_Bloom") :: BloomEffect
-	bloom.Intensity = 0.3
-	bloom.Size = 24
-	bloom.Threshold = 2
+	bloom.Intensity = 0.45
+	bloom.Size = 28
+	bloom.Threshold = 1.6
 
 	local color = getOrCreate("ColorCorrectionEffect", "DTT_Color") :: ColorCorrectionEffect
-	color.Saturation = 0.08
-	color.Contrast = 0.1
+	color.Saturation = 0.12
+	color.Contrast = 0.14
 	color.Brightness = 0
 	color.TintColor = Color3.fromRGB(255, 250, 242)
 
 	local rays = getOrCreate("SunRaysEffect", "DTT_SunRays") :: SunRaysEffect
-	rays.Intensity = 0.05
-	rays.Spread = 0.6
+	rays.Intensity = 0.08
+	rays.Spread = 0.7
+
+	-- A very light depth of field: far walls soften a touch, like a camera.
+	local dof = getOrCreate("DepthOfFieldEffect", "DTT_DepthOfField") :: DepthOfFieldEffect
+	dof.FarIntensity = 0.12
+	dof.FocusDistance = 60
+	dof.InFocusRadius = 70
+	dof.NearIntensity = 0
 
 	-- Soft clouds drifting overhead (the bathroom has no ceiling).
 	local terrain = workspace:FindFirstChildOfClass("Terrain")
