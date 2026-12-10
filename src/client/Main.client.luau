@@ -26,7 +26,16 @@ local Offers = require(script.Parent.UI.Offers)
 local TreasureReveal = require(script.Parent.UI.TreasureReveal)
 local Hub = require(Controllers.HubController)
 local Underwater = require(Controllers.UnderwaterController)
+local Music = require(Controllers.MusicController)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+
+Music.Start()
+
+-- The login greeting, with the song dipped under it.
+local function greet()
+	Music.Duck(5)
+	Effects.PlaySound("Login")
+end
 
 -- A hub server has no toilet: start only what the hub uses.
 local state = Remotes.GetStateFolder()
@@ -46,7 +55,7 @@ if state:GetAttribute("Mode") == "Hub" then
 	DevPanel.Start(HUD.GetGui())
 	Hub.Start(HUD.GetGui())
 	task.spawn(Cosmetics.Start)
-	task.delay(1.5, Effects.PlaySound, "Login")
+	task.delay(1.5, greet)
 	print(`[{Config.GameName}] Hub ready. Pick a flush pipe!`)
 	return
 end
@@ -74,6 +83,6 @@ task.spawn(Cosmetics.Start)
 Hub.Start(HUD.GetGui())
 
 if state:GetAttribute("Mode") == "Studio" then
-	task.delay(1.5, Effects.PlaySound, "Login")
+	task.delay(1.5, greet)
 end
 print(`[{Config.GameName}] Client ready. Go plunge!`)

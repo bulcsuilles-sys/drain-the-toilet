@@ -350,6 +350,14 @@ Config.Plunge = {
 -- straight away. Swap in your own uploaded asset ids ("rbxassetid://123")
 -- whenever you have better ones.
 export type SoundDef = { Id: string, Volume: number, Speed: number }
+-- Background song, quiet and looping everywhere (hub and toilets). It
+-- steps aside while a bought Lobby Music track plays, and dips under the
+-- login greeting.
+Config.Music = {
+	Id = "rbxassetid://138717381480101", -- "Toy Parade"
+	Volume = 0.08,
+}
+
 Config.Sounds = {
 	-- Plunge = a wet slap into the water plus the rubber cup's suction pop.
 	Plunge = { Id = "rbxassetid://9125703162", Volume = 0.6, Speed = 1.1 },
@@ -369,7 +377,7 @@ Config.Sounds = {
 	MetalCrash = { Id = "rbxassetid://9120256999", Volume = 1, Speed = 0.7 },
 	-- Voice greeting when you join the game (hub, or Studio). Not played
 	-- again when a flush pipe takes you to your game.
-	Login = { Id = "", Volume = 1, Speed = 1 },
+	Login = { Id = "rbxassetid://123061800038906", Volume = 1, Speed = 1 },
 } :: { [string]: SoundDef }
 
 -- Looping background sounds underground. They fade in as the camera goes
