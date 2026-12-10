@@ -37,6 +37,24 @@ Config.Save = {
 -- server, with its own saved progress. Friends join by invite.
 -- Also set Max Players to 4 in Game Settings > Places so Roblox never
 -- puts more people in one server.
+-- The hub everyone loads into: a giant restroom with flush-pipe portals.
+-- In Studio it is built next to the toilet (both in one play session).
+Config.Hub = {
+	Origin = Vector3.new(0, 0, 4000), -- floor centre of the hub room
+	Portals = 6,
+	PadRadius = 7.5, -- stand within this of a portal pad's centre
+	QueueSeconds = 20, -- how long a portal waits for more players
+	FullCountdown = 3, -- seconds before leaving once the group is full
+}
+
+-- Timed runs and the global "fastest full drain" leaderboard.
+Config.Runs = {
+	StoreName = "FastestRuns_v1", -- OrderedDataStore: userId -> best seconds
+	BoardSize = 10,
+	MinSeconds = 120, -- anything faster is ignored (exploit guard; not in Studio)
+	RefreshSeconds = 60, -- how often hubs reload the board
+}
+
 Config.Lobby = {
 	MaxPlayers = 4,
 	SaveInterval = 60, -- seconds between lobby progress saves

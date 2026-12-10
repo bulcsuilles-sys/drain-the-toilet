@@ -15,6 +15,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Shop = require(ReplicatedStorage.Shared.Shop)
@@ -53,6 +54,19 @@ local function grant(player: Player, item: Shop.ItemDef): boolean
 		d.Charges.SuperPlunge = (d.Charges.SuperPlunge or 0) + pack.SuperPlunges
 		d.Unlocks[pack.Trail] = true
 		d.Equipped.Trail = d.Equipped.Trail or pack.Trail
+	elseif Shop.StartPlungers[item.Key] then
+		-- Plunger Booth: own this plunger and every one below it, and use it.
+		d.Unlocks[item.Key] = true
+		local start = Config.Plungers[Shop.StartPlungers[item.Key]]
+		for id, def in Config.Plungers do
+			if def.Order and start.Order and def.Order <= start.Order then
+				d.Plungers[id] = true
+			end
+		end
+		local current = Config.Plungers[d.EquippedPlunger]
+		if not current or not current.Order or (current.Order :: number) < (start.Order :: number) then
+			d.EquippedPlunger = Shop.StartPlungers[item.Key]
+		end
 	elseif item.Kind == "Unlock" then
 		d.Unlocks[item.Key] = true
 		if item.Slot and not d.Equipped[item.Slot] then

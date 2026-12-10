@@ -37,6 +37,39 @@ Economy.Upgrades = {
 	{ Id = "Bag", Name = "Bigger Bag", Description = "Carry 45% more water", BaseCost = 30, Growth = 1.86, MaxLevel = 20, PerLevel = 0.45, Icon = "\u{1F392}" },
 } :: { UpgradeDef }
 
+-- The best starting plunger a player bought at the hub's Plunger Booth
+-- (its Order), from their unlocks. 1 = only the Basic plunger.
+function Economy.StartOrder(unlocks: { [string]: boolean }, startPlungers: { [string]: string }): number
+	local best = 1
+	for key, id in startPlungers do
+		local def = Config.Plungers[id]
+		if unlocks[key] and def and def.Order and def.Order > best then
+			best = def.Order
+		end
+	end
+	return best
+end
+
+-- Coin price of a plunger for someone who starts at `startOrder`: every
+-- plunger above it costs what the one `startOrder - 1` steps below it would
+-- (own the 3rd, and the 4th costs what the 2nd used to).
+function Economy.PlungerCost(id: string, startOrder: number): number
+	local def = Config.Plungers[id]
+	if not def or not def.Order then
+		return if def then def.Cost else 0
+	end
+	local shifted = def.Order - math.max(startOrder - 1, 0)
+	if shifted >= def.Order or shifted < 2 then
+		return def.Cost
+	end
+	for _, other in Config.Plungers do
+		if other.Order == shifted then
+			return other.Cost
+		end
+	end
+	return def.Cost
+end
+
 function Economy.GetUpgrade(id: string): UpgradeDef?
 	for _, def in Economy.Upgrades do
 		if def.Id == id then

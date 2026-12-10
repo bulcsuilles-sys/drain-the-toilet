@@ -23,7 +23,7 @@
 
 local Shop = {}
 
-export type Category = "Featured" | "Gamepasses" | "Boosts" | "Coins" | "Plungers" | "Cosmetics" | "Lobby"
+export type Category = "Featured" | "Gamepasses" | "Boosts" | "Coins" | "Plungers" | "Cosmetics" | "Lobby" | "Booth"
 export type ItemDef = {
 	Key: string,
 	Name: string,
@@ -109,7 +109,28 @@ Shop.Items = {
 	{ Key = "MusicAdventure", Name = "Lobby Music: Adventure", Description = "Epic music for epic plunging.", Category = "Lobby", Kind = "Unlock", Id = 0, Price = 49, Icon = "\u{1F3BA}", Color = ORANGE, Slot = "Music" },
 	{ Key = "EntranceFlush", Name = "Flush Entrance", Description = "Players arrive in your lobby with a swirl and a flush.", Category = "Lobby", Kind = "Unlock", Id = 0, Price = 79, Icon = "\u{1F300}", Color = BLUE, Slot = "Entrance" },
 	{ Key = "EntranceConfetti", Name = "Confetti Entrance", Description = "Players arrive in your lobby in a burst of confetti.", Category = "Lobby", Kind = "Unlock", Id = 0, Price = 79, Icon = "\u{1F389}", Color = PINK, Slot = "Entrance" },
+
+	-- The hub's Plunger Booth: start every game with a better plunger.
+	-- Only sold there (Booth isn't a shop tab). Each one also owns every
+	-- plunger below it, and coin prices above it slide down (see
+	-- Economy.PlungerCost). Priced so each step costs about what a
+	-- player would happily skip of the coin grind, and the top one is
+	-- still a big ask (vault: not pay-to-win, the drain is still teamwork).
+	{ Key = "StartWooden", Name = "Wooden Plunger", Description = "Start every game with the Wooden Plunger.", Category = "Booth", Kind = "Unlock", Id = 0, Price = 29, Icon = "\u{1FAB5}", Color = Color3.fromRGB(176, 120, 70) },
+	{ Key = "StartProfessional", Name = "Professional Plunger", Description = "Start every game with the Professional Plunger.", Category = "Booth", Kind = "Unlock", Id = 0, Price = 79, Icon = "\u{1F6E0}", Color = BLUE },
+	{ Key = "StartGolden", Name = "Golden Plunger", Description = "Start every game with the Golden Plunger.", Category = "Booth", Kind = "Unlock", Id = 0, Price = 199, Icon = "\u{1F7E1}", Color = GOLD },
+	{ Key = "StartDiamond", Name = "Diamond Plunger", Description = "Start every game with the Diamond Plunger.", Category = "Booth", Kind = "Unlock", Id = 0, Price = 449, Icon = "\u{1F48E}", Color = TEAL },
+	{ Key = "StartLegendary", Name = "Legendary Plunger", Description = "Start every game with the Legendary Plunger.", Category = "Booth", Kind = "Unlock", Id = 0, Price = 899, Icon = "\u{1F525}", Color = PURPLE },
 } :: { ItemDef }
+
+-- Booth item -> the plunger it starts you with.
+Shop.StartPlungers = {
+	StartWooden = "Wooden",
+	StartProfessional = "Professional",
+	StartGolden = "Golden",
+	StartDiamond = "Diamond",
+	StartLegendary = "Legendary",
+} :: { [string]: string }
 
 -- Free cosmetics that come with something else (not sold on their own).
 --   Source: the pass key that gives it, or "Achievement".

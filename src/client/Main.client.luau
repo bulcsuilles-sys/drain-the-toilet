@@ -24,6 +24,30 @@ local DevPanel = require(script.Parent.UI.DevPanel)
 local Juice = require(script.Parent.UI.Juice)
 local Offers = require(script.Parent.UI.Offers)
 local TreasureReveal = require(script.Parent.UI.TreasureReveal)
+local Hub = require(Controllers.HubController)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+
+-- A hub server has no toilet: start only what the hub uses.
+local state = Remotes.GetStateFolder()
+local waited = 0
+while state:GetAttribute("Mode") == nil and waited < 5 do
+	waited += task.wait(0.1)
+end
+if state:GetAttribute("Mode") == "Hub" then
+	Profile.Start()
+	HUD.Start(Water, Plunger)
+	Comfort.Start(Profile)
+	Juice.Start(HUD.GetGui(), HUD.GetCoinPanel(), HUD.BumpCoins)
+	Toasts.Start(HUD.GetGui())
+	Profile.SetNotifier(Toasts.Show)
+	Menus.Start(HUD.GetGui(), Profile)
+	BoostBar.Start(HUD.GetGui(), Profile, Menus)
+	DevPanel.Start(HUD.GetGui())
+	Hub.Start(HUD.GetGui())
+	task.spawn(Cosmetics.Start)
+	print(`[{Config.GameName}] Hub ready. Pick a flush pipe!`)
+	return
+end
 
 Profile.Start()
 Water.Start()
@@ -44,5 +68,6 @@ task.spawn(Treasures.Start)
 task.spawn(Ambience.Start)
 task.spawn(Hazards.Start)
 task.spawn(Cosmetics.Start)
+Hub.Start(HUD.GetGui())
 
 print(`[{Config.GameName}] Client ready. Go plunge!`)

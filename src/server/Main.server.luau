@@ -28,14 +28,54 @@ local EconomyService = require(Services.EconomyService)
 local ShopService = require(Services.ShopService)
 local CosmeticsService = require(Services.CosmeticsService)
 local PartyService = require(Services.PartyService)
+local HubService = require(Services.HubService)
+local LeaderboardService = require(Services.LeaderboardService)
+local HubBuilder = require(World.HubBuilder)
 local LobbyStyleService = require(Services.LobbyStyleService)
 
 -- Hold characters back until the toilet exists, so nobody falls into the void.
 Players.CharacterAutoLoads = false
 
 Remotes.CreateAll()
+local mode = PartyService.DetectMode()
 LobbyService.Init()
 PlayerDataService.Init()
+
+-- A public server is the hub: only the hub is built, and players leave
+-- through its portals to their own toilet servers.
+if mode == "Hub" then
+	for _, name in { "Baseplate", "SpawnLocation" } do
+		local thing = workspace:FindFirstChild(name)
+		if thing then
+			thing:Destroy()
+		end
+	end
+	LightingSetup.Apply()
+	local hub = HubBuilder.Build(true)
+	EconomyService.Init()
+	ShopService.Init()
+	CosmeticsService.Init()
+	PartyService.Init()
+	HubService.Init(hub, nil)
+	LeaderboardService.Drive(hub.BoardRows, hub.BoardNote)
+	ZFight.FixWorld()
+	Players.CharacterAutoLoads = true
+	for _, player in Players:GetPlayers() do
+		if not player.Character then
+			task.spawn(player.LoadCharacter, player)
+		end
+	end
+	task.spawn(function()
+		while true do
+			task.wait(0.5)
+			for _, player in Players:GetPlayers() do
+				HubService.ReturnIfLost(player)
+			end
+		end
+	end)
+	print(`[{Config.GameName}] Hub server started.`)
+	return
+end
 
 if Config.Debug.RemoveDefaultBaseplate then
 	for _, name in { "Baseplate", "SpawnLocation" } do
@@ -63,6 +103,8 @@ BathroomBuilder.Build()
 local spawnCFrame = ToiletBuilder.Build()
 UndergroundBuilder.Build()
 local extras = ExtrasBuilder.Build()
+-- Studio: the hub is built next to the toilet so both can be tested at once.
+local studioHub = if mode == "Studio" then HubBuilder.Build(false) else nil
 
 GateService.Init()
 EconomyService.Init() -- before the services that register actions
@@ -74,6 +116,14 @@ TreasureService.Init()
 FinaleService.Init()
 PartyService.Init()
 LobbyStyleService.Init(extras.VIPPad, extras.LoungeCFrame, spawnCFrame)
+if studioHub then
+	HubService.Init(studioHub, spawnCFrame)
+	LeaderboardService.Drive(studioHub.BoardRows, studioHub.BoardNote)
+end
+-- A full drain finishes the timed run (fastest-drain leaderboard).
+LobbyService.OnDrained(function()
+	LeaderboardService.RunFinished(LobbyService.GetRunTime(), LobbyService.IsTimed())
+end)
 
 -- Stop flickering where built faces overlap in the same plane.
 do
@@ -118,6 +168,9 @@ end
 
 -- Send a player back up to the seat.
 local function returnToSeat(player: Player)
+	if player:GetAttribute("InHub") == true then
+		return -- Studio: in the hub, not at the toilet
+	end
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not character or not root then
@@ -201,6 +254,9 @@ task.spawn(function()
 		for _, player in Players:GetPlayers() do
 			local character = player.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if studioHub and HubService.ReturnIfLost(player) then
+				continue
+			end
 			if root and root.Position.Y < Config.World.ReturnBelowY and not DrainMath.IsInPlayArea(root.Position) then
 				returnToSeat(player)
 			end

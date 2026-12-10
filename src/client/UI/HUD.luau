@@ -136,6 +136,7 @@ local function build()
 
 	-- Progress card
 	local card = panel(gui, UDim2.fromOffset(520, 92), UDim2.new(0.5, 0, 0, 12), Vector2.new(0.5, 0))
+	card:SetAttribute("GameOnly", true) -- hidden in the hub (HubController)
 	titleLabel = label(card, "DRAIN THE TOILET", 22)
 	titleLabel.Size = UDim2.new(1, -120, 0, 28)
 	titleLabel.Position = UDim2.fromOffset(18, 8)
@@ -186,6 +187,7 @@ local function build()
 	end
 
 	subLabel = label(gui, "", 18, Color3.fromRGB(220, 240, 255))
+	subLabel:SetAttribute("GameOnly", true)
 	subLabel.Size = UDim2.fromOffset(520, 24)
 	subLabel.Position = UDim2.new(0.5, 0, 0, 110)
 	subLabel.AnchorPoint = Vector2.new(0.5, 0)
@@ -231,12 +233,14 @@ local function build()
 	coinsMax.Parent = coinsLabel
 
 	local plungePanel = panel(gui, UDim2.fromOffset(210, 44), UDim2.new(0, 16, 0.5, 36), Vector2.new(0, 0.5))
+	plungePanel:SetAttribute("GameOnly", true)
 	plungesLabel = label(plungePanel, "Plunges: 0", 20)
 	plungesLabel.Size = UDim2.new(1, -24, 1, 0)
 	plungesLabel.Position = UDim2.fromOffset(14, 0)
 	plungesLabel.TextXAlignment = Enum.TextXAlignment.Left
 
 	local treasurePanel = panel(gui, UDim2.fromOffset(210, 44), UDim2.new(0, 16, 0.5, 88), Vector2.new(0, 0.5))
+	treasurePanel:SetAttribute("GameOnly", true)
 	treasureScale = Instance.new("UIScale")
 	treasureScale.Parent = treasurePanel
 	treasureLabel = label(treasurePanel, "Treasures: 0/0", 20, UI.Gold)
@@ -253,6 +257,7 @@ local function build()
 	hintLabel.Size = UDim2.new(0.8, 0, 0, 34)
 	hintLabel.Position = UDim2.new(0.5, 0, 1, -104)
 	hintLabel.AnchorPoint = Vector2.new(0.5, 1)
+	hintLabel:SetAttribute("GameOnly", true)
 	hintScale = Instance.new("UIScale")
 	hintScale.Parent = hintLabel
 
@@ -268,6 +273,7 @@ local function build()
 	climbButton.TextColor3 = UI.Text
 	climbButton.AutoButtonColor = true
 	climbButton.Visible = false
+	climbButton:SetAttribute("GameOnly", true)
 	climbButton.Parent = gui
 	corner(climbButton, 18)
 	stroke(climbButton, 3, UI.PanelStroke, Enum.ApplyStrokeMode.Border)

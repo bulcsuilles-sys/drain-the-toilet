@@ -167,6 +167,7 @@ function BoostBar.Start(gui: ScreenGui, profile: any, menus: any)
 	bar.Size = UDim2.fromOffset(4 * 86 + 3 * 8, 80)
 	bar.AnchorPoint = Vector2.new(1, 1)
 	bar.Position = UDim2.new(1, -16, 1, -16)
+	bar:SetAttribute("GameOnly", true) -- hidden in the hub (HubController)
 	bar.Parent = gui
 	local layout = Kit.List(bar, 8, true)
 	layout.HorizontalAlignment = Enum.HorizontalAlignment.Right
@@ -211,6 +212,7 @@ function BoostBar.Start(gui: ScreenGui, profile: any, menus: any)
 	timers.Size = UDim2.fromOffset(260, 100)
 	timers.AnchorPoint = Vector2.new(1, 1)
 	timers.Position = UDim2.new(1, -16, 1, -104)
+	timers:SetAttribute("GameOnly", true)
 	timers.Parent = gui
 	local tl = Kit.List(timers, 2)
 	tl.VerticalAlignment = Enum.VerticalAlignment.Bottom
@@ -222,6 +224,7 @@ function BoostBar.Start(gui: ScreenGui, profile: any, menus: any)
 	bagPanel.AnchorPoint = Vector2.new(0, 0.5)
 	bagPanel.Position = UDim2.new(0, 16, 0.5, 140)
 	bagPanel.BackgroundTransparency = 0.12
+	bagPanel:SetAttribute("GameOnly", true)
 	Kit.Stroke(bagPanel, 3, K.Stroke, true)
 	bagPanel.ClipsDescendants = false
 	bagScale = Instance.new("UIScale")
@@ -258,6 +261,7 @@ function BoostBar.Start(gui: ScreenGui, profile: any, menus: any)
 	goal.Size = UDim2.fromOffset(210, 30)
 	goal.AnchorPoint = Vector2.new(0, 0.5)
 	goal.Position = UDim2.new(0, 16, 0.5, 196)
+	goal:SetAttribute("GameOnly", true)
 	goal.BackgroundTransparency = 0.12
 	Kit.Stroke(goal, 2.5, K.Stroke, true)
 	local goalClip = Kit.Frame(goal, Color3.new(0, 0, 0), 11)

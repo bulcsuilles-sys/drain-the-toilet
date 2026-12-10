@@ -30,12 +30,12 @@ local Remotes = {}
 --   Offer(key)                   show a one-time shop offer (Starter Pack)
 local NAMES = {
 	"Plunge", "SetGrip", "ClimbOut", "PlungeFx", "Reward", "Milestone", "StageCleared", "Drained", "TreasureFound", "FinalReward",
-	"Profile", "Find", "Notify", "SuperPlungeFx", "LobbyInfo", "Offer",
+	"Profile", "Find", "Notify", "SuperPlungeFx", "LobbyInfo", "Offer", "Hub",
 }
 -- RemoteFunctions (client asks, server answers):
 --   Action(name, ...) -> (ok, message)   buy, equip, claim, use...
 --   Party(name, ...) -> (ok, message)    lobby menu: play, invite, join...
-local FUNCTION_NAMES = { "Action", "Party" }
+local FUNCTION_NAMES = { "Action", "Party", "HubAction" }
 
 local FOLDER_NAME = "Remotes"
 

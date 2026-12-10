@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Economy = require(ReplicatedStorage.Shared.Economy)
+local Shop = require(ReplicatedStorage.Shared.Shop)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local LobbyService = require(script.Parent.LobbyService)
 local PlayerDataService = require(script.Parent.PlayerDataService)
@@ -281,7 +282,8 @@ actions.BuyPlunger = function(player, id)
 	if plungerOrder(d) < def.Order - 1 then
 		return false, "Buy the plunger before it first"
 	end
-	if not PlayerDataService.SpendCoins(player, def.Cost) then
+	local cost = Economy.PlungerCost(id, Economy.StartOrder(d.Unlocks, Shop.StartPlungers))
+	if not PlayerDataService.SpendCoins(player, cost) then
 		return false, "Not enough coins"
 	end
 	PlayerDataService.GrantPlunger(player, id)

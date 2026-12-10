@@ -46,6 +46,7 @@ local TABS = {
 	Quests = { "Quests", "Daily", "Achievements", "Titles" },
 	Lobby = { "Lobby" },
 	Settings = { "Settings" },
+	Booth = { "Booth" },
 }
 local TITLES = {
 	Shop = "\u{1F6D2} SHOP",
@@ -53,9 +54,11 @@ local TITLES = {
 	Quests = "\u{1F4DC} QUESTS",
 	Lobby = "\u{1F465} LOBBY",
 	Settings = "\u{2699} SETTINGS",
+	Booth = "\u{1FAA0} PLUNGER BOOTH",
 }
 local TAB_NAMES: { [string]: string } = {
 	Featured = "\u{2B50} Featured",
+	Booth = "\u{1FAA0} Starting plunger",
 	Settings = "\u{2699} Comfort",
 	Gamepasses = "\u{1F451} Passes",
 	Boosts = "\u{26A1} Boosts",
@@ -419,7 +422,14 @@ local function drawPlungers(p: any)
 	for i, id in ids do
 		local def = Config.Plungers[id]
 		local f = card(def.CupColor, i)
-		cardHeader(f, "\u{1F6BD}", def.DisplayName, `Power {def.Power}  \u{2022}  {def.Description or ""}`)
+		local image = Icons.Plungers[id]
+		if image and image ~= "" then
+			local icon = Kit.Icon(f, image, "", 56)
+			icon.AnchorPoint = Vector2.new(0.5, 0)
+			icon.Position = UDim2.new(0.5, 0, 0, 2)
+			icon.Rotation = -8
+		end
+		cardHeader(f, if image and image ~= "" then "" else "\u{1F6BD}", def.DisplayName, `Power {def.Power}  \u{2022}  {def.Description or ""}`)
 		if p.Plungers[id] then
 			local equipped = p.EquippedPlunger == id
 			cardButton(f, if equipped then "EQUIPPED" else "EQUIP", if equipped then K.Grey else K.Blue, if equipped then nil else function()
@@ -428,11 +438,48 @@ local function drawPlungers(p: any)
 		elseif not def.Order or def.Cost <= 0 then
 			cardButton(f, "\u{1F512} EARN IT", K.Grey)
 		elseif best < def.Order - 1 then
-			cardButton(f, `\u{1F512} {short(def.Cost)}`, K.Grey)
+			cardButton(f, `\u{1F512} {short(Economy.PlungerCost(id, Economy.StartOrder(p.Unlocks, Shop.StartPlungers)))}`, K.Grey)
 		else
-			cardButton(f, `\u{1F4B0} {short(def.Cost)}`, if p.Coins >= def.Cost then K.Gold else K.Grey, function()
+			local cost = Economy.PlungerCost(id, Economy.StartOrder(p.Unlocks, Shop.StartPlungers))
+			cardButton(f, `\u{1F4B0} {short(cost)}`, if p.Coins >= cost then K.Gold else K.Grey, function()
 				Profile.Action("BuyPlunger", id)
 			end)
+		end
+	end
+end
+
+-- The hub's Plunger Booth: Robux plungers you start every game with.
+local function drawBooth(p: any)
+	grid(210, 200)
+	local items = {}
+	for _, item in Shop.Items do
+		if item.Category == "Booth" then
+			table.insert(items, item)
+		end
+	end
+	table.sort(items, function(a, b)
+		return a.Price < b.Price
+	end)
+	local start = Economy.StartOrder(p.Unlocks, Shop.StartPlungers)
+	for i, item in items do
+		local id = Shop.StartPlungers[item.Key]
+		local def = Config.Plungers[id]
+		local f = card(def.CupColor, i)
+		local extra = if def.CritChance then `  \u{2022}  {math.floor(def.CritChance * 100)}% MEGA` else ""
+		local image = Icons.Plungers[id]
+		if image and image ~= "" then
+			local icon = Kit.Icon(f, image, "", 56)
+			icon.AnchorPoint = Vector2.new(0.5, 0)
+			icon.Position = UDim2.new(0.5, 0, 0, 2)
+			icon.Rotation = -8
+		end
+		cardHeader(f, if image and image ~= "" then "" else "\u{1F6BD}", def.DisplayName, `Power {def.Power}  \u{2022}  x{def.CoinMultiplier} coins{extra}. You start every game with it.`)
+		if p.Unlocks[item.Key] then
+			cardButton(f, "OWNED \u{2714}", K.Grey)
+		elseif def.Order and def.Order <= start then
+			cardButton(f, "INCLUDED", K.Grey)
+		else
+			buyButton(f, item, p)
 		end
 	end
 end
@@ -655,8 +702,8 @@ local function drawLobby(_p: any)
 	local mode = lobbyInfo.Mode or "Studio"
 	local ownerId = lobbyInfo.Owner or 0
 	local head: string
-	if mode == "Hub" then
-		head = "Taking you to your own giant toilet..."
+	if mode == "Hub" or player:GetAttribute("InHub") == true then
+		head = "Step onto a flush pipe's pad to start a game!"
 	elseif ownerId == player.UserId then
 		head = `Your toilet  \u{2022}  {#(lobbyInfo.Players or {})}/{lobbyInfo.Max or 4} players`
 	else
@@ -673,11 +720,18 @@ local function drawLobby(_p: any)
 	row.Parent = content
 	local rl = Kit.List(row, 10, true)
 	rl.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	if mode == "Hub" then
-		Kit.Button(row, "\u{25B6} PLAY NOW", K.Good, UDim2.fromOffset(220, 52), function()
-			Profile.Party("Play")
-		end)
+	if mode == "Hub" or player:GetAttribute("InHub") == true then
+		-- Friends join from the portals; invites start once you're in a toilet.
+		row.Size = UDim2.new(1, -16, 0, 0)
 	else
+		Kit.Button(row, "\u{1F3DB} BACK TO HUB", K.Gold, UDim2.fromOffset(210, 52), function()
+			if mode == "Studio" then
+				Remotes.GetFunction("HubAction"):InvokeServer("Hub")
+				Menus.Close()
+			else
+				Profile.Party("ToHub")
+			end
+		end)
 		Kit.Button(row, "\u{1F48C} INVITE FRIENDS", K.Pink, UDim2.fromOffset(230, 52), invite)
 		if ownerId ~= 0 and ownerId ~= player.UserId then
 			Kit.Button(row, "\u{1F3E0} MY TOILET", K.Blue, UDim2.fromOffset(200, 52), function()
@@ -774,6 +828,8 @@ local function draw()
 	end
 	if openKind == "Shop" then
 		drawShop(openTab, p)
+	elseif openTab == "Booth" then
+		drawBooth(p)
 	elseif openTab == "Plungers" then
 		drawPlungers(p)
 	elseif openTab == "Upgrades" then
@@ -940,6 +996,9 @@ local function buildButtons(gui: ScreenGui): Frame
 		b.LayoutOrder = i
 		b.TextSize = 19
 		b.Name = def.Kind .. "Button"
+		if def.Kind == "Shop" or def.Kind == "Upgrades" then
+			b:SetAttribute("GameOnly", true) -- the hub has its own shop booth
+		end
 		if Kit.SetIcon(b, Icons.Get(def.Kind)) then
 			b.TextSize = 18
 		end
@@ -1039,7 +1098,6 @@ function Menus.Start(gui: ScreenGui, profile: any)
 	end)
 	updateBadge()
 	Remotes.Get("LobbyInfo").OnClientEvent:Connect(function(info)
-		local first = lobbyInfo.Mode ~= info.Mode
 		local function signature(i: any): string
 			local parts = { tostring(i.Mode), tostring(i.Owner), tostring(i.OwnerName) }
 			for _, p in i.Players or {} do
@@ -1051,9 +1109,7 @@ function Menus.Start(gui: ScreenGui, profile: any)
 		for k, v in info do
 			lobbyInfo[k] = v
 		end
-		if first and info.Mode == "Hub" then
-			Menus.Open("Lobby")
-		elseif openTab == "Lobby" and window.Visible and signature(lobbyInfo) ~= before then
+		if openTab == "Lobby" and window.Visible and signature(lobbyInfo) ~= before then
 			draw()
 		end
 	end)

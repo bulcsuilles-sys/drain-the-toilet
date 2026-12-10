@@ -31,6 +31,11 @@ local state = {
 	Work = 0,
 	Round = 1,
 	Phase = "Draining" :: Phase,
+	-- The run timer: seconds spent draining this round (only while someone
+	-- is in the server). Timed is false for a run that started before
+	-- timing existed, so it can't go on the leaderboard.
+	RunTime = 0,
+	Timed = true,
 }
 -- Plunges per player this round (for contribution stats).
 local contributions: { [number]: number } = {}
@@ -57,6 +62,8 @@ local function publish()
 	stateFolder:SetAttribute("WorkRequired", required())
 	stateFolder:SetAttribute("Round", state.Round)
 	stateFolder:SetAttribute("Phase", state.Phase)
+	stateFolder:SetAttribute("RunTime", math.floor(state.RunTime))
+	stateFolder:SetAttribute("Timed", state.Timed)
 	if state.Stage ~= publishedStage then
 		publishedStage = state.Stage
 		for _, callback in stageChangedListeners do
@@ -127,6 +134,8 @@ local function refill()
 	state.Stage = 1
 	state.Work = 0
 	state.Round += 1
+	state.RunTime = 0
+	state.Timed = true
 	table.clear(contributions)
 	publish()
 	fire(refillListeners)
@@ -221,7 +230,7 @@ end
 
 -- For saving. Keep this table plain so it fits in a DataStore.
 function LobbyService.Serialize(): { [string]: any }
-	return { Stage = state.Stage, Work = state.Work, Round = state.Round, Drained = state.Phase == "Drained" }
+	return { Stage = state.Stage, Work = state.Work, Round = state.Round, Drained = state.Phase == "Drained", RunTime = state.RunTime, Timed = state.Timed }
 end
 
 function LobbyService.Load(data: { [string]: any })
@@ -229,6 +238,14 @@ function LobbyService.Load(data: { [string]: any })
 	state.Work = math.clamp(tonumber(data.Work) or 0, 0, required())
 	state.Round = tonumber(data.Round) or 1
 	state.Phase = if data.Drained == true and state.Stage == #Config.Stages then "Drained" else "Draining"
+	if type(data.RunTime) == "number" then
+		state.RunTime = data.RunTime
+		state.Timed = data.Timed ~= false
+	else
+		-- Saved before runs were timed: only a fresh toilet can be timed.
+		state.RunTime = 0
+		state.Timed = state.Stage == 1 and state.Work == 0 and state.Phase ~= "Drained"
+	end
 	publish()
 	-- Listeners check GetPhase() to see if it loaded fully drained.
 	fire(stageSetListeners, state.Stage)
@@ -264,10 +281,38 @@ local function listenForDevJump()
 	end)
 end
 
+-- Seconds this run has taken so far, and whether it counts for the board.
+function LobbyService.GetRunTime(): number
+	return state.RunTime
+end
+function LobbyService.IsTimed(): boolean
+	return state.Timed
+end
+
 function LobbyService.Init()
 	stateFolder = Remotes.GetStateFolder()
 	publish()
 	listenForDevJump()
+	-- Run timer: counts while the water is going down and someone is here.
+	local Players = game:GetService("Players")
+	local shown = -1
+	RunService.Heartbeat:Connect(function(dt)
+		local playing = false
+		for _, p in Players:GetPlayers() do
+			if p:GetAttribute("InHub") ~= true then -- (Studio: the hub is in the same server)
+				playing = true
+				break
+			end
+		end
+		if (state.Phase == "Draining" or state.Phase == "Cleared") and playing then
+			state.RunTime += dt
+			local whole = math.floor(state.RunTime)
+			if whole ~= shown then
+				shown = whole
+				stateFolder:SetAttribute("RunTime", whole)
+			end
+		end
+	end)
 end
 
 return LobbyService

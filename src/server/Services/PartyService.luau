@@ -184,6 +184,49 @@ function PartyService.SendTo(player: Player, owner: number): (boolean, string?)
 	return true, nil
 end
 
+-- Send a group from a hub portal to the leader's toilet, together.
+function PartyService.SendGroup(players: { Player }, owner: number): (boolean, string?)
+	if mode ~= "Hub" then
+		return false, "Teleports only start from the hub"
+	end
+	local going = {}
+	for _, p in players do
+		if p.Parent and not teleporting[p] then
+			teleporting[p] = true
+			table.insert(going, p)
+		end
+	end
+	if #going == 0 then
+		return false, "Nobody to send"
+	end
+	local function undo()
+		for _, p in going do
+			teleporting[p] = nil
+		end
+	end
+	local code = accessCodeFor(owner)
+	if not code then
+		undo()
+		return false, "Couldn't open that toilet. Try again in a moment."
+	end
+	for _, p in going do
+		PlayerDataService.SaveNow(p)
+	end
+	local options = Instance.new("TeleportOptions")
+	options.ReservedServerAccessCode = code
+	options:SetTeleportData({ Owner = owner })
+	local ok, err = pcall(function()
+		TeleportService:TeleportAsync(game.PlaceId, going, options)
+	end)
+	if not ok then
+		undo()
+		warn(`[Party] Group teleport failed: {err}`)
+		return false, "Teleport failed. Try again in a moment."
+	end
+	log("Sending a group of", #going, "to lobby of", owner)
+	return true, nil
+end
+
 TeleportService.TeleportInitFailed:Connect(function(player, result, message)
 	teleporting[player] = nil
 	warn(`[Party] Teleport of {player.Name} failed: {result} {message}`)
@@ -324,11 +367,16 @@ end
 
 local function onPlayerAdded(player: Player)
 	if mode == "Hub" then
-		task.delay(Config.Lobby.HubDelay, function()
-			if player.Parent and not teleporting[player] then
-				PartyService.SendTo(player, destinationFor(player))
-			end
-		end)
+		-- Players stay in the hub and pick a portal. Only someone who came
+		-- from an invite or followed a friend is sent on straight away.
+		local destination = destinationFor(player)
+		if destination ~= player.UserId then
+			task.delay(Config.Lobby.HubDelay, function()
+				if player.Parent and not teleporting[player] then
+					PartyService.SendTo(player, destination)
+				end
+			end)
+		end
 	else
 		if ownerId == 0 then
 			local owner = if mode == "Studio" then player.UserId else findOwner(player)
@@ -350,15 +398,23 @@ local function onPlayerAdded(player: Player)
 	broadcastInfo()
 end
 
-function PartyService.Init()
+-- What this server is (see the top of this file). Safe to call early.
+function PartyService.DetectMode(): Mode
 	if RunService:IsStudio() then
-		mode = "Studio"
+		-- Studio: hub and toilet together, unless the workspace attribute
+		-- DevHubOnly is set (to test a live hub server; teleports fail).
+		mode = if workspace:GetAttribute("DevHubOnly") == true then "Hub" else "Studio"
 	elseif game.PrivateServerId ~= "" and game.PrivateServerOwnerId == 0 then
 		mode = "Lobby"
 	else
 		mode = "Hub"
 	end
 	Remotes.GetStateFolder():SetAttribute("Mode", mode)
+	return mode
+end
+
+function PartyService.Init()
+	PartyService.DetectMode()
 	log("Server mode:", mode)
 
 	local okStore, result = pcall(function()
@@ -419,6 +475,20 @@ function PartyService.Init()
 	Remotes.GetFunction("Party").OnServerInvoke = function(player: Player, action: any, arg: any)
 		if action == "Info" then
 			broadcastInfo()
+			return true, nil
+		elseif action == "ToHub" then
+			if mode ~= "Lobby" or teleporting[player] then
+				return false, "You're not in a toilet server"
+			end
+			teleporting[player] = true
+			PlayerDataService.SaveNow(player)
+			local ok, err = pcall(function()
+				TeleportService:TeleportAsync(game.PlaceId, { player })
+			end)
+			if not ok then
+				teleporting[player] = nil
+				return false, `Teleport failed: {err}`
+			end
 			return true, nil
 		elseif action == "GoHome" or action == "Play" then
 			return PartyService.SendTo(player, player.UserId)
