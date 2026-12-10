@@ -43,8 +43,10 @@ local LOOKS: { { BelowY: number, Look: Look } } = {
 	{ BelowY = UNDERGROUND_BELOW_Y, Look = { Ambient = Color3.fromRGB(112, 114, 106), Exposure = 0.1, Density = 0.26, Haze = 1.2, Offset = 0, Color = Color3.fromRGB(214, 218, 208), Decay = Color3.fromRGB(150, 160, 150), Tint = Color3.fromRGB(255, 250, 240), Saturation = 0.05 } },
 	-- Sewer: dark old brick, murky green-brown haze, warm lamps.
 	{ BelowY = U.Junction.FloorY - 12, Look = { Ambient = Color3.fromRGB(62, 58, 50), Exposure = 0, Density = 0.28, Haze = 1.1, Offset = 0, Color = Color3.fromRGB(104, 106, 86), Decay = Color3.fromRGB(58, 60, 42), Tint = Color3.fromRGB(246, 240, 224), Saturation = -0.08 } },
-	-- Caverns: deep blue-violet, a little more colour for the crystals.
-	{ BelowY = U.Caverns.CeilingY + 6, Look = { Ambient = Color3.fromRGB(64, 62, 78), Exposure = 0, Density = 0.3, Haze = 1, Offset = 0, Color = Color3.fromRGB(120, 130, 150), Decay = Color3.fromRGB(70, 66, 100), Tint = Color3.fromRGB(240, 238, 255), Saturation = 0.25 } },
+	-- Caverns: a real cave. Little flat light (so the lamps, crystals and
+	-- the shaft from the roof do the lighting and throw deep shadows), a
+	-- cool damp haze that swallows the far walls, natural colours.
+	{ BelowY = U.Caverns.CeilingY + 6, Look = { Ambient = Color3.fromRGB(40, 42, 54), Exposure = 0.05, Density = 0.3, Haze = 0.9, Offset = 0, Color = Color3.fromRGB(64, 76, 96), Decay = Color3.fromRGB(28, 32, 52), Tint = Color3.fromRGB(240, 244, 255), Saturation = 0.12 } },
 	-- Deep Drainage: grim, rusty, smoky.
 	{ BelowY = U.Deep.CeilingY + 6, Look = { Ambient = Color3.fromRGB(74, 66, 58), Exposure = 0.3, Density = 0.3, Haze = 1.2, Offset = 0, Color = Color3.fromRGB(116, 108, 98), Decay = Color3.fromRGB(70, 50, 38), Tint = Color3.fromRGB(242, 228, 214), Saturation = -0.12 } },
 	-- The Bottom: warm, golden and mysterious.
@@ -108,6 +110,33 @@ function AmbienceController.Start()
 			shadowLight(d)
 		end
 		workspace.DescendantAdded:Connect(shadowLight)
+	end)
+
+	-- Torch lights the server marked with a Flicker brightness waver like
+	-- real fire (two noise waves, so it never repeats).
+	local flickers: { { Light: PointLight, Base: number, Seed: number } } = {}
+	local function checkFlicker(d: Instance)
+		if d:IsA("PointLight") and d.Parent and d.Parent:GetAttribute("Flicker") then
+			table.insert(flickers, { Light = d, Base = d.Parent:GetAttribute("Flicker") :: number, Seed = math.random() * 100 })
+		end
+	end
+	task.delay(2, function()
+		for _, d in workspace:GetDescendants() do
+			checkFlicker(d)
+		end
+		workspace.DescendantAdded:Connect(checkFlicker)
+		RunService.Heartbeat:Connect(function()
+			local t = os.clock()
+			for i = #flickers, 1, -1 do
+				local f = flickers[i]
+				if not f.Light.Parent then
+					table.remove(flickers, i)
+					continue
+				end
+				local n = math.noise(t * 2.3, f.Seed) * 0.6 + math.noise(t * 7.1, f.Seed + 50) * 0.4
+				f.Light.Brightness = f.Base * (0.86 + n * 0.3)
+			end
+		end)
 	end)
 
 	-- Warning lights the server marked with a Blink period flash on and off.

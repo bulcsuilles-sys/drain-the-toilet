@@ -315,6 +315,162 @@ local function sideFall(parent: Instance, deg: number, width: number, lipY: numb
 	pointLight(anchor("FallGlow", lip - outward * 5 - Vector3.new(0, 20, 0), wf), C.CrystalCyan, 30, 0.6)
 end
 
+-- Level 4 realism pass (this level only): the crystals become clear glassy
+-- gems with a glowing core, the waterfalls turn see-through and glinting,
+-- and the air gets slow floating dust, mist rolling over the floor and
+-- fine spray around the falls. Runs after everything else is built.
+local function realCaverns(model: Model, R: number, top: number, bottom: number)
+	local rng = Random.new(404)
+	for _, d in model:GetDescendants() do
+		if not d:IsA("BasePart") then
+			continue
+		end
+		if d.Name == "Crystal" then
+			-- Outer shell: tinted glass that reflects; inner core: the glow.
+			local glow = d.Color
+			d.Material = Enum.Material.Glass
+			d.Transparency = 0.35
+			d.Reflectance = 0.18
+			d.Color = glow:Lerp(Color3.new(1, 1, 1), 0.15)
+			local core = Build.Part({ Name = "CrystalCore", Size = Vector3.new(d.Size.X * 0.38, d.Size.Y * 0.78, d.Size.Z * 0.38), CFrame = d.CFrame, Color = glow, Material = Enum.Material.Neon, Transparency = 0.15, CanCollide = false, CastShadow = false, Parent = d.Parent })
+			core.CanQuery = false
+			core:SetAttribute("NoDress", true)
+		elseif d.Name == "Pour" then
+			-- Clear moving water instead of a flat sheet.
+			d.Material = Enum.Material.Glass
+			d.Transparency = 0.5
+			d.Reflectance = 0.12
+			d.Color = Color3.fromRGB(170, 225, 240)
+			-- Stretch the foam texture into long falling streaks.
+			local front = d:FindFirstChildOfClass("Texture")
+			if front then
+				front.Transparency = 0.3
+				front.StudsPerTileU = 2.5
+				front.StudsPerTileV = 46
+				local back = front:Clone()
+				back.Face = Enum.NormalId.Front
+				back.StudsPerTileU = 1.7
+				back.StudsPerTileV = 34
+				back.OffsetStudsU = 0.8
+				back.Transparency = 0.45
+				back.Parent = d
+			end
+			-- Fine spray drifting off the face of the fall.
+			local spray = Instance.new("ParticleEmitter")
+			spray.Name = "Spray"
+			spray.Texture = "rbxasset://textures/particles/smoke_main.dds"
+			spray.Color = ColorSequence.new(Color3.fromRGB(225, 240, 245))
+			spray.LightInfluence = 1
+			spray.Shape = Enum.ParticleEmitterShape.Box
+			spray.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+			spray.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.5), NumberSequenceKeypoint.new(1, 5) })
+			spray.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.88), NumberSequenceKeypoint.new(1, 1) })
+			spray.Lifetime = NumberRange.new(2, 3.5)
+			spray.Rate = math.clamp(d.Size.Y / 6, 4, 14)
+			spray.Speed = NumberRange.new(1, 3)
+			spray.Acceleration = Vector3.new(0, -2, 0)
+			spray.EmissionDirection = Enum.NormalId.Back
+			spray.RotSpeed = NumberRange.new(-15, 15)
+			spray.Rotation = NumberRange.new(0, 360)
+			spray.Parent = d
+		end
+	end
+
+	-- Old miners' torches round the wall: warm flickering firelight that
+	-- rakes across the rock, so you see its cracks and layers (and a warm
+	-- against cool contrast with the crystals). Kept clear of the portal,
+	-- the grotto and the waterfalls.
+	local torches = folder("Torches", model)
+	local avoid = { PORTAL_DEG, GROTTO_DEG, EXTRA_FALLS[1], EXTRA_FALLS[2] }
+	for k = 0, 13 do
+		local deg = k * (360 / 14) + 6
+		local clear = true
+		for _, a in avoid do
+			local gap = math.abs(((deg - a + 180) % 360) - 180)
+			if gap < 14 then
+				clear = false
+			end
+		end
+		if not clear then
+			continue
+		end
+		local y = bottom + (if k % 2 == 0 then 30 else 22)
+		local cf = facingCenter(onCircle(deg, R - 3.2, y))
+		Build.Part({ Name = "Bracket", Size = Vector3.new(0.5, 0.5, 2.6), CFrame = cf * CFrame.new(0, -0.6, -1.1), Color = Color3.fromRGB(46, 40, 36), Material = Enum.Material.Metal, Parent = torches })
+		local stick = Build.Part({ Name = "Torch", Shape = Enum.PartType.Cylinder, Size = Vector3.new(3.2, 0.7, 0.7), CFrame = cf * CFrame.new(0, 0.6, -2.3) * CFrame.Angles(math.rad(-20), 0, 0) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(88, 60, 38), Material = Enum.Material.Wood, Parent = torches })
+		local flamePos = (cf * CFrame.new(0, 2.4, -2.9)).Position
+		local flame = anchor("TorchFlame", flamePos, torches)
+		local fire = Instance.new("Fire")
+		fire.Size = 2.6
+		fire.Heat = 7
+		fire.Color = Color3.fromRGB(255, 140, 50)
+		fire.SecondaryColor = Color3.fromRGB(255, 220, 120)
+		fire.Parent = flame
+		local light = Instance.new("PointLight")
+		light.Color = Color3.fromRGB(255, 160, 80)
+		light.Range = 42
+		light.Brightness = 2.2
+		light.Shadows = true
+		light.Parent = flame
+		flame:SetAttribute("Flicker", 2.2)
+		stick:SetAttribute("NoDress", true)
+	end
+
+	-- Slow dust hanging in the whole cave, catching the crystal light.
+	local air = folder("RealAir", model)
+	local dustBox = Build.Part({ Name = "DustVolume", Size = Vector3.new(R * 1.6, (top - bottom) * 0.8, R * 1.6), CFrame = CFrame.new(CX, (top + bottom) / 2, CZ), Color = C.CaveFoam, Transparency = 1, CanCollide = false, CastShadow = false, Parent = air })
+	dustBox.CanQuery = false
+	dustBox.CanTouch = false
+	local dust = Instance.new("ParticleEmitter")
+	dust.Name = "CaveDust"
+	dust.Shape = Enum.ParticleEmitterShape.Box
+	dust.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+	dust.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	dust.Color = ColorSequence.new(Color3.fromRGB(200, 220, 255))
+	dust.LightEmission = 0.4
+	dust.LightInfluence = 0.6
+	dust.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.4, 0.22), NumberSequenceKeypoint.new(1, 0) })
+	dust.Transparency = NumberSequence.new(0.35)
+	dust.Lifetime = NumberRange.new(8, 12)
+	dust.Rate = 60
+	dust.Speed = NumberRange.new(0.1, 0.5)
+	dust.SpreadAngle = Vector2.new(180, 180)
+	dust.Acceleration = Vector3.new(0, -0.05, 0)
+	dust.Parent = dustBox
+
+	-- Low mist rolling over the floor (it rides on the water while the cave
+	-- is still flooded, like the waterfall splashes).
+	for k = 1, 6 do
+		local a = (k / 6) * math.pi * 2 + rng:NextNumber(-0.3, 0.3)
+		local r = rng:NextNumber(SHAFT_R + 18, R - 26)
+		local p = Vector3.new(CX + math.cos(a) * r, bottom + 1, CZ + math.sin(a) * r)
+		local patch = Build.Part({ Name = "FloorMist", Size = Vector3.new(44, 1, 44), CFrame = CFrame.new(p), Color = C.CaveFoam, Transparency = 1, CanCollide = false, CastShadow = false, Parent = air })
+		patch.CanQuery = false
+		patch.CanTouch = false
+		patch:SetAttribute("FollowWater", true)
+		patch:SetAttribute("FloorY", bottom)
+		patch:SetAttribute("TopY", top - 20)
+		local mist = Instance.new("ParticleEmitter")
+		mist.Name = "Mist"
+		mist.Texture = "rbxasset://textures/particles/smoke_main.dds"
+		mist.Color = ColorSequence.new(Color3.fromRGB(150, 170, 200))
+		mist.LightInfluence = 1
+		mist.Shape = Enum.ParticleEmitterShape.Box
+		mist.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+		mist.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 8), NumberSequenceKeypoint.new(1, 16) })
+		mist.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.4, 0.86), NumberSequenceKeypoint.new(1, 1) })
+		mist.Lifetime = NumberRange.new(8, 12)
+		mist.Rate = 1.6
+		mist.Speed = NumberRange.new(0.4, 1.2)
+		mist.SpreadAngle = Vector2.new(180, 0)
+		mist.EmissionDirection = Enum.NormalId.Top
+		mist.Acceleration = Vector3.new(0, 0.05, 0)
+		mist.RotSpeed = NumberRange.new(-6, 6)
+		mist.Rotation = NumberRange.new(0, 360)
+		mist.Parent = patch
+	end
+end
+
 local function dressCaverns(model: Model, R: number, top: number, bottom: number)
 	local rng = Random.new(44)
 	local portalA = math.rad(PORTAL_DEG)
@@ -784,6 +940,7 @@ local function buildCaverns(parent: Instance): Model
 	dressCaverns(model, R, top, bottom)
 	-- Asset-pack textures: carved slate walls and mossy ruins.
 	Dress.ApplyArea(model, "Caverns")
+	realCaverns(model, R, top, bottom)
 
 	return model
 end
