@@ -23,7 +23,7 @@
 
 local Shop = {}
 
-export type Category = "Gamepasses" | "Boosts" | "Coins" | "Plungers" | "Cosmetics" | "Lobby"
+export type Category = "Featured" | "Gamepasses" | "Boosts" | "Coins" | "Plungers" | "Cosmetics" | "Lobby"
 export type ItemDef = {
 	Key: string,
 	Name: string,
@@ -48,6 +48,10 @@ local ORANGE = Color3.fromRGB(255, 150, 60)
 local TEAL = Color3.fromRGB(60, 210, 200)
 
 Shop.Items = {
+	-- Starter Pack: once per player, offered once you've cleared a stage
+	-- (never on join), hidden once owned. What's inside: Shop.StarterPack.
+	{ Key = "StarterPack", Name = "Starter Pack", Description = "A head start: a pile of coins, 15 min of 2x Coins, a Super Plunge and the Sparkle Trail. Once per player!", Category = "Featured", Kind = "Unlock", Id = 0, Price = 49, Icon = "\u{1F381}", Color = PINK },
+
 	-- A. Permanent gamepasses
 	{ Key = "VIP", Name = "VIP", Description = "VIP name tag and chat colour, the VIP Velvet plunger skin and VIP trail, +50% daily rewards, and the VIP lounge in your lobby.", Category = "Gamepasses", Kind = "Pass", Id = 0, Price = 199, Icon = "\u{1F451}", Color = GOLD },
 	{ Key = "Power2x", Name = "2x Plunging Power", Description = "Every plunge drains twice as much. Works with every plunger, forever.", Category = "Gamepasses", Kind = "Pass", Id = 0, Price = 249, Icon = "\u{1F4AA}", Color = ORANGE },
@@ -67,8 +71,9 @@ Shop.Items = {
 	-- Coin packs (repeatable). The amount grows with the deepest stage
 	-- you've reached, so a pack is always worth about the same playtime.
 	{ Key = "CoinsSmall", Name = "Small Coin Pack", Description = "A handful of coins.", Category = "Coins", Kind = "Product", Id = 0, Price = 49, Icon = "\u{1F4B0}", Color = GOLD },
-	{ Key = "CoinsMedium", Name = "Medium Coin Pack", Description = "A bucket of coins. Better value!", Category = "Coins", Kind = "Product", Id = 0, Price = 199, Icon = "\u{1F4B0}", Color = GOLD },
-	{ Key = "CoinsLarge", Name = "Large Coin Pack", Description = "A whole treasure chest. Best value!", Category = "Coins", Kind = "Product", Id = 0, Price = 499, Icon = "\u{1F48E}", Color = GOLD },
+	{ Key = "CoinsMedium", Name = "Medium Coin Pack", Description = "A bucket of coins.", Category = "Coins", Kind = "Product", Id = 0, Price = 199, Icon = "\u{1F4B0}", Color = GOLD },
+	{ Key = "CoinsLarge", Name = "Large Coin Pack", Description = "A whole treasure chest.", Category = "Coins", Kind = "Product", Id = 0, Price = 499, Icon = "\u{1F48E}", Color = GOLD },
+	{ Key = "CoinsHuge", Name = "Huge Coin Vault", Description = "A vault overflowing with coins.", Category = "Coins", Kind = "Product", Id = 0, Price = 999, Icon = "\u{1F3E6}", Color = GOLD },
 
 	-- C. Exclusive cosmetics (Unlock = bought once, kept forever). Skins
 	-- change how your plunger looks, never how strong it is.
@@ -154,7 +159,26 @@ Shop.Tags = {
 Shop.VIPColor = Color3.fromRGB(255, 206, 64)
 
 -- Coin packs: coins = Base x the stage multiplier of your deepest stage.
-Shop.CoinPacks = { CoinsSmall = 2500, CoinsMedium = 12000, CoinsLarge = 40000 }
+-- Each rung must give more coins per Robux than the one below it (checked
+-- by Shop.CheckLadder when the server starts); the "+X% bonus" and
+-- "BEST VALUE" labels are worked out from these numbers, never typed.
+Shop.CoinPacks = { CoinsSmall = 2500, CoinsMedium = 12000, CoinsLarge = 40000, CoinsHuge = 100000 }
+Shop.CoinLadder = { "CoinsSmall", "CoinsMedium", "CoinsLarge", "CoinsHuge" }
+
+-- What's in the Starter Pack (coins grow with your deepest stage, like
+-- the coin packs).
+Shop.StarterPack = {
+	Coins = 6000,
+	Boost = "CoinsBoost",
+	BoostSeconds = 15 * 60,
+	SuperPlunges = 1,
+	Trail = "TrailSparkle",
+}
+
+-- Unprompted offers (only the Starter Pack for now). Shown a few seconds
+-- after you clear a stage, at most once per server, at most MaxShows times
+-- ever, with at least GapHours between shows. Always dismissible.
+Shop.Offer = { Key = "StarterPack", MaxShows = 3, GapHours = 20, DelayAfterClear = 9 }
 -- Super Plunge drains this share of the current stage's total work.
 Shop.SuperPlungeShare = 0.03
 -- Emergency Drain clears this share of the work left in the current stage.
@@ -168,8 +192,9 @@ Shop.Music = {
 	MusicAdventure = "",
 }
 
-Shop.Categories = { "Gamepasses", "Boosts", "Coins", "Plungers", "Cosmetics", "Lobby" }
+Shop.Categories = { "Featured", "Gamepasses", "Boosts", "Coins", "Plungers", "Cosmetics", "Lobby" }
 Shop.CategoryNames = {
+	Featured = "Featured",
 	Gamepasses = "Gamepasses",
 	Boosts = "Boosts",
 	Coins = "Coins",
@@ -181,6 +206,53 @@ Shop.CategoryNames = {
 local byKey: { [string]: ItemDef } = {}
 for _, item in Shop.Items do
 	byKey[item.Key] = item
+end
+
+-- Coins per Robux for a coin pack at a price (live price if known).
+local function rate(key: string, price: number): number
+	return (Shop.CoinPacks[key] or 0) / math.max(price, 1)
+end
+
+-- "+X%" more coins per Robux than the smallest pack, worked out from the
+-- real numbers. prices: live prices by key (missing ones use Price).
+function Shop.CoinBonus(key: string, prices: { [string]: number }?): number
+	local first = Shop.CoinLadder[1]
+	local function priceOf(k: string): number
+		local item = byKey[k]
+		return (prices and prices[k]) or (if item then item.Price else 1)
+	end
+	local base = rate(first, priceOf(first))
+	if base <= 0 or not Shop.CoinPacks[key] then
+		return 0
+	end
+	return math.floor((rate(key, priceOf(key)) / base - 1) * 100 + 0.5)
+end
+
+-- The coin pack with the most coins per Robux.
+function Shop.BestValue(prices: { [string]: number }?): string
+	local best, bestBonus = Shop.CoinLadder[1], -1
+	for _, k in Shop.CoinLadder do
+		local b = Shop.CoinBonus(k, prices)
+		if b > bestBonus then
+			best, bestBonus = k, b
+		end
+	end
+	return best
+end
+
+-- Problems with the coin ladder (empty when every rung is better value
+-- than the one below). Vault: "Robux Price Points and Offer Design".
+function Shop.CheckLadder(prices: { [string]: number }?): { string }
+	local problems = {}
+	local last = -math.huge
+	for _, k in Shop.CoinLadder do
+		local b = Shop.CoinBonus(k, prices)
+		if b <= last then
+			table.insert(problems, `{k} is not better value than the pack below it`)
+		end
+		last = b
+	end
+	return problems
 end
 
 function Shop.Get(key: string): ItemDef?

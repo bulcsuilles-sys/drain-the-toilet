@@ -282,6 +282,83 @@ Style.Variants = {
 	},
 } :: { [string]: VariantDef }
 
+-- Textures from the LihFolk asset pack, uploaded as private images. They
+-- use the pack's neutral (greyscale) colour maps, so each part's own colour
+-- tints them and every level keeps its palette. Metalness is left blank
+-- for stone (the pack's maps are flat black there).
+-- Which level uses which: see Style.AreaVariants below.
+Style.PackVariants = {
+	CaveSlate = {
+		Name = "DTT_CaveSlate",
+		Base = Enum.Material.Slate,
+		StudsPerTile = 16,
+		Pattern = Enum.MaterialPattern.Organic,
+		Color = "rbxassetid://87760903195924",
+		Normal = "rbxassetid://112798116290409",
+		Roughness = "rbxassetid://93149835164584",
+		Metalness = "",
+	},
+	MossyCobble = {
+		Name = "DTT_MossyCobble",
+		Base = Enum.Material.Cobblestone,
+		StudsPerTile = 10,
+		Pattern = Enum.MaterialPattern.Regular,
+		Color = "rbxassetid://122824396434654",
+		Normal = "rbxassetid://120494577464176",
+		Roughness = "rbxassetid://127270034051921",
+		Metalness = "",
+	},
+	IronPlates = {
+		Name = "DTT_IronPlates",
+		Base = Enum.Material.DiamondPlate,
+		StudsPerTile = 10,
+		Pattern = Enum.MaterialPattern.Regular,
+		Color = "rbxassetid://89261469210519",
+		Normal = "rbxassetid://127561986459395",
+		Roughness = "rbxassetid://71416160039361",
+		Metalness = "rbxassetid://137468860393456",
+	},
+	VaultSandstone = {
+		Name = "DTT_VaultSandstone",
+		Base = Enum.Material.Sandstone,
+		StudsPerTile = 14,
+		Pattern = Enum.MaterialPattern.Regular,
+		Color = "rbxassetid://93422182892669",
+		Normal = "rbxassetid://98459154975385",
+		Roughness = "rbxassetid://139308631007687",
+		Metalness = "",
+	},
+	HammeredGold = {
+		Name = "DTT_HammeredGold",
+		Base = Enum.Material.Foil,
+		StudsPerTile = 8,
+		Pattern = Enum.MaterialPattern.Organic,
+		Color = "rbxassetid://97758729318639",
+		Normal = "rbxassetid://75294034961671",
+		Roughness = "rbxassetid://116347074258672",
+		Metalness = "rbxassetid://78633365049670",
+	},
+} :: { [string]: VariantDef }
+
+-- Per level: which plain material gets which pack texture.
+-- Small parts (under AreaVariantMinSize studs on their longest side) stay
+-- plain, so rings, rods and trim don't get a blurry patch of texture.
+Style.AreaVariants = {
+	Caverns = {
+		[Enum.Material.Slate] = "CaveSlate",
+		[Enum.Material.Cobblestone] = "MossyCobble",
+	},
+	Deep = {
+		[Enum.Material.DiamondPlate] = "IronPlates",
+	},
+	Bottom = {
+		[Enum.Material.Sandstone] = "VaultSandstone",
+		[Enum.Material.Cobblestone] = "MossyCobble",
+		[Enum.Material.Foil] = "HammeredGold",
+	},
+} :: { [string]: { [Enum.Material]: string } }
+Style.AreaVariantMinSize = 3
+
 -- UI palette
 Style.UI = {
 	Panel = Color3.fromRGB(28, 40, 70),

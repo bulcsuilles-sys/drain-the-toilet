@@ -142,7 +142,7 @@ scripts with the file contents.
 
 ## Robux shop (Phase 5)
 
-- **SHOP** menu with 6 tabs: Passes, Boosts, Coins, Plungers (skins),
+- **SHOP** menu with 7 tabs: Featured, Passes, Boosts, Coins, Plungers (skins),
   Cosmetics and Lobby. Everything is listed in `src/shared/Shop.luau`.
 - Bottom right: **Dive** (jump straight to the water), **Auto Plunge**,
   **Super Plunge** and **Emergency Drain**, with boost timers above.
@@ -201,6 +201,51 @@ In Studio every item can be bought for free so you can test it.
 | Plungers and stage lengths | `src/shared/Config.luau` (`Config.Plungers`, `Config.Stages`) |
 | The deep levels (4-6) | `src/server/World/DeepBuilder.luau` |
 | Scrap Bins and the VIP lounge | `src/server/World/ExtrasBuilder.luau` |
+
+## Game feel, shop and art pass (the "100x cooler" update)
+
+Built with the LihFolk vault's guidance ("Game Feel and Juice", "Pricing and
+Store Design", "Robux Price Points and Offer Design", "Comfort Toggles",
+"MaterialService and Custom Materials").
+
+- **Combo meter:** keep plunging and a combo counter appears under the drain
+  bar. It heats up from white to gold to pink, the plunge sound climbs in
+  pitch, and 10 / 25 / 50 / 100 / 200 hits get a cheer.
+- **Every plunge pops:** a white ring bursts where you click, and the coins
+  you earn fly from the splash into your coin counter (merged so holding the
+  button never spams). The counter counts up with commas.
+- **Big moments build up:** before a drain bursts, the screen edges close in
+  and the rumble grows, then it lets go with a flash and confetti. Treasures,
+  the full drain and claiming the Throne get flashes and confetti too.
+- **Bouncy menus:** every button grows a little when you hover, squashes when
+  pressed and springs back. Windows pop open.
+- **Comfort settings:** the gear button above the menu buttons turns screen
+  shake, flashes and reduced motion on or off. Saved with your profile.
+  Flashes are never more than 3 a second.
+- **Shop:**
+  - A new **Featured** tab opens first: a big VIP banner, the Starter Pack,
+    the best-value coin pack and a boost, plus the fair-play promise.
+  - **Starter Pack** (49 Robux, once per player): coins, 15 min of 2x Coins,
+    a Super Plunge and the Sparkle Trail. After you clear a stage it may pop
+    up once (at most once per server, 3 times ever, 20 hours apart, always
+    with "Maybe later"). A red "!" on the SHOP button while it's waiting.
+  - A 4th coin pack, **Huge Coin Vault** (999 Robux). "+X% BONUS" and
+    "BEST VALUE" labels are worked out from the real prices, and the server
+    warns in the Output if a bigger pack is ever worse value.
+  - Items not on sale yet say **COMING SOON** in the live game (in Studio
+    they're still free to test).
+- **Level art from the asset pack:** the Caverns' rock is carved slate and
+  its ruins mossy cobblestone, Deep Drainage's catwalks are riveted iron
+  plates, and The Bottom is dressed sandstone with hammered gold. The
+  textures were uploaded to Roblox as private images; their ids are in
+  `Style.PackVariants` (`src/shared/Style.luau`). The texture files
+  themselves are not in this repo (the pack's licence doesn't allow sharing
+  them). Each part's colour tints its texture, so the levels keep their
+  colours. To turn one off, delete its line in `Style.AreaVariants`.
+
+Before putting the Starter Pack and Huge Coin Vault on sale, create them as
+**Developer Products** (StarterPack: 49, CoinsHuge: 999) and paste their ids
+into `Shop.luau`, like the other items.
 
 ## How changes get in
 

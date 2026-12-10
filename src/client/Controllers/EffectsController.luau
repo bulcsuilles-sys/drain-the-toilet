@@ -8,12 +8,15 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 local Debris = game:GetService("Debris")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Style = require(ReplicatedStorage.Shared.Style)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local Economy = require(ReplicatedStorage.Shared.Economy)
+local Comfort = require(script.Parent.Comfort)
+local Juice = require(script.Parent.Parent.UI.Juice)
 
 local EffectsController = {}
 
@@ -32,7 +35,7 @@ local function getFxFolder(): Folder
 end
 
 -- Play a sound from Config.Sounds. With a position it plays in 3D there.
-function EffectsController.PlaySound(name: string, position: Vector3?, pitchJitter: number?)
+function EffectsController.PlaySound(name: string, position: Vector3?, pitchJitter: number?, speed: number?)
 	local def = Config.Sounds[name]
 	if not def or def.Id == "" then
 		return
@@ -40,7 +43,7 @@ function EffectsController.PlaySound(name: string, position: Vector3?, pitchJitt
 	local sound = Instance.new("Sound")
 	sound.SoundId = def.Id
 	sound.Volume = def.Volume
-	sound.PlaybackSpeed = def.Speed * (1 + (math.random() - 0.5) * (pitchJitter or 0))
+	sound.PlaybackSpeed = def.Speed * (speed or 1) * (1 + (math.random() - 0.5) * (pitchJitter or 0))
 	if position then
 		local holder = Instance.new("Part")
 		holder.Anchored = true
@@ -164,7 +167,7 @@ end
 local punching = false
 function EffectsController.CameraPunch(amount: number)
 	local camera = workspace.CurrentCamera
-	if not camera or punching then
+	if not camera or punching or not Comfort.Shake() then
 		return
 	end
 	punching = true
@@ -244,13 +247,15 @@ function EffectsController.DrainBurst(position: Vector3, radius: number)
 	spray.Parent = holder
 	spray:Emit(160)
 
-	-- Flash.
-	local flash = Instance.new("ColorCorrectionEffect")
-	flash.Name = "BurstFlash"
-	flash.Brightness = 0.35
-	flash.Parent = Lighting
-	TweenService:Create(flash, TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Brightness = 0 }):Play()
-	Debris:AddItem(flash, 0.8)
+	-- Flash (unless flashes are turned off).
+	if Comfort.TryFlash() then
+		local flash = Instance.new("ColorCorrectionEffect")
+		flash.Name = "BurstFlash"
+		flash.Brightness = 0.35
+		flash.Parent = Lighting
+		TweenService:Create(flash, TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Brightness = 0 }):Play()
+		Debris:AddItem(flash, 0.8)
+	end
 
 	task.spawn(EffectsController.CameraPunch, 7)
 	EffectsController.Shake(2, 1)
@@ -260,8 +265,11 @@ end
 function EffectsController.Shake(duration: number, magnitude: number)
 	local character = Players.LocalPlayer.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if not humanoid then
+	if not humanoid or not Comfort.Shake() then
 		return
+	end
+	if Comfort.ReducedMotion() then
+		magnitude *= 0.4
 	end
 	task.spawn(function()
 		local start = os.clock()
@@ -297,10 +305,32 @@ function EffectsController.Confetti(position: Vector3)
 end
 
 -- Called by the PlungerController the moment you plunge (before the server answers).
+-- Every hit: a pop and a sound within the frame (vault: "Game Feel and
+-- Juice"). The combo makes the plunge sound climb in pitch and the camera
+-- kick a little harder, and every 10/25/50/100 hits gets a cheer.
 function EffectsController.LocalPlunge(position: Vector3)
-	EffectsController.PlaySound("Plunge", nil, 0.15)
-	EffectsController.Splash(position, 1)
-	task.spawn(EffectsController.CameraPunch, 1.6)
+	local combo = Juice.ComboHit()
+	local heat = math.min(combo, 40) / 40
+	EffectsController.PlaySound("Plunge", nil, 0.1, 1 + heat * 0.35)
+	EffectsController.Splash(position, 1 + heat * 0.6)
+	task.spawn(EffectsController.CameraPunch, 1.6 + heat * 1.4)
+
+	-- Ring burst where you clicked (or at the splash, on touch screens).
+	local at = Juice.WorldToScreen(position)
+	if UserInputService.MouseEnabled then
+		at = UserInputService:GetMouseLocation()
+	end
+	if at then
+		Juice.Burst(at, if combo >= 10 then Style.UI.Gold else nil)
+	end
+
+	if Juice.IsCheer(combo) then
+		EffectsController.PlaySound("Milestone", nil, 0.05, 1 + heat * 0.2)
+		EffectsController.Shake(0.25, 0.3)
+		if at then
+			Juice.Burst(at, Style.UI.Accent)
+		end
+	end
 end
 
 function EffectsController.Start(hud: any, water: any)
@@ -322,7 +352,13 @@ function EffectsController.Start(hud: any, water: any)
 			HUD.Banner("SOLD!", `+{Economy.Short(amount)} coins`)
 			EffectsController.PlaySound("Treasure")
 		end
-		HUD.BumpCoins()
+		-- Coins you can see fly into the counter, which pops when they land.
+		local from = if position and reason ~= "Auto" then Juice.WorldToScreen(position + Vector3.new(0, 2.5, 0)) else nil
+		if from then
+			Juice.FlyGain(from, amount)
+		else
+			HUD.BumpCoins()
+		end
 	end)
 
 	-- A Super Plunge / Emergency Drain: giant golden splash for everyone.
@@ -374,6 +410,7 @@ function EffectsController.Start(hud: any, water: any)
 		EffectsController.PlaySound("MilestoneWhoosh")
 		Water.Boost(Config.Water.SwirlMilestone)
 		EffectsController.Shake(0.8, 0.35)
+		Juice.Flash(Style.UI.Gold, 0.25)
 		local center = Water.GetCenter()
 		EffectsController.Splash(Vector3.new(center.X, Water.GetWaterY(), center.Z), 3)
 	end)
@@ -386,12 +423,24 @@ function EffectsController.Start(hud: any, water: any)
 		EffectsController.PlaySound("Flush")
 		EffectsController.PlaySound("MilestoneWhoosh")
 		Water.Boost(Config.Water.SwirlMax)
-		EffectsController.Shake(1.2, 0.5)
 		if not nextName then
+			EffectsController.Shake(1.2, 0.5)
 			return
 		end
+		-- Anticipation, then the reveal: the screen edges close in and the
+		-- rumble grows until the gate bursts, then everything lets go.
+		Juice.BuildUp(Config.Drain.GateOpenDelay)
+		task.spawn(function()
+			local steps = 4
+			for i = 1, steps do
+				EffectsController.Shake(Config.Drain.GateOpenDelay / steps, 0.15 + 0.2 * i)
+				task.wait(Config.Drain.GateOpenDelay / steps)
+			end
+		end)
 		-- The gate bursts, then the water rushes down to the next stage.
 		task.delay(Config.Drain.GateOpenDelay, function()
+			Juice.Flash(nil, 0.6)
+			Juice.Confetti()
 			EffectsController.PlaySound("GateBurst", gatePos)
 			EffectsController.PlaySound("MetalCrash")
 			EffectsController.PlaySound("Rush")
@@ -408,6 +457,8 @@ function EffectsController.Start(hud: any, water: any)
 		EffectsController.PlaySound("MilestoneWhoosh")
 		Water.Boost(Config.Water.SwirlMax)
 		EffectsController.Shake(1.6, 0.6)
+		Juice.Flash(Style.UI.Gold, 0.5)
+		Juice.Confetti(120)
 	end)
 
 	Remotes.Get("FinalReward").OnClientEvent:Connect(function(coins: number, plunger: string)
@@ -416,6 +467,8 @@ function EffectsController.Start(hud: any, water: any)
 		EffectsController.PlaySound("Treasure")
 		EffectsController.PlaySound("Milestone")
 		EffectsController.Shake(1, 0.6)
+		Juice.Flash(Style.UI.Gold, 0.6)
+		Juice.Confetti(150)
 	end)
 
 	Remotes.Get("TreasureFound").OnClientEvent:Connect(function(id: string, coins: number)
@@ -428,6 +481,8 @@ function EffectsController.Start(hud: any, water: any)
 		end
 		HUD.Banner("TREASURE FOUND!", `{name}   +{coins} coins`)
 		HUD.BumpTreasures()
+		Juice.Flash(Style.UI.Gold, 0.3)
+		Juice.Confetti(40)
 		EffectsController.PlaySound("Treasure")
 		EffectsController.PlaySound("Coin", nil, 0.1)
 	end)

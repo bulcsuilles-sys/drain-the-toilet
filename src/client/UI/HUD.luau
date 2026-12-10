@@ -32,6 +32,7 @@ local titleLabel: TextLabel
 local subLabel: TextLabel
 local coinsLabel: TextLabel
 local coinsScale: UIScale
+local coinPanel: Frame
 local plungesLabel: TextLabel
 local treasureLabel: TextLabel
 local treasureScale: UIScale
@@ -169,7 +170,7 @@ local function build()
 	subLabel.AnchorPoint = Vector2.new(0.5, 0)
 
 	-- Coins
-	local coinPanel = panel(gui, UDim2.fromOffset(210, 62), UDim2.new(0, 16, 0.5, -36), Vector2.new(0, 0.5))
+	coinPanel = panel(gui, UDim2.fromOffset(210, 62), UDim2.new(0, 16, 0.5, -36), Vector2.new(0, 0.5))
 	coinsScale = Instance.new("UIScale")
 	coinsScale.Parent = coinPanel
 	local coin = Instance.new("Frame")
@@ -198,6 +199,10 @@ local function build()
 	coinsLabel.Size = UDim2.new(1, -70, 1, 0)
 	coinsLabel.Position = UDim2.fromOffset(62, 0)
 	coinsLabel.TextXAlignment = Enum.TextXAlignment.Left
+	coinsLabel.TextScaled = true
+	local coinsMax = Instance.new("UITextSizeConstraint")
+	coinsMax.MaxTextSize = 32
+	coinsMax.Parent = coinsLabel
 
 	local plungePanel = panel(gui, UDim2.fromOffset(210, 44), UDim2.new(0, 16, 0.5, 36), Vector2.new(0, 0.5))
 	plungesLabel = label(plungePanel, "Plunges: 0", 20)
@@ -283,6 +288,16 @@ local function currentHint(phase: string?, root: BasePart?): string
 	return if isTouch() then "Tap to plunge! Hold to keep going" else "Click to plunge! Hold to keep going"
 end
 
+-- 1234567 -> "1,234,567" (easier to read while it counts up).
+local function withCommas(n: number): string
+	local s = tostring(n)
+	local out = string.reverse((string.gsub(string.reverse(s), "(%d%d%d)", "%1,")))
+	if string.sub(out, 1, 1) == "," then
+		out = string.sub(out, 2)
+	end
+	return out
+end
+
 local function update(dt: number)
 	local state = Remotes.GetStateFolder()
 	local stage = (state:GetAttribute("Stage") :: number?) or 1
@@ -326,7 +341,7 @@ local function update(dt: number)
 	if math.abs(coins - shownCoins) < 0.5 then
 		shownCoins = coins
 	end
-	coinsLabel.Text = tostring(math.floor(shownCoins + 0.5))
+	coinsLabel.Text = withCommas(math.floor(shownCoins + 0.5))
 	plungesLabel.Text = `Plunges: {(player:GetAttribute("Plunges") :: number?) or 0}`
 	treasureLabel.Text = `Treasures: {(player:GetAttribute("TreasureCount") :: number?) or 0}/{#Config.Treasures}`
 
@@ -339,7 +354,7 @@ end
 
 -- Small bounce on the coin counter when coins come in.
 function HUD.BumpCoins()
-	coinsScale.Scale = 1.12
+	coinsScale.Scale = 1.15
 	TweenService:Create(coinsScale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
 end
 
@@ -389,6 +404,11 @@ function HUD.Banner(title: string, sub: string)
 			bannerFrame.Visible = false
 		end
 	end)
+end
+
+-- The coin counter (coins fly into it).
+function HUD.GetCoinPanel(): Frame
+	return coinPanel
 end
 
 -- The ScreenGui the menus are built into (shares the screen scaling).
