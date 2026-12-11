@@ -3,6 +3,7 @@
 -- the ambience, in that order.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
 local Config = require(ReplicatedStorage.Shared.Config)
 
 local Controllers = script.Parent.Controllers
@@ -27,6 +28,7 @@ local TreasureReveal = require(script.Parent.UI.TreasureReveal)
 local Hub = require(Controllers.HubController)
 local Underwater = require(Controllers.UnderwaterController)
 local Music = require(Controllers.MusicController)
+local Intro = require(Controllers.IntroController)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 
 Music.Start()
@@ -56,6 +58,7 @@ if state:GetAttribute("Mode") == "Hub" then
 	Hub.Start(HUD.GetGui())
 	task.spawn(Cosmetics.Start)
 	task.delay(1.5, greet)
+	Players.LocalPlayer:SetAttribute("ClientReady", true)
 	print(`[{Config.GameName}] Hub ready. Pick a flush pipe!`)
 	return
 end
@@ -82,7 +85,22 @@ task.spawn(Hazards.Start)
 task.spawn(Cosmetics.Start)
 Hub.Start(HUD.GetGui())
 
-if state:GetAttribute("Mode") == "Studio" then
+-- The water intro: in a toilet server when you arrive; in Studio each
+-- time you leave the hub through a flush pipe.
+local function playIntro()
+	task.spawn(Intro.Play, Water.SetIntroY)
+end
+if state:GetAttribute("Mode") == "Lobby" then
+	Players.LocalPlayer:SetAttribute("IntroPending", true)
+	playIntro()
+	task.delay(18, greet)
+else
+	Players.LocalPlayer:GetAttributeChangedSignal("InHub"):Connect(function()
+		if Players.LocalPlayer:GetAttribute("InHub") == false then
+			playIntro()
+		end
+	end)
 	task.delay(1.5, greet)
 end
+Players.LocalPlayer:SetAttribute("ClientReady", true)
 print(`[{Config.GameName}] Client ready. Go plunge!`)

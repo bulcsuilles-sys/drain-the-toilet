@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local LoadingScreen = require(game:GetService("ReplicatedFirst"):WaitForChild("LoadingScreen")) :: any
 local Kit = require(script.Parent.Parent.UI.Kit)
 
 local K = Kit.Colors
@@ -173,6 +174,17 @@ local function flushTransition()
 	local label = flash:FindFirstChild("Text") :: TextLabel
 	TweenService:Create(flash, TweenInfo.new(0.9, Enum.EasingStyle.Quad), { BackgroundTransparency = 0, Rotation = 20 }):Play()
 	TweenService:Create(label, TweenInfo.new(0.6), { TextTransparency = 0 }):Play()
+	-- The full-screen loading screen covers the trip (it rides along
+	-- through the teleport). If the trip never happens, take it down.
+	task.delay(0.8, function()
+		LoadingScreen.Show()
+		LoadingScreen.SetProgress(0.1)
+		task.delay(20, function()
+			if player:GetAttribute("InHub") ~= false then
+				LoadingScreen.Hide()
+			end
+		end)
+	end)
 	task.delay(2.4, function()
 		TweenService:Create(flash, TweenInfo.new(0.8), { BackgroundTransparency = 1, Rotation = 0 }):Play()
 		TweenService:Create(label, TweenInfo.new(0.5), { TextTransparency = 1 }):Play()
@@ -281,6 +293,9 @@ end
 
 function HubController.Start(hudGui: ScreenGui)
 	gui = hudGui
+	pcall(function()
+		game:GetService("TeleportService"):SetTeleportGui(LoadingScreen.Create())
+	end)
 	buildPicker()
 	buildQueue()
 	buildFlash()

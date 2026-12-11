@@ -439,18 +439,23 @@ local function placeTunnel(zone: DrainMath.Zone, y: number, resize: boolean)
 	return CFrame.lookAt(duckPos, duckPos + Vector3.new(dir, 0, 0))
 end
 
+local introY: number? = nil -- the intro drives the water while it plays
+
 local function update(dt: number)
 	clock += dt
 	local state = Remotes.GetStateFolder()
-	local targetY = DrainMath.WaterYFromState(state)
+	local targetY = introY or DrainMath.WaterYFromState(state)
 
 	local rising = targetY > currentY
 	local follow = if rising then WaterCfg.RefillFollowSpeed else WaterCfg.FollowSpeed
 	currentY += (targetY - currentY) * (1 - math.exp(-follow * dt))
+	if introY then
+		currentY = introY
+	end
 
 	-- With the toilet fully drained there is no water left, so nothing
 	-- swirls and the duck sits still on the floor like a real one would.
-	local dry = state:GetAttribute("Phase") == "Drained"
+	local dry = state:GetAttribute("Phase") == "Drained" and introY == nil
 	swirlBoost *= math.exp(-WaterCfg.SwirlDecay * dt)
 	if not dry then
 		rotation += (WaterCfg.SwirlBase + swirlBoost) * dt
@@ -505,7 +510,7 @@ local function update(dt: number)
 	-- If the water rose past us, lift our character back on top.
 	local character = Players.LocalPlayer.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if root then
+	if root and not introY then
 		local floorTop = y - WaterCfg.WadeDepth
 		if root.Position.Y < floorTop - 0.5 and root.Position.Y > floorTop - 25 and DrainMath.IsOverWater(root.Position, floorTop, -2) then
 			root.CFrame += Vector3.new(0, floorTop + 3.2 - root.Position.Y, 0)
@@ -599,6 +604,11 @@ end
 
 function WaterController.IsInPlungeZone(position: Vector3): boolean
 	return DrainMath.IsInPlungeZone(position, WaterController.GetWaterY(), 0)
+end
+
+-- The intro shows the water at this height (nil gives it back to the game).
+function WaterController.SetIntroY(y: number?)
+	introY = y
 end
 
 function WaterController.Start()
