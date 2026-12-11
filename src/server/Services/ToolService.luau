@@ -172,7 +172,22 @@ end
 
 -- Rebuilds the hotbar plungers. hold: which slot to put in their hand
 -- ("Main" after buying a plunger; nil keeps whatever they were holding).
+local rebuilds: { [Player]: number } = {}
+local pendingHold: { [Player]: string } = {}
 local function equipPlunger(player: Player, character: Model, hold: string?)
+	if hold then
+		pendingHold[player] = hold
+	end
+	-- Several changes can land at once (VIP, skin, King): only the last
+	-- rebuild runs, so tools are never swapped twice mid-equip.
+	local token = (rebuilds[player] or 0) + 1
+	rebuilds[player] = token
+	task.wait(0.1)
+	if rebuilds[player] ~= token then
+		return
+	end
+	hold = pendingHold[player]
+	pendingHold[player] = nil
 	local backpack = player:WaitForChild("Backpack", 10)
 	if not backpack then
 		return

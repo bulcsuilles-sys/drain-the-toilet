@@ -184,7 +184,9 @@ Shop.VIPColor = Color3.fromRGB(255, 206, 64)
 -- Each rung must give more coins per Robux than the one below it (checked
 -- by Shop.CheckLadder when the server starts); the "+X% bonus" and
 -- "BEST VALUE" labels are worked out from these numbers, never typed.
-Shop.CoinPacks = { CoinsSmall = 6000, CoinsMedium = 30000, CoinsLarge = 100000, CoinsHuge = 250000 }
+-- Fixed amounts (they no longer grow with depth). The Huge vault is 120%
+-- of the Legendary Plunger's price; the others keep the same ladder.
+Shop.CoinPacks = { CoinsSmall = 80000, CoinsMedium = 400000, CoinsLarge = 1350000, CoinsHuge = 3360000 }
 Shop.CoinLadder = { "CoinsSmall", "CoinsMedium", "CoinsLarge", "CoinsHuge" }
 
 -- What's in the Starter Pack (coins grow with your deepest stage, like

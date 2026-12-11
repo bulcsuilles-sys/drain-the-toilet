@@ -54,16 +54,29 @@ local function calibrate(tool: Tool)
 	if not handle or not root then
 		return
 	end
-	local h0 = handle.CFrame
-	local g0 = tool.Grip
 	local look = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z).Unit
 	local down = (look * Config.Plunge.ForwardLean - Vector3.yAxis).Unit -- where the cup points
 	local up = -down
 	local right = root.CFrame.RightVector
 	right = (right - up * right:Dot(up)).Unit
 	local back = right:Cross(up)
-	local desired = CFrame.fromMatrix(h0.Position, right, up, back)
-	local grip = desired:Inverse() * h0 * g0
+	-- Work from the hand's grip point, not from where the handle happens to
+	-- be: right after a plunger is swapped the handle can still be in an
+	-- old spot, and the plunger then stuck out of the hand at an angle.
+	-- (Roblox welds Handle = grip point * Grip:Inverse().)
+	local character = player.Character
+	local hand = character and (character:FindFirstChild("RightHand") or character:FindFirstChild("Right Arm"))
+	local att = hand and hand:FindFirstChild("RightGripAttachment") :: Attachment?
+	local grip: CFrame
+	if att then
+		local point = att.WorldCFrame
+		local desired = CFrame.fromMatrix(point.Position, right, up, back)
+		grip = desired:Inverse() * point
+	else
+		local h0 = handle.CFrame
+		local desired = CFrame.fromMatrix(h0.Position, right, up, back)
+		grip = desired:Inverse() * h0 * tool.Grip
+	end
 	restGrip = grip
 	tool.Grip = grip
 	Remotes.Get("SetGrip"):FireServer(grip)
@@ -267,11 +280,13 @@ local function onEquipped(tool: Tool)
 	equippedTool = tool
 	restGrip = nil
 	-- Wait for the hold pose to settle, then point the plunger down.
-	task.delay(0.25, function()
-		if equippedTool == tool then
-			calibrate(tool)
-		end
-	end)
+	for _, wait in { 0.25, 0.8 } do
+		task.delay(wait, function()
+			if equippedTool == tool then
+				calibrate(tool)
+			end
+		end)
+	end
 end
 
 local function hookTool(tool: Instance)

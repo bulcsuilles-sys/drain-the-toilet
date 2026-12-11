@@ -225,7 +225,7 @@ local function shopCard(item: Shop.ItemDef, p: any, order: number, parent: Insta
 	local description = item.Description
 	local scale = Economy.StageScale(maxStage(p))
 	if Shop.CoinPacks[item.Key] then
-		description = `+{short(Shop.CoinPacks[item.Key] * scale)} coins. {item.Description}`
+		description = `+{short(Shop.CoinPacks[item.Key])} coins. {item.Description}`
 		-- Value labels come from the real numbers, never typed by hand.
 		local bonus = Shop.CoinBonus(item.Key, livePrices)
 		if item.Key == Shop.BestValue(livePrices) and bonus > 0 then
@@ -616,6 +616,33 @@ end
 
 local function drawQuests(p: any)
 	list()
+	-- The King Plunger quest is pinned on top until it's done.
+	local king = Config.King
+	local claims = math.min(p.Stats.KingPickups or 0, king.Pickups)
+	local wins = math.min(p.Stats.Drains or 0, king.Finishes)
+	local owned = p.Plungers[king.Plunger] == true
+	do
+		local f = card(K.Gold, 0)
+		f.Size = UDim2.new(1, -16, 0, 112)
+		local text = Kit.Label(f, if owned then "\u{1F451} King Plunger: yours forever!" else "\u{1F451} King Plunger quest", 20)
+		text.Size = UDim2.new(1, -24, 0, 26)
+		text.Position = UDim2.fromOffset(12, 8)
+		text.TextXAlignment = Enum.TextXAlignment.Left
+		local r = Kit.Label(f, "Reward: King Plunger, forever", 16, K.Text, Enum.Font.GothamBold)
+		r.Size = UDim2.new(1, -24, 0, 20)
+		r.Position = UDim2.fromOffset(12, 34)
+		r.TextXAlignment = Enum.TextXAlignment.Left
+		local rows = { { "Finish the game", wins, king.Finishes }, { "Claim it at the Throne", claims, king.Pickups } }
+		for n, row in rows do
+			local bar, set = Kit.Bar(f, K.Good, 22)
+			bar.Size = UDim2.new(0.5, -18, 0, 22)
+			bar.Position = UDim2.new((n - 1) * 0.5, 12, 0, 80)
+			set(row[2] / row[3])
+			local count = Kit.Label(bar, `{row[1]}: {row[2]}/{row[3]}`, 13)
+			count.Size = UDim2.fromScale(1, 1)
+			count.ZIndex = 3
+		end
+	end
 	for i, q in p.Quests do
 		local f = card(K.Pink, i)
 		f.Size = UDim2.new(1, -16, 0, 84)

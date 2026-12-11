@@ -414,13 +414,14 @@ actions.ClaimDaily = function(player)
 		coins *= Economy.VIPDailyMultiplier
 	end
 	PlayerDataService.AddCoins(player, coins)
+	d.DailyBank = (d.DailyBank or 0) + coins
 	local extra = ""
 	if streak == Economy.DailyBoostDay then
 		PlayerDataService.AddBoost(player, "LuckyBoost", Economy.DailyBoostMinutes * 60)
 		extra = " and a free Lucky Discovery boost"
 	end
 	PlayerDataService.Changed(player)
-	return true, `Day {streak}: +{Economy.Short(coins)} coins{extra}!`
+	return true, `Day {streak}: +{Economy.Short(coins)} coins{extra}! Daily coins you don't spend carry into your next game.`
 end
 
 -- The free Supporter reward: only for members of the game's group, checked

@@ -76,7 +76,7 @@ local function grant(player: Player, item: Shop.ItemDef): boolean
 	elseif item.Key == "SuperPlunge" or item.Key == "EmergencyDrain" then
 		d.Charges[item.Key] = (d.Charges[item.Key] or 0) + 1
 	elseif Shop.CoinPacks[item.Key] then
-		local coins = Shop.CoinPacks[item.Key] * EconomyService.StageScale(player)
+		local coins = Shop.CoinPacks[item.Key]
 		PlayerDataService.AddCoins(player, coins)
 	else
 		warn(`[ShopService] Don't know how to grant {item.Key}`)
@@ -92,7 +92,7 @@ end
 local function thanks(player: Player, item: Shop.ItemDef)
 	local text = item.Description
 	if Shop.CoinPacks[item.Key] then
-		text = `+{Economy.Short(Shop.CoinPacks[item.Key] * EconomyService.StageScale(player))} coins`
+		text = `+{Economy.Short(Shop.CoinPacks[item.Key])} coins`
 	elseif item.Key == "SuperPlunge" or item.Key == "EmergencyDrain" then
 		text = "Use it from the boosts bar while you're in the water."
 	elseif item.Key == "StarterPack" then

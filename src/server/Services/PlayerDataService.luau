@@ -60,6 +60,7 @@ export type PlayerData = {
 	Flags: { [string]: boolean },
 	RunId: string, -- which game (toilet owner + round) the coins/upgrades below belong to
 	KingRun: string, -- the game the King Plunger was last claimed in (once per game)
+	DailyBank: number, -- daily reward coins not spent yet: they carry into the next game
 	Lock: { Job: string, Time: number }?,
 }
 
@@ -133,6 +134,7 @@ local function defaultData(): PlayerData
 		Flags = {},
 		RunId = "",
 		KingRun = "",
+		DailyBank = 0,
 	}
 end
 
@@ -140,7 +142,8 @@ end
 local function reconcile(d: any): PlayerData
 	local fresh = defaultData()
 	if type(d) ~= "table" then
-		return fresh
+		-- A brand-new player still needs the fixes below (their first quests).
+		d = defaultData()
 	end
 	for k, v in fresh :: any do
 		if d[k] == nil or type(d[k]) ~= type(v) then
@@ -450,7 +453,10 @@ function PlayerDataService.StartRun(player: Player, runId: string): boolean
 	if not d.Plungers[d.EquippedPlunger] or (equipped and equipped.Order and equipped.Order < bestOrder) then
 		d.EquippedPlunger = best
 	end
-	d.Coins = if d.Unlocks[Config.Supporter.Unlock] then Config.Supporter.StartCoins else 0
+	-- Daily reward coins are kept between games, as long as they weren't spent.
+	local kept = math.clamp(d.DailyBank or 0, 0, math.max(d.Coins, 0))
+	d.DailyBank = kept
+	d.Coins = kept + (if d.Unlocks[Config.Supporter.Unlock] then Config.Supporter.StartCoins else 0)
 	-- The Starter Pack is permanent: its coins at the start of every game.
 	if d.Unlocks.StarterPack then
 		d.Coins += Shop.StarterPack.StartCoins
@@ -542,6 +548,7 @@ function PlayerDataService.SpendCoins(player: Player, amount: number): boolean
 		return false
 	end
 	d.Coins -= amount
+	d.DailyBank = math.min(d.DailyBank or 0, d.Coins)
 	PlayerDataService.Changed(player)
 	return true
 end
