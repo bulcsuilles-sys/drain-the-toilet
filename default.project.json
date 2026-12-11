@@ -21,6 +21,17 @@
     },
     "MaterialService": {
       "$className": "MaterialService",
+      "DTT_HubMarble": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Marble",
+          "StudsPerTile": 24,
+          "MaterialPattern": "Organic",
+          "ColorMap": "rbxassetid://120947600660414",
+          "NormalMap": "rbxassetid://115731666781628",
+          "RoughnessMap": "rbxassetid://128472317523636"
+        }
+      },
       "DTT_CaveRockHD": {
         "$className": "MaterialVariant",
         "$properties": {

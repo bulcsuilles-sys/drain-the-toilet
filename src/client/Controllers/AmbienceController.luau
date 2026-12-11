@@ -53,6 +53,16 @@ local LOOKS: { { BelowY: number, Look: Look } } = {
 	{ BelowY = U.Bottom.CeilingY + 6, Look = { Ambient = Color3.fromRGB(108, 88, 62), Exposure = 0.2, Density = 0.3, Haze = 1.4, Offset = 0, Color = Color3.fromRGB(222, 182, 112), Decay = Color3.fromRGB(140, 92, 40), Tint = Color3.fromRGB(255, 238, 206), Saturation = 0.15 } },
 }
 
+-- The hub: a polished indoor look. Less washed out than outdoors, warm
+-- lamps against cool tiles, a touch more colour, and almost no haze, so
+-- the shadows from the skylight and ceiling lamps read clearly.
+local HUB_LOOK: Look = { Ambient = Color3.fromRGB(78, 86, 100), Exposure = -0.3, Density = 0.12, Haze = 0.2, Offset = 0, Color = Color3.fromRGB(215, 232, 245), Decay = Color3.fromRGB(160, 190, 215), Tint = Color3.fromRGB(255, 249, 240), Saturation = 0.14 }
+
+local function inHub(p: Vector3): boolean
+	local o = Config.Hub.Origin
+	return math.abs(p.X - o.X) < 104 and math.abs(p.Z - o.Z) < 88 and p.Y > o.Y - 10 and p.Y < o.Y + 70
+end
+
 local function lookFor(y: number, base: Look): Look
 	local pick = base
 	for _, entry in LOOKS do
@@ -196,7 +206,7 @@ function AmbienceController.Start()
 		if flow then
 			flow.Volume = Config.Ambience.Flow.Volume * blend * (0.3 + 0.7 * sewerBlend)
 		end
-		local target = lookFor(if camera then camera.CFrame.Position.Y else 0, base)
+		local target = if camera and inHub(camera.CFrame.Position) then HUB_LOOK else lookFor(if camera then camera.CFrame.Position.Y else 0, base)
 		local k = 1 - math.exp(-2.5 * dt)
 		now.Ambient = now.Ambient:Lerp(target.Ambient, k)
 		Lighting.Ambient = now.Ambient

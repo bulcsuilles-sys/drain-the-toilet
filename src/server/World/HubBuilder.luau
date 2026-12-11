@@ -217,11 +217,16 @@ local function buildRoom()
 	floor.Name = "Floor"
 	floor.Parent = root
 	local nx, nz = W // CELL, D // CELL
+	-- Grout: a grey slab just below the tiles shows as thin lines between
+	-- them, so each cell reads as a real polished tile.
+	local grout = part({ Name = "Grout", Size = Vector3.new(W, 1.8, D), CFrame = CFrame.new(at(0, -1.12, 0)), Color = Color3.fromRGB(150, 162, 172), Material = Enum.Material.Concrete, Parent = floor })
+	grout:SetAttribute("NoDress", true)
 	for ix = 0, nx - 1 do
 		for iz = 0, nz - 1 do
 			local x = -W / 2 + (ix + 0.5) * CELL
 			local z = -D / 2 + (iz + 0.5) * CELL
-			local cell = part({ Name = "Tile", Size = Vector3.new(CELL, 2, CELL), CFrame = CFrame.new(at(x, -1, z)), Color = if (ix + iz) % 2 == 0 then FLOOR_A else FLOOR_B, Reflectance = 0.06, Parent = floor })
+			local cell = part({ Name = "Tile", Size = Vector3.new(CELL - 0.3, 2, CELL - 0.3), CFrame = CFrame.new(at(x, -1, z)), Color = if (ix + iz) % 2 == 0 then FLOOR_A else FLOOR_B, Material = Enum.Material.Marble, Reflectance = 0.1, Parent = floor })
+			cell.MaterialVariant = Style.PackVariants.HubMarble.Name
 			cell:SetAttribute("NoDress", true)
 		end
 	end
@@ -247,11 +252,29 @@ local function buildRoom()
 		part({ Name = "SkylightBeam", Size = Vector3.new(1.2, 1.6, 70), CFrame = CFrame.new(at(x, ceilY - 0.4, 0)), Color = Color3.fromRGB(240, 250, 255) })
 	end
 
-	-- Ceiling lamps.
+	-- Ceiling lamps: a metal shade with a glowing disc under it, throwing
+	-- a warm pool of light (with real shadows) straight down.
 	for _, x in { -70, -35, 35, 70 } do
 		for _, z in { -55, 55 } do
-			local lamp = part({ Name = "CeilingLamp", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.6, 8, 8), CFrame = CFrame.new(at(x, ceilY - 1.3, z)) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(255, 250, 236), Material = Enum.Material.Neon, CastShadow = false })
-			light(lamp, Style.Colors.LightWarm, 60, 1.1, true)
+			part({ Name = "LampShade", Shape = Enum.PartType.Cylinder, Size = Vector3.new(2.2, 10, 10), CFrame = CFrame.new(at(x, ceilY - 1.6, z)) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(235, 240, 245), Material = Enum.Material.Metal, Reflectance = 0.1 })
+			local lamp = part({ Name = "CeilingLamp", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 8.4, 8.4), CFrame = CFrame.new(at(x, ceilY - 2.75, z)) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(255, 246, 226), Material = Enum.Material.Neon, CastShadow = false })
+			local spot = Instance.new("SpotLight")
+			spot.Face = Enum.NormalId.Left -- the cylinder's flat face points down
+			spot.Angle = 110
+			spot.Range = 52
+			spot.Brightness = 2.4
+			spot.Color = Color3.fromRGB(255, 226, 186)
+			spot.Shadows = true
+			spot.Parent = lamp
+		end
+	end
+	-- Warm wall lights along the side walls, so the walls aren't flat.
+	for _, side in { -1, 1 } do
+		for _, z in { -48, -16, 16, 48 } do
+			local cf = CFrame.new(at(side * (W / 2 - 1.2), 16, z)) * CFrame.Angles(0, if side > 0 then math.pi / 2 else -math.pi / 2, 0)
+			part({ Name = "SconcePlate", Size = Vector3.new(3, 4.5, 0.4), CFrame = cf, Color = GOLD, Material = Enum.Material.Metal, Reflectance = 0.2 })
+			local bulb = part({ Name = "SconceBulb", Shape = Enum.PartType.Ball, Size = Vector3.one * 1.8, CFrame = cf * CFrame.new(0, 1.2, -1.1), Color = Color3.fromRGB(255, 236, 200), Material = Enum.Material.Neon, CastShadow = false })
+			light(bulb, Color3.fromRGB(255, 210, 160), 22, 1.4, true)
 		end
 	end
 

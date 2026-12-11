@@ -357,6 +357,9 @@ Style.PackVariants.CaveBasalt = packVariant("DTT_CaveBasalt", Enum.Material.Slat
 -- walls, boulders, ceiling and floor. Neutral grey, so the parts' colours
 -- tint it. Empty ids = keep the plain Rock material.
 Style.PackVariants.CaveRockHD = { Name = "DTT_CaveRockHD", Base = Enum.Material.Rock, StudsPerTile = 30, Pattern = Enum.MaterialPattern.Regular, Color = "rbxassetid://88759590907432", Normal = "rbxassetid://124153703703843", Roughness = "", Metalness = "" }
+-- Hub: polished white marble floor (made for this game). Organic, so
+-- each tile's veins run a different way, like real cut stone.
+Style.PackVariants.HubMarble = { Name = "DTT_HubMarble", Base = Enum.Material.Marble, StudsPerTile = 24, Pattern = Enum.MaterialPattern.Organic, Color = "rbxassetid://120947600660414", Normal = "rbxassetid://115731666781628", Roughness = "rbxassetid://128472317523636", Metalness = "" }
 -- Level 6: a mosaic floor for the royal vault.
 Style.PackVariants.VaultStoneHD = { Name = "DTT_VaultStoneHD", Base = Enum.Material.Sandstone, StudsPerTile = 16, Pattern = Enum.MaterialPattern.Regular, Color = "rbxassetid://112303314138487", Normal = "rbxassetid://95600331923543", Roughness = "", Metalness = "" }
 Style.PackVariants.VaultMosaic = packVariant("DTT_VaultMosaic", Enum.Material.Marble, 10, Enum.MaterialPattern.Regular, "95847551673801", "107585023879834", "106338385813129")
