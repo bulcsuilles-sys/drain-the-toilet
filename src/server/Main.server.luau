@@ -104,6 +104,8 @@ BathroomBuilder.Build()
 local spawnCFrame = ToiletBuilder.Build()
 UndergroundBuilder.Build()
 local extras = ExtrasBuilder.Build()
+-- For the loading screen's "Loading the world... X / Y" counter.
+workspace:SetAttribute("WorldParts", #workspace:GetDescendants())
 -- Studio: the hub is built next to the toilet so both can be tested at once.
 local studioHub = if mode == "Studio" then HubBuilder.Build(false) else nil
 

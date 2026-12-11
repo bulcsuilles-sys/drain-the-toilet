@@ -22,6 +22,10 @@ while not game:IsLoaded() or player:GetAttribute("ClientReady") ~= true do
 	task.wait(0.1)
 	local loaded = if game:IsLoaded() then 0.55 else 0
 	local creep = 1 - math.exp(-(os.clock() - started) / 6)
+	local parts = workspace:GetAttribute("WorldParts")
+	if typeof(parts) == "number" then
+		gui:SetAttribute("Total", parts)
+	end
 	gui:SetAttribute("Progress", math.max((gui:GetAttribute("Progress") :: number) or 0, math.min(0.9, loaded + creep * 0.4)))
 	if os.clock() - started > 90 then
 		break
