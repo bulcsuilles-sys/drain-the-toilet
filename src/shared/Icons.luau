@@ -40,6 +40,70 @@ Icons.Plungers = {
 	Supporter = id("135419392061564"),
 }
 
+-- Shop card pictures, by item key in Shop.Items.
+Icons.Shop = {
+	StarterPack = id("80945179627341"),
+	VIP = id("126420689708356"),
+	Power2x = id("124120886719036"),
+	Coins2x = id("79398012530025"),
+	UnlimitedBag = id("85808427030705"),
+	AutoPlunge = id("119668346117099"),
+	PremiumPlungers = id("84740527800507"),
+	ExtraSlot = id("99791848245977"),
+	CoinsBoost = id("91881490464151"),
+	PowerBoost = id("81790451401394"),
+	LuckyBoost = id("74139035141208"),
+	SuperPlunge = id("125598914002246"),
+	EmergencyDrain = id("71090686376206"),
+	CoinsSmall = id("126259227956453"),
+	CoinsMedium = id("130171453333038"),
+	CoinsLarge = id("88607050103811"),
+	CoinsHuge = id("139269570566724"),
+	SkinGold = id("119107274314354"),
+	SkinDiamond = id("128258849733894"),
+	SkinRainbow = id("140003756068972"),
+	SkinGalaxy = id("134992843869067"),
+	TrailBubbles = id("129146995148674"),
+	TrailRainbow = id("76428463647654"),
+	TrailSparkle = id("133682085683239"),
+	AuraGolden = id("123728694889666"),
+	AuraToxic = id("96464400873316"),
+	TagPlungeKing = id("136989349974414"),
+	TagRoyalty = id("82953435201828"),
+	HatCrown = id("110714758135338"),
+	HatDuck = id("71112809201117"),
+	HatPlunger = id("135338709063831"),
+	AnimSpin = id("80703008333610"),
+	AnimDouble = id("72040633144942"),
+	ToiletGold = id("124559117517449"),
+	ToiletMidnight = id("90823336040864"),
+	ToiletBubblegum = id("135758621361501"),
+	WaterGlitter = id("109113928192471"),
+	WaterNeon = id("97535251584471"),
+	PipesGolden = id("136107583916575"),
+	ThemeNight = id("123790218269413"),
+	ThemeSunset = id("83718828923212"),
+	ThemeParty = id("133796347041209"),
+	MusicChill = id("117886312861549"),
+	MusicAdventure = id("84509262541481"),
+	EntranceFlush = id("82966752020876"),
+	EntranceConfetti = id("132378665846863"),
+	StartWooden = id("77817069809101"),
+	StartProfessional = id("111175550341088"),
+	StartGolden = id("138292136919747"),
+	StartDiamond = id("93743739520304"),
+	StartLegendary = id("79732162625362"),
+}
+
+-- Upgrade pictures, by upgrade id in Economy.Upgrades.
+Icons.Upgrades = {
+	Power = id("90844703759202"),
+	Speed = id("89608138416373"),
+	Coins = id("84019975529370"),
+	Luck = id("139683303015591"),
+	Bag = id("88259826567769"),
+}
+
 function Icons.Get(name: string): string
 	return (Icons.UI :: any)[name] or ""
 end

@@ -223,12 +223,14 @@ local function shopCard(item: Shop.ItemDef, p: any, order: number, parent: Insta
 		description = `+{short(pack.Coins * scale)} coins, 2x Coins for {pack.BoostSeconds // 60} min, 1 Super Plunge and the Sparkle Trail. Once per player!`
 		ribbon(f, "ONCE ONLY", K.Pink)
 	end
-	local art = if item.Key == "StarterPack" then (Icons.UI.StarterPack or "") else ""
+	local art = (Icons.Shop :: any)[item.Key] or ""
 	if art ~= "" then
-		f.BackgroundColor3 = Color3.new(1, 1, 1)
-		local g = f:FindFirstChildOfClass("UIGradient") :: UIGradient
-		g.Color = ColorSequence.new(Color3.fromRGB(255, 110, 190), Color3.fromRGB(110, 50, 170))
-		local icon = Kit.Icon(f, art, "", 62)
+		if item.Key == "StarterPack" then
+			f.BackgroundColor3 = Color3.new(1, 1, 1)
+			local g = f:FindFirstChildOfClass("UIGradient") :: UIGradient
+			g.Color = ColorSequence.new(Color3.fromRGB(255, 110, 190), Color3.fromRGB(110, 50, 170))
+		end
+		local icon = Kit.Icon(f, art, "", 66)
 		icon.AnchorPoint = Vector2.new(0.5, 0)
 		icon.Position = UDim2.new(0.5, 0, 0, -4)
 		icon.ZIndex = 2
@@ -491,12 +493,13 @@ local function drawBooth(p: any)
 		local def = Config.Plungers[id]
 		local f = card(def.CupColor, i)
 		local extra = if def.CritChance then `  \u{2022}  {math.floor(def.CritChance * 100)}% MEGA` else ""
-		local image = Icons.Plungers[id]
+		local boothArt = (Icons.Shop :: any)[item.Key] or ""
+		local image = if boothArt ~= "" then boothArt else Icons.Plungers[id]
 		if image and image ~= "" then
-			local icon = Kit.Icon(f, image, "", 56)
+			local icon = Kit.Icon(f, image, "", if boothArt ~= "" then 62 else 56)
 			icon.AnchorPoint = Vector2.new(0.5, 0)
 			icon.Position = UDim2.new(0.5, 0, 0, 2)
-			icon.Rotation = -8
+			icon.Rotation = if boothArt ~= "" then 0 else -8
 		end
 		cardHeader(f, if image and image ~= "" then "" else "\u{1F6BD}", def.DisplayName, `Power {def.Power}  \u{2022}  {string.format("%.1f", 1 / def.Cooldown)} plunges/s  \u{2022}  x{def.CoinMultiplier} coins{extra}. You start every game with it.`)
 		if p.Unlocks[item.Key] then
@@ -515,8 +518,14 @@ local function drawUpgrades(p: any)
 		local f = card(K.Blue, i)
 		f.Size = UDim2.new(1, -16, 0, 76)
 		local level = p.Upgrades[def.Id] or 0
-		local icon = Kit.Label(f, def.Icon, 34, nil, Enum.Font.GothamBold)
-		icon.Size = UDim2.fromOffset(60, 76)
+		local upArt = (Icons.Upgrades :: any)[def.Id] or ""
+		if upArt ~= "" then
+			local icon = Kit.Icon(f, upArt, "", 58)
+			icon.Position = UDim2.fromOffset(4, 9)
+		else
+			local icon = Kit.Label(f, def.Icon, 34, nil, Enum.Font.GothamBold)
+			icon.Size = UDim2.fromOffset(60, 76)
+		end
 		local name = Kit.Label(f, `{def.Name}   Lv {level}/{def.MaxLevel}`, 20)
 		name.Size = UDim2.new(1, -260, 0, 26)
 		name.Position = UDim2.fromOffset(64, 10)
