@@ -821,7 +821,13 @@ local function buildCaverns(parent: Instance): Model
 	end
 	steps(118, -338, -1)
 	steps(337, -382, 1)
-	steps(62, -352, 1)
+	-- The High Ledge has no stairs of its own: they crossed the Crystal
+	-- Ledge's stairs, and the rope bridge already joins the two ledges.
+	-- Still draw the same random numbers, so everything placed after this
+	-- keeps its spot.
+	for _ = 1, math.ceil((-352 - bottom) / 5) do
+		rng:NextNumber(-0.3, 0.3)
+	end
 
 	-- Crystals: a whole garden on the crystal ledge, more on the floor
 	-- and walls.

@@ -103,7 +103,7 @@ local function show(key: string)
 	tag.Position = UDim2.fromOffset(12, 12)
 	tag.Rotation = -8
 	Kit.Stroke(tag, 2, K.Stroke, true)
-	local tl = Kit.Label(tag, "ONCE ONLY!", 18, K.Stroke)
+	local tl = Kit.Label(tag, "ONCE ONLY!", 18, K.Text)
 	tl.Size = UDim2.fromScale(1, 1)
 
 	-- Right: title, what's inside, buy.

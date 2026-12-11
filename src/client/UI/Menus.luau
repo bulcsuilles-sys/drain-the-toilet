@@ -750,6 +750,33 @@ local function notify(kind: string, title: string, text: string)
 end
 
 -- Roblox's own join-group prompt, then the reward check on the server.
+-- Whether we're in the supporter group (nil = not checked yet).
+local inGroup: boolean? = nil
+local checkingGroup = false
+
+local function checkGroup()
+	local S = Config.Supporter
+	if S.GroupId == 0 or checkingGroup then
+		return
+	end
+	checkingGroup = true
+	task.spawn(function()
+		local me = Players.LocalPlayer
+		local ok, member = pcall(me.IsInGroupAsync, me, S.GroupId)
+		checkingGroup = false
+		if ok and member ~= inGroup then
+			inGroup = member
+			Menus.Refresh()
+		end
+	end)
+end
+
+local function claimSupporter()
+	if Profile.Action("ClaimSupporter") then
+		Menus.Refresh()
+	end
+end
+
 local function joinGroup()
 	local S = Config.Supporter
 	if S.GroupId == 0 then
@@ -758,12 +785,59 @@ local function joinGroup()
 	end
 	local ok, status = pcall(GroupService.PromptJoinAsync, GroupService, S.GroupId)
 	if ok and (status == Enum.GroupMembershipStatus.Joined or status == Enum.GroupMembershipStatus.AlreadyMember) then
-		if Profile.Action("ClaimSupporter") then
-			Menus.Refresh()
-		end
+		inGroup = true
+		claimSupporter()
 	elseif ok and status == Enum.GroupMembershipStatus.JoinRequestPending then
-		Profile.Action("ClaimSupporter")
+		notify("Info", "", "Your join request is waiting. Come back and claim once you're in!")
 	end
+end
+
+local function favourite()
+	local ok = pcall(AvatarEditorService.PromptSetFavorite, AvatarEditorService, game.PlaceId, Enum.AvatarItemType.Asset, true)
+	if not ok then
+		notify("Info", "", "Tap \u{2B50} and \u{1F44D} on the game's page. Thank you!")
+	end
+end
+
+-- One numbered step inside the hero card.
+local function stepPanel(hero: Frame, n: number, heading: string, sub: string, position: UDim2): Frame
+	local f = Kit.Frame(hero, Color3.fromRGB(30, 18, 60), 12)
+	f.BackgroundTransparency = 0.35
+	f.Size = UDim2.new(0.5, -91, 0, 96)
+	f.Position = position
+	f.ZIndex = 2
+	Kit.Stroke(f, 2, Color3.fromRGB(255, 255, 255), true).Transparency = 0.6
+	local badge = Kit.Frame(f, K.Gold, 16)
+	badge.Size = UDim2.fromOffset(32, 32)
+	badge.Position = UDim2.fromOffset(8, 8)
+	badge.ZIndex = 3
+	Kit.Stroke(badge, 2, K.Stroke, true)
+	local num = Kit.Label(badge, tostring(n), 20, K.Text)
+	num.Size = UDim2.fromScale(1, 1)
+	num.ZIndex = 4
+	local h = Kit.Label(f, heading, 17, K.Text)
+	h.Size = UDim2.new(1, -52, 0, 22)
+	h.Position = UDim2.fromOffset(46, 6)
+	h.TextXAlignment = Enum.TextXAlignment.Left
+	h.TextScaled = true
+	h.ZIndex = 3
+	local sl = Kit.Label(f, sub, 12, K.Sub, Enum.Font.GothamBold)
+	sl.Size = UDim2.new(1, -52, 0, 14)
+	sl.Position = UDim2.fromOffset(46, 28)
+	sl.TextXAlignment = Enum.TextXAlignment.Left
+	sl.ZIndex = 3
+	return f
+end
+
+local function stepButton(f: Frame, text: string, color: Color3, onClick: (() -> ())?): TextButton
+	local b = Kit.Button(f, text, color, UDim2.new(1, -16, 0, 40), onClick)
+	b.Position = UDim2.new(0, 8, 1, -48)
+	b.TextSize = 18
+	b.ZIndex = 3
+	if not onClick then
+		b.AutoButtonColor = false
+	end
+	return b
 end
 
 local function drawSupport(p: any)
@@ -772,10 +846,14 @@ local function drawSupport(p: any)
 	local def = Config.Plungers[S.Plunger]
 	local basic = Config.Plungers[Config.DefaultPlunger]
 	local claimed = p.Unlocks[S.Unlock] == true
+	if not claimed then
+		checkGroup()
+	end
+	local member = claimed or inGroup == true
 
-	-- The hero card: the plunger, what you get, and the two steps.
+	-- The hero card: the plunger, what you get, the steps and the claim.
 	local hero = card(Color3.fromRGB(255, 80, 170), 1)
-	hero.Size = UDim2.new(1, -24, 0, 214)
+	hero.Size = UDim2.new(1, -24, 0, if claimed then 214 else 300)
 	hero.BackgroundColor3 = Color3.new(1, 1, 1) -- let the gradient show its real colours
 	local hg = hero:FindFirstChildOfClass("UIGradient") :: UIGradient
 	hg.Color = ColorSequence.new({
@@ -784,16 +862,13 @@ local function drawSupport(p: any)
 		ColorSequenceKeypoint.new(1, Color3.fromRGB(60, 50, 140)),
 	})
 	hg.Rotation = 20
-	-- Its own picture once there is one; until then the Basic plunger's,
-	-- tinted pink.
 	local own = Icons.Plungers[S.Plunger]
 	local image = if own and own ~= "" then own else (Icons.Plungers[Config.DefaultPlunger] or "")
 	local icon = Kit.Icon(hero, image, "\u{1FAA0}", 130)
 	if (not own or own == "") and icon:IsA("ImageLabel") then
 		icon.ImageColor3 = Color3.fromRGB(255, 150, 210)
 	end
-	icon.AnchorPoint = Vector2.new(0, 0.5)
-	icon.Position = UDim2.new(0, 14, 0.5, 0)
+	icon.Position = UDim2.fromOffset(14, 44)
 	icon.Rotation = -6
 	if not claimed and not Comfort.ReducedMotion() then
 		TweenService:Create(icon, TweenInfo.new(0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Rotation = 6 }):Play()
@@ -804,7 +879,7 @@ local function drawSupport(p: any)
 	free.Rotation = -10
 	free.ZIndex = 4
 	Kit.Stroke(free, 2, K.Stroke, true)
-	local fl = Kit.Label(free, "FREE!", 20, K.Stroke)
+	local fl = Kit.Label(free, "FREE!", 20, K.Text)
 	fl.Size = UDim2.fromScale(1, 1)
 	fl.ZIndex = 5
 	local title = Kit.Label(hero, if claimed then "SUPPORTER PLUNGER \u{2714}" else "FREE SUPPORTER PLUNGER!", 28, K.Text)
@@ -818,59 +893,40 @@ local function drawSupport(p: any)
 	stats.Position = UDim2.fromOffset(158, 50)
 	stats.TextXAlignment = Enum.TextXAlignment.Left
 	stats.TextWrapped = true
-	local steps = Kit.Label(hero, if claimed then "Thanks for supporting the game! It's yours in every game." else "1. Join the Drain the Toilet group     2. Your plunger unlocks right away", 14, K.Sub, Enum.Font.GothamBold)
-	steps.Size = UDim2.new(1, -170, 0, 22)
-	steps.Position = UDim2.fromOffset(158, 98)
-	steps.TextXAlignment = Enum.TextXAlignment.Left
+
 	if claimed then
+		local thanks = Kit.Label(hero, "Thanks for supporting the game! It's yours in every game.", 14, K.Sub, Enum.Font.GothamBold)
+		thanks.Size = UDim2.new(1, -170, 0, 22)
+		thanks.Position = UDim2.fromOffset(158, 98)
+		thanks.TextXAlignment = Enum.TextXAlignment.Left
 		local b = Kit.Button(hero, "CLAIMED \u{2714}", K.Grey, UDim2.fromOffset(300, 56), nil)
 		b.AutoButtonColor = false
 		b.Position = UDim2.fromOffset(158, 132)
 		b.TextSize = 24
 	else
-		local b = Kit.Button(hero, "\u{1F465} JOIN GROUP & CLAIM", K.Good, UDim2.fromOffset(330, 60), joinGroup)
-		b.Position = UDim2.fromOffset(158, 128)
-		b.TextSize = 24
-		if not Comfort.ReducedMotion() then
-			local s = Instance.new("UIScale")
-			s.Parent = b
-			TweenService:Create(s, TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Scale = 1.06 }):Play()
+		-- Step 1: the group (this is what unlocks the plunger).
+		local s1 = stepPanel(hero, 1, "JOIN THE GROUP", if S.GroupId == 0 then "Group opening soon!" else "Unlocks your plunger", UDim2.fromOffset(158, 100))
+		if member then
+			stepButton(s1, "JOINED \u{2714}", Color3.fromRGB(60, 170, 90), nil)
+		else
+			stepButton(s1, "\u{1F465} JOIN GROUP", K.Good, joinGroup)
 		end
-		local note = Kit.Label(hero, if S.GroupId == 0 then "Group opening soon!" else "Already joined? Press it to claim.", 13, K.Sub, Enum.Font.GothamBold)
-		note.Size = UDim2.fromOffset(180, 40)
-		note.Position = UDim2.fromOffset(498, 138)
-		note.TextWrapped = true
-	end
+		-- Step 2: a like and a favourite. Roblox doesn't allow rewards
+		-- for likes or favourites, so this asks nicely and never gates.
+		local s2 = stepPanel(hero, 2, "LIKE + FAVOURITE", "Tap \u{1F44D} on the game page, \u{2B50} here", UDim2.new(0.5, 79, 0, 100))
+		stepButton(s2, "\u{2B50} FAVOURITE", K.Gold, favourite)
 
-	-- Liking: Roblox lets players like only from the game's page, so this
-	-- asks nicely (no reward: Roblox doesn't allow rewards for likes or
-	-- favourites) and offers Roblox's favourite prompt.
-	local like = card(K.Blue, 2)
-	like.Size = UDim2.new(1, -24, 0, 128)
-	local thumb = Kit.Label(like, "\u{1F44D}", 64, nil, Enum.Font.GothamBold)
-	thumb.Size = UDim2.fromOffset(110, 110)
-	thumb.Position = UDim2.fromOffset(18, 8)
-	if not Comfort.ReducedMotion() then
-		TweenService:Create(thumb, TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Rotation = -12 }):Play()
-	end
-	local lt = Kit.Label(like, "LOVING THE GAME? GIVE IT A LIKE!", 22, K.Text)
-	lt.Size = UDim2.new(1, -170, 0, 30)
-	lt.Position = UDim2.fromOffset(140, 12)
-	lt.TextXAlignment = Enum.TextXAlignment.Left
-	lt.TextScaled = true
-	local lh = Kit.Label(like, "Likes help other players find Drain the Toilet. Tap \u{1F44D} on the game's page when you leave, and add it to your favourites:", 13, K.Sub, Enum.Font.GothamBold)
-	lh.Size = UDim2.new(1, -170, 0, 36)
-	lh.Position = UDim2.fromOffset(140, 42)
-	lh.TextXAlignment = Enum.TextXAlignment.Left
-	lh.TextWrapped = true
-	local fav = Kit.Button(like, "\u{2B50} ADD TO FAVOURITES", K.Gold, UDim2.fromOffset(280, 40), function()
-		local ok = pcall(AvatarEditorService.PromptSetFavorite, AvatarEditorService, game.PlaceId, Enum.AvatarItemType.Asset, true)
-		if not ok then
-			notify("Info", "", "Favourite it from the game's page: tap the \u{2B50}!")
+		-- The claim: ready as soon as they're in the group.
+		local ready = member
+		local b = Kit.Button(hero, if ready then "\u{1F381} CLAIM MY PLUNGER" else "\u{1F512} JOIN THE GROUP TO CLAIM", if ready then K.Good else K.Grey, UDim2.new(1, -170, 0, 60), if ready then claimSupporter else joinGroup)
+		b.Position = UDim2.fromOffset(158, 222)
+		b.TextSize = 24
+		if ready and not Comfort.ReducedMotion() then
+			local sc = Instance.new("UIScale")
+			sc.Parent = b
+			TweenService:Create(sc, TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Scale = 1.04 }):Play()
 		end
-	end)
-	fav.Position = UDim2.fromOffset(140, 80)
-	fav.TextSize = 18
+	end
 end
 
 local function statValue(p: any, stat: string): number
