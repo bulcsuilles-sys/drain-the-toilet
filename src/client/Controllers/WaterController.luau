@@ -607,7 +607,21 @@ function WaterController.IsInPlungeZone(position: Vector3): boolean
 end
 
 -- The intro shows the water at this height (nil gives it back to the game).
+-- The giant duck and the floating junk hide while it plays, so they don't
+-- float up right into the camera.
 function WaterController.SetIntroY(y: number?)
+	local hide = y ~= nil
+	if hide ~= (introY ~= nil) then
+		local m = if hide then 1 else 0
+		for _, f in floaters do
+			for _, part in f.Parts do
+				part.LocalTransparencyModifier = m
+			end
+		end
+		for _, part in duckParts do
+			part.LocalTransparencyModifier = m
+		end
+	end
 	introY = y
 end
 

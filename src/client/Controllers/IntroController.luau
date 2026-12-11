@@ -48,21 +48,44 @@ local function columnAt(y: number): Vector3
 	return Vector3.new(U.Sewer.DrainX + (W.BowlCenter.X - U.Sewer.DrainX) * t, 0, W.BowlCenter.Z)
 end
 
+-- The ceiling of the room the water is in (math.huge for shafts).
+local function ceilingFor(zone: DrainMath.Zone): number
+	local n = zone.Name
+	if n == "Bottom" then
+		return U.Bottom.CeilingY
+	elseif n == "Deep" then
+		return U.Deep.CeilingY
+	elseif n == "Caverns" then
+		return U.Caverns.CeilingY
+	elseif n == "Junction" then
+		return U.Junction.CeilingY
+	end
+	return math.huge
+end
+
+local LIFT = 16 -- the camera always rides this far above the water
+
 -- Where the camera sits for water at height y, slowly turning (angle) so
--- the rooms drift past. In the bowl it pulls back to show the whole bowl.
--- shaft (0 to 1) blends in a shaft view: centred, tilted up a little at
--- the room the water is heading for, instead of into the near wall.
-local function cameraFor(y: number, angle: number, shaft: number): (Vector3, Vector3)
+-- the rooms drift past. Like the Sewer shot: well above the water, looking
+-- along it. In a round room it sits out towards the wall and looks across
+-- the whole room; as the water nears the ceiling it glides back to the
+-- middle and rides up the shaft. In the bowl it pulls back to show it all.
+local function cameraFor(y: number, angle: number): (Vector3, Vector3)
+	local zone = DrainMath.ZoneAt(y)
 	local col = columnAt(y)
-	local back, lift = 7 * (1 - shaft), 11
-	if y > U.DrainPipeTopY then
+	local back, lift = 7, LIFT
+	if zone.Kind == "Circle" then
+		local r = DrainMath.RadiusAt(zone, y)
+		local room = math.clamp((ceilingFor(zone) - 6 - (y + LIFT)) / 40, 0, 1)
+		back = math.max(r * 0.6 * room, 4)
+	elseif y > U.DrainPipeTopY then
 		local k = math.clamp((y - U.DrainPipeTopY) / (BOWL_TOP - U.DrainPipeTopY), 0, 1)
-		back += k * 38
+		back = 7 + k * 38
 		lift += k * 10
 	end
 	local dir = Vector3.new(math.sin(angle), 0, -math.cos(angle))
 	local pos = col + dir * back + Vector3.new(0, y + lift, 0)
-	local look = col - dir * 40 + Vector3.new(0, y + 1 + 10 * shaft, 0)
+	local look = col - dir * 40 + Vector3.new(0, y + 2, 0)
 	return pos, look
 end
 
@@ -111,30 +134,13 @@ local function caption(gui: ScreenGui, number: number, name: string)
 	end)
 end
 
--- The geyser: a column of water shooting out of the bowl, spray and a
+-- The splash: water spray bursting out of the bowl, mist and a
 -- shockwave ring, all local and cleaned up after.
 local function geyser(): () -> ()
 	local folder = Instance.new("Folder")
 	folder.Name = "IntroGeyser"
 	folder.Parent = workspace
 	local base = Vector3.new(W.BowlCenter.X, BOWL_TOP, W.BowlCenter.Z)
-	local column = Instance.new("Part")
-	column.Anchored = true
-	column.CanCollide = false
-	column.CanQuery = false
-	column.CastShadow = false
-	column.Shape = Enum.PartType.Cylinder
-	column.Material = Enum.Material.Glass
-	column.Color = Color3.fromRGB(120, 215, 255)
-	column.Transparency = 0.25
-	column.Size = Vector3.new(1, 40, 40)
-	column.CFrame = CFrame.new(base) * CFrame.Angles(0, 0, math.pi / 2)
-	column.Parent = folder
-	local top = 150
-	TweenService:Create(column, TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		Size = Vector3.new(top, 34, 34),
-		CFrame = CFrame.new(base + Vector3.new(0, top / 2, 0)) * CFrame.Angles(0, 0, math.pi / 2),
-	}):Play()
 	local spray = Instance.new("Part")
 	spray.Anchored = true
 	spray.CanCollide = false
@@ -179,15 +185,10 @@ local function geyser(): () -> ()
 	ring.CFrame = CFrame.new(base + Vector3.new(0, 3, 0)) * CFrame.Angles(0, 0, math.pi / 2)
 	ring.Parent = folder
 	TweenService:Create(ring, TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = Vector3.new(0.6, 260, 260), Transparency = 1 }):Play()
-	-- Stop the spray, collapse the column, then tidy up.
+	-- Stop the spray, then tidy up.
 	return function()
 		drops.Rate = 0
 		mist.Rate = 0
-		TweenService:Create(column, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-			Size = Vector3.new(1, 30, 30),
-			CFrame = CFrame.new(base) * CFrame.Angles(0, 0, math.pi / 2),
-			Transparency = 1,
-		}):Play()
 		task.delay(3.5, function()
 			folder:Destroy()
 		end)
@@ -278,8 +279,7 @@ function IntroController.Play(setWaterY: (number?) -> ())
 	local zone = DrainMath.ZoneAt(y)
 	local angle = 0
 	local speed = riseSpeed(zone)
-	local shaft = 0
-	local pos, look = cameraFor(y, angle, shaft)
+	local pos, look = cameraFor(y, angle)
 	local camPos, camLook = pos, look
 	camera.CFrame = CFrame.lookAt(camPos, camLook)
 	setWaterY(y)
@@ -304,13 +304,13 @@ function IntroController.Play(setWaterY: (number?) -> ())
 		y = math.min(BOWL_TOP, y + speed * dt)
 		angle += dt * 0.22
 		setWaterY(y)
-		local camZone = DrainMath.ZoneAt(math.min(y + 12, BOWL_TOP)) -- where the camera is, just above the water
-		local inShaft = if camZone.Kind == "Circle" and DrainMath.RadiusAt(camZone, y + 12) < 24 then 1 else 0
-		shaft += (inShaft - shaft) * (1 - math.exp(-4 * dt))
-		pos, look = cameraFor(y, angle, shaft)
+		pos, look = cameraFor(y, angle)
 		local a = 1 - math.exp(-5 * dt)
-		camPos = camPos:Lerp(pos, a)
-		camLook = camLook:Lerp(look, a)
+		-- Smooth sideways moves only: the height follows the water exactly,
+		-- so the camera always stays clearly above the surface (lagging
+		-- behind fast-rising water used to drag it down into the waterline).
+		camPos = Vector3.new(camPos.X + (pos.X - camPos.X) * a, pos.Y, camPos.Z + (pos.Z - camPos.Z) * a)
+		camLook = Vector3.new(camLook.X + (look.X - camLook.X) * a, look.Y, camLook.Z + (look.Z - camLook.Z) * a)
 		camera.CFrame = CFrame.lookAt(camPos, camLook)
 		glow.Position = camPos:Lerp(camLook, 0.4)
 		for i, stage in Config.Stages do
