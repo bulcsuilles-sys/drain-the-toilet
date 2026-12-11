@@ -30,7 +30,7 @@ export type UpgradeDef = {
 Economy.Upgrades = {
 	{ Id = "Power", Name = "Plunge Power", Description = "+25% drain from every plunge", BaseCost = 40, Growth = 1.55, MaxLevel = 25, PerLevel = 0.25, Icon = "\u{1F4AA}" },
 	{ Id = "Speed", Name = "Plunge Speed", Description = "Plunge 10% faster", BaseCost = 60, Growth = 1.8, MaxLevel = 15, PerLevel = 0.1, Icon = "\u{26A1}" },
-	{ Id = "Coins", Name = "Bigger Scoops", Description = "+10% water from every plunge", BaseCost = 50, Growth = 1.6, MaxLevel = 25, PerLevel = 0.1, Icon = "\u{1FAA3}" },
+	{ Id = "Coins", Name = "Golden Scoops", Description = "+10% coins from every plunge", BaseCost = 50, Growth = 1.6, MaxLevel = 25, PerLevel = 0.1, Icon = "\u{1FAA3}" },
 	{ Id = "Luck", Name = "Lucky Hands", Description = "+10% chance to dredge up finds", BaseCost = 1000, Growth = 1.8, MaxLevel = 10, PerLevel = 0.1, Icon = "\u{1F340}" },
 	-- The main early buy (like the bucket/jug upgrades in drain-and-sell
 	-- games): each level carries 45% more water, so fewer trips to sell.
@@ -358,7 +358,7 @@ function Economy.Stats(input: StatsInput): Stats
 	end
 	local power = plunger.Power * (1 + per("Power") * level("Power"))
 	local coins = plunger.CoinMultiplier * (1 + per("Coins") * level("Coins"))
-	-- How much each plunge scoops: the plunger and the Bigger Scoops
+	-- How much each plunge scoops: the plunger and the Golden Scoops
 	-- upgrade. Passes and boosts make the water worth more instead, so
 	-- they don't just fill the bag faster.
 	local scoop = coins
