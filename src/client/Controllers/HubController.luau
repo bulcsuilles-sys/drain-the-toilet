@@ -169,28 +169,14 @@ local function buildFlash()
 end
 
 local function flushTransition()
-	flash.Visible = true
-	flash.Rotation = 0
-	local label = flash:FindFirstChild("Text") :: TextLabel
-	TweenService:Create(flash, TweenInfo.new(0.9, Enum.EasingStyle.Quad), { BackgroundTransparency = 0, Rotation = 20 }):Play()
-	TweenService:Create(label, TweenInfo.new(0.6), { TextTransparency = 0 }):Play()
-	-- The full-screen loading screen covers the trip (it rides along
-	-- through the teleport). If the trip never happens, take it down.
-	task.delay(0.8, function()
-		LoadingScreen.Show()
-		LoadingScreen.SetProgress(0.1)
-		task.delay(20, function()
-			if player:GetAttribute("InHub") ~= false then
-				LoadingScreen.Hide()
-			end
-		end)
-	end)
-	task.delay(2.4, function()
-		TweenService:Create(flash, TweenInfo.new(0.8), { BackgroundTransparency = 1, Rotation = 0 }):Play()
-		TweenService:Create(label, TweenInfo.new(0.5), { TextTransparency = 1 }):Play()
-		task.delay(0.8, function()
-			flash.Visible = false
-		end)
+	-- Straight to the full-screen loading screen (it rides along through
+	-- the teleport). If the trip never happens, take it down.
+	LoadingScreen.Show()
+	LoadingScreen.SetProgress(0.1)
+	task.delay(20, function()
+		if player:GetAttribute("InHub") ~= false then
+			LoadingScreen.Hide()
+		end
 	end)
 end
 

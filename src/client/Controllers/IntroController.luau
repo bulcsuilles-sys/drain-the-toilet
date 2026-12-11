@@ -22,55 +22,48 @@ local U = Config.Underground
 
 local BOWL_TOP = Config.Stages[1].TopY
 local START_Y = U.Bottom.FloorY + 4
-local CAM_ABOVE = 16 -- how high the camera rides over the water
 
--- Rise speed in studs per second: slower in the big rooms (to show them
--- off), quick through the narrow shafts between them.
+-- Rise speed in studs per second: a bit slower in the big rooms (to show
+-- them off) and the Sewer (the camera travels along it), quicker through
+-- the narrow shafts. The actual speed eases towards this, never jumps.
 local function riseSpeed(zone: DrainMath.Zone): number
 	if zone.Name:find("Shaft") or zone.Name == "DrainPipe" then
-		return 150
+		return 130
+	elseif zone.Kind == "Box" then
+		return 15 -- slow, so the camera glides along the tunnel
 	elseif zone.Kind == "Bowl" then
 		return 45
 	end
-	return 72
+	return 68
 end
 
--- The ceiling of the room the water is in (keeps the camera inside it).
-local function ceilingFor(zone: DrainMath.Zone): number
-	local n = zone.Name
-	if n == "Bottom" then
-		return U.Bottom.CeilingY
-	elseif n == "Deep" then
-		return U.Deep.CeilingY
-	elseif n == "Caverns" then
-		return U.Caverns.CeilingY
-	elseif n == "Sewer" then
-		return U.Sewer.WallTopY + U.Sewer.HalfWidth
-	elseif n == "Junction" then
-		return U.Junction.CeilingY
-	end
-	return math.huge
+-- Every shaft is centred on the room above and below it, so the camera
+-- can ride straight up a single column: under the deep levels first, then
+-- along the Sewer to the column under the bowl. That keeps the path
+-- smooth (no jumps between rooms) and never puts it inside a wall.
+local SEWER_TOP = U.Sewer.WallTopY + U.Sewer.HalfWidth
+local function columnAt(y: number): Vector3
+	local t = math.clamp((y - U.Sewer.FloorY) / (SEWER_TOP - 24 - U.Sewer.FloorY), 0, 1)
+	t = t * t * (3 - 2 * t)
+	return Vector3.new(U.Sewer.DrainX + (W.BowlCenter.X - U.Sewer.DrainX) * t, 0, W.BowlCenter.Z)
 end
 
--- Where the camera should sit for water at height y.
-local function cameraFor(zone: DrainMath.Zone, y: number): (Vector3, Vector3)
-	local c = zone.Center
-	if zone.Kind == "Box" then
-		-- The Sewer: slide along the tunnel from its drain (east, where the
-		-- water comes up) to the shaft under the bowl as the water rises.
-		local t = math.clamp((y - U.Sewer.FloorY) / (U.Sewer.WallTopY + U.Sewer.HalfWidth - U.Sewer.FloorY), 0, 1)
-		c = Vector3.new(U.Sewer.DrainX + (W.BowlCenter.X - U.Sewer.DrainX) * t, c.Y, c.Z)
+-- Where the camera sits for water at height y, slowly turning (angle) so
+-- the rooms drift past. In the bowl it pulls back to show the whole bowl.
+-- shaft (0 to 1) blends in a shaft view: centred, tilted up a little at
+-- the room the water is heading for, instead of into the near wall.
+local function cameraFor(y: number, angle: number, shaft: number): (Vector3, Vector3)
+	local col = columnAt(y)
+	local back, lift = 7 * (1 - shaft), 11
+	if y > U.DrainPipeTopY then
+		local k = math.clamp((y - U.DrainPipeTopY) / (BOWL_TOP - U.DrainPipeTopY), 0, 1)
+		back += k * 38
+		lift += k * 10
 	end
-	local r = if zone.Kind == "Box" then U.Sewer.HalfWidth else DrainMath.RadiusAt(zone, y)
-	local camY = math.min(y + CAM_ABOVE, ceilingFor(zone) - 5)
-	if r < 20 then
-		-- A narrow shaft: look down the shaft at the water coming up.
-		return Vector3.new(c.X, camY, c.Z - r * 0.3), Vector3.new(c.X, y - 12, c.Z + 1)
-	end
-	-- A room: sit just above the water near one side and look across it,
-	-- so you see the room's walls and the water climbing them.
-	local back = math.clamp(r * 0.4, 6, 50)
-	return Vector3.new(c.X, camY, c.Z - back), Vector3.new(c.X, y + 3, c.Z + r * 0.7)
+	local dir = Vector3.new(math.sin(angle), 0, -math.cos(angle))
+	local pos = col + dir * back + Vector3.new(0, y + lift, 0)
+	local look = col - dir * 40 + Vector3.new(0, y + 1 + 10 * shaft, 0)
+	return pos, look
 end
 
 -- Big level-name caption.
@@ -283,7 +276,10 @@ function IntroController.Play(setWaterY: (number?) -> ())
 	camera.CameraType = Enum.CameraType.Scriptable
 	local y = START_Y
 	local zone = DrainMath.ZoneAt(y)
-	local pos, look = cameraFor(zone, y)
+	local angle = 0
+	local speed = riseSpeed(zone)
+	local shaft = 0
+	local pos, look = cameraFor(y, angle, shaft)
 	local camPos, camLook = pos, look
 	camera.CFrame = CFrame.lookAt(camPos, camLook)
 	setWaterY(y)
@@ -301,10 +297,18 @@ function IntroController.Play(setWaterY: (number?) -> ())
 	while y < BOWL_TOP and not skipped do
 		local dt = RunService.RenderStepped:Wait()
 		zone = DrainMath.ZoneAt(y)
-		y = math.min(BOWL_TOP, y + riseSpeed(zone) * dt)
+		-- Look ahead, so the water has already slowed down by the time a
+		-- slow part (like the Sewer glide) begins.
+		local want = math.min(riseSpeed(zone), riseSpeed(DrainMath.ZoneAt(math.min(y + 45, BOWL_TOP))))
+		speed += (want - speed) * (1 - math.exp(-2.5 * dt))
+		y = math.min(BOWL_TOP, y + speed * dt)
+		angle += dt * 0.22
 		setWaterY(y)
-		pos, look = cameraFor(zone, y)
-		local a = 1 - math.exp(-3.5 * dt)
+		local camZone = DrainMath.ZoneAt(math.min(y + 12, BOWL_TOP)) -- where the camera is, just above the water
+		local inShaft = if camZone.Kind == "Circle" and DrainMath.RadiusAt(camZone, y + 12) < 24 then 1 else 0
+		shaft += (inShaft - shaft) * (1 - math.exp(-4 * dt))
+		pos, look = cameraFor(y, angle, shaft)
+		local a = 1 - math.exp(-5 * dt)
 		camPos = camPos:Lerp(pos, a)
 		camLook = camLook:Lerp(look, a)
 		camera.CFrame = CFrame.lookAt(camPos, camLook)
@@ -332,9 +336,15 @@ function IntroController.Play(setWaterY: (number?) -> ())
 		setWaterY(BOWL_TOP)
 		local burstCam = Vector3.new(W.BowlCenter.X + 120, BOWL_TOP + 110, W.BowlCenter.Z - 300)
 		local burstLook = Vector3.new(W.BowlCenter.X, BOWL_TOP + 50, W.BowlCenter.Z)
-		TweenService:Create(camera, TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { CFrame = CFrame.lookAt(burstCam, burstLook) }):Play()
-		task.wait(0.5)
+		-- Glide out to the wide shot (the shake only starts once it's there,
+		-- so the camera never snaps).
+		local glide = TweenService:Create(camera, TweenInfo.new(1.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { CFrame = CFrame.lookAt(burstCam, burstLook) })
+		glide:Play()
+		task.wait(0.6)
 		local stop = geyser()
+		if glide.PlaybackState == Enum.PlaybackState.Playing then
+			glide.Completed:Wait()
+		end
 		local shakeEnd = os.clock() + 1.2
 		while os.clock() < shakeEnd and not skipped do
 			RunService.RenderStepped:Wait()
