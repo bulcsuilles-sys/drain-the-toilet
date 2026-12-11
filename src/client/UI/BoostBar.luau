@@ -219,11 +219,11 @@ function BoostBar.Start(gui: ScreenGui, profile: any, menus: any)
 	tl.HorizontalAlignment = Enum.HorizontalAlignment.Right
 
 	-- Bag, under the treasure counter on the left.
-	local bagPanel = Kit.Frame(gui, K.Panel, 18)
+	local bagPanel = Kit.Frame(gui, Color3.fromRGB(205, 50, 75), 18)
 	bagPanel.Size = UDim2.fromOffset(210, 44)
 	bagPanel.AnchorPoint = Vector2.new(0, 0.5)
 	bagPanel.Position = UDim2.new(0, 16, 0.5, 140)
-	bagPanel.BackgroundTransparency = 0.12
+	bagPanel.BackgroundTransparency = 0
 	bagPanel:SetAttribute("GameOnly", true)
 	Kit.Stroke(bagPanel, 3, K.Stroke, true)
 	bagPanel.ClipsDescendants = false

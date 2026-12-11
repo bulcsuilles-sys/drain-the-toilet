@@ -76,19 +76,24 @@ local function label(parent: Instance, text: string, size: number, color: Color3
 	return l
 end
 
-local function panel(parent: Instance, size: UDim2, position: UDim2, anchor: Vector2): Frame
+-- A HUD panel. With a colour it's a bold, saturated panel (bright on top,
+-- deeper underneath) with a chunky outline, so every stat has its own
+-- colour; without one it's the dark navy panel.
+local function panel(parent: Instance, size: UDim2, position: UDim2, anchor: Vector2, color: Color3?): Frame
 	local f = Instance.new("Frame")
 	f.Size = size
 	f.Position = position
 	f.AnchorPoint = anchor
-	f.BackgroundColor3 = UI.Panel
-	f.BackgroundTransparency = 0.12
+	f.BackgroundColor3 = if color then Color3.new(1, 1, 1) else UI.Panel
+	f.BackgroundTransparency = if color then 0 else 0.12
 	f.Parent = parent
 	corner(f, 18)
-	stroke(f, 3, UI.PanelStroke, Enum.ApplyStrokeMode.Border)
+	stroke(f, if color then 3.5 else 3, UI.PanelStroke, Enum.ApplyStrokeMode.Border)
 	local g = Instance.new("UIGradient")
 	g.Rotation = 90
-	g.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(190, 200, 220))
+	g.Color = if color
+		then ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), 0.18), color:Lerp(Color3.new(0, 0, 0), 0.32))
+		else ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(190, 200, 220))
 	g.Parent = f
 	return f
 end
@@ -271,7 +276,7 @@ local function build()
 	subLabel.AnchorPoint = Vector2.new(0.5, 0)
 
 	-- Coins
-	coinPanel = panel(gui, UDim2.fromOffset(210, 62), UDim2.new(0, 16, 0.5, -36), Vector2.new(0, 0.5))
+	coinPanel = panel(gui, UDim2.fromOffset(210, 62), UDim2.new(0, 16, 0.5, -36), Vector2.new(0, 0.5), Color3.fromRGB(255, 160, 30))
 	coinsScale = Instance.new("UIScale")
 	coinsScale.Parent = coinPanel
 	local coin = Instance.new("Frame")
@@ -301,7 +306,7 @@ local function build()
 		coin.Visible = false
 		bigIcon(coinPanel, Icons.Get("Coin"), 70, UDim2.new(0, -8, 0.5, 0))
 	end
-	coinsLabel = label(coinPanel, "0", 32, UI.Gold)
+	coinsLabel = label(coinPanel, "0", 32, Color3.new(1, 1, 1))
 	coinsLabel.Size = UDim2.new(1, -70, 1, 0)
 	coinsLabel.Position = UDim2.fromOffset(62, 0)
 	coinsLabel.TextXAlignment = Enum.TextXAlignment.Left
@@ -310,18 +315,18 @@ local function build()
 	coinsMax.MaxTextSize = 32
 	coinsMax.Parent = coinsLabel
 
-	local plungePanel = panel(gui, UDim2.fromOffset(210, 44), UDim2.new(0, 16, 0.5, 36), Vector2.new(0, 0.5))
+	local plungePanel = panel(gui, UDim2.fromOffset(210, 44), UDim2.new(0, 16, 0.5, 36), Vector2.new(0, 0.5), Color3.fromRGB(40, 140, 255))
 	plungePanel:SetAttribute("GameOnly", true)
 	plungesLabel = label(plungePanel, "Plunges: 0", 20)
 	plungesLabel.Size = UDim2.new(1, -24, 1, 0)
 	plungesLabel.Position = UDim2.fromOffset(14, 0)
 	plungesLabel.TextXAlignment = Enum.TextXAlignment.Left
 
-	local treasurePanel = panel(gui, UDim2.fromOffset(210, 44), UDim2.new(0, 16, 0.5, 88), Vector2.new(0, 0.5))
+	local treasurePanel = panel(gui, UDim2.fromOffset(210, 44), UDim2.new(0, 16, 0.5, 88), Vector2.new(0, 0.5), Color3.fromRGB(160, 70, 235))
 	treasurePanel:SetAttribute("GameOnly", true)
 	treasureScale = Instance.new("UIScale")
 	treasureScale.Parent = treasurePanel
-	treasureLabel = label(treasurePanel, "Treasures: 0/0", 20, UI.Gold)
+	treasureLabel = label(treasurePanel, "Treasures: 0/0", 20, Color3.fromRGB(255, 226, 110))
 	treasureLabel.Size = UDim2.new(1, -24, 1, 0)
 	treasureLabel.Position = UDim2.fromOffset(14, 0)
 	if bigIcon(treasurePanel, Icons.Get("Treasure"), 58, UDim2.new(0, -12, 0.5, -2)) then

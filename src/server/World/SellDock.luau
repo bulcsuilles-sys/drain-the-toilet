@@ -12,13 +12,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local DrainMath = require(ReplicatedStorage.Shared.DrainMath)
 local Build = require(script.Parent.Build)
+local SellStall = require(script.Parent.SellStall)
 
 local SellDock = {}
 
 local WOOD = Color3.fromRGB(150, 104, 66)
 local WOOD_DARK = Color3.fromRGB(104, 70, 44)
-local PUMP = Color3.fromRGB(46, 150, 96)
-local PUMP_DARK = Color3.fromRGB(28, 84, 56)
 local GOLD = Color3.fromRGB(255, 205, 80)
 
 -- Which way the dock sits from the middle of each area (degrees), picked
@@ -65,24 +64,8 @@ local function build(): Model
 		Build.Part({ Name = "Rope", Size = Vector3.new(0.25, 0.25, 9.8), CFrame = base * CFrame.new(x, 2.9, 0), Color = Color3.fromRGB(220, 200, 150), Material = Enum.Material.Fabric, CanCollide = false, Parent = m })
 	end
 
-	-- The pump: you hold E here to sell.
-	local pumpCF = base * CFrame.new(0, 0.6, 3.2)
-	local body = Build.Part({ Name = "Pump", Size = Vector3.new(6, 4.4, 3.2), CFrame = pumpCF * CFrame.new(0, 2.2, 0), Color = PUMP, Material = Enum.Material.DiamondPlate, Parent = m })
-	body:SetAttribute("ScrapBin", true)
-	Build.Part({ Name = "PumpTop", Size = Vector3.new(6.4, 0.5, 3.6), CFrame = pumpCF * CFrame.new(0, 4.65, 0), Color = PUMP_DARK, Material = Enum.Material.Metal, Parent = m })
-	local tank = Build.Part({ Name = "Gauge", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 2.4, 2.4), CFrame = pumpCF * CFrame.new(-1.4, 2.6, -1.75) * CFrame.Angles(0, math.pi / 2, 0), Color = Color3.fromRGB(240, 240, 240), Material = Enum.Material.SmoothPlastic, CanCollide = false, Parent = m })
-	tank.Name = "Gauge"
-	Build.Part({ Name = "Funnel", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.6, 2.2, 2.2), CFrame = pumpCF * CFrame.new(1.6, 5.6, 0) * CFrame.Angles(0, 0, math.pi / 2), Color = GOLD, Material = Enum.Material.Foil, CanCollide = false, Parent = m })
-	-- Hose down into the water.
-	Build.Part({ Name = "Hose", Shape = Enum.PartType.Cylinder, Size = Vector3.new(6, 0.7, 0.7), CFrame = pumpCF * CFrame.new(3.4, 0.4, -1) * CFrame.Angles(0, 0, math.rad(70)), Color = Color3.fromRGB(30, 30, 34), Material = Enum.Material.Rubber, CanCollide = false, Parent = m })
-	local stripe = Build.Part({ Name = "Stripe", Size = Vector3.new(6.1, 0.4, 3.3), CFrame = pumpCF * CFrame.new(0, 0.9, 0), Color = GOLD, Material = Enum.Material.Neon, CanCollide = false, Parent = m })
-	local light = Instance.new("PointLight")
-	light.Color = Color3.fromRGB(255, 225, 150)
-	light.Range = 22
-	light.Brightness = 1.4
-	light.Parent = stripe
-	Build.Sign("\u{1F4B0} SELL WATER", pumpCF * CFrame.new(0, 7.4, 0), Vector2.new(9, 2.4), Color3.fromRGB(20, 48, 36), Color3.fromRGB(255, 225, 110), m)
-	Build.Part({ Name = "SignPost", Size = Vector3.new(0.4, 2.2, 0.4), CFrame = pumpCF * CFrame.new(0, 5.9, 0.3), Color = PUMP_DARK, Material = Enum.Material.Metal, CanCollide = false, Parent = m })
+	-- The sell stall: you hold E at its counter to sell.
+	SellStall.Build(base * CFrame.new(0, 0.6, 3.4), m, "Stall")
 	-- Little flag so you can spot it from across the water.
 	Build.Part({ Name = "FlagPole", Size = Vector3.new(0.3, 9, 0.3), CFrame = base * CFrame.new(-6.2, 5.1, 4.6), Color = Color3.fromRGB(220, 220, 225), Material = Enum.Material.Metal, CanCollide = false, Parent = m })
 	Build.Part({ Name = "Flag", Size = Vector3.new(3, 2, 0.1), CFrame = base * CFrame.new(-4.6, 8.4, 4.6), Color = GOLD, Material = Enum.Material.Fabric, CanCollide = false, Parent = m })

@@ -104,12 +104,14 @@ end
 ---------------------------------------------------------------------------
 
 local function card(color: Color3, order: number, parent: Instance?): Frame
-	local f = Kit.Frame(parent or content, K.Card, 14)
+	-- Bold and saturated: the card's own colour, bright at the top and
+	-- deeper at the bottom, with a chunky dark outline.
+	local f = Kit.Frame(parent or content, Color3.new(1, 1, 1), 14)
 	f.LayoutOrder = order
-	Kit.Stroke(f, 3, K.Stroke, true)
+	Kit.Stroke(f, 4, K.Stroke, true)
 	local g = Instance.new("UIGradient")
 	g.Rotation = 90
-	g.Color = ColorSequence.new(color:Lerp(K.Card, 0.55), K.CardDark)
+	g.Color = ColorSequence.new(Kit.Lighten(color, 0.08), Kit.Darken(color, 0.42))
 	g.Parent = f
 	return f
 end
@@ -137,7 +139,7 @@ local function cardHeader(f: Frame, icon: string, name: string, description: str
 	nameLabel.Size = UDim2.new(1, -12, 0, 24)
 	nameLabel.Position = UDim2.fromOffset(6, 54)
 	nameLabel.TextScaled = true
-	local desc = Kit.Label(f, description, 13, K.Sub, Enum.Font.GothamMedium)
+	local desc = Kit.Label(f, description, 13, K.Text, Enum.Font.GothamBold)
 	desc.Size = UDim2.new(1, -16, 0, 58)
 	desc.Position = UDim2.fromOffset(8, 80)
 	desc.TextYAlignment = Enum.TextYAlignment.Top
@@ -1173,6 +1175,16 @@ local function draw()
 	end
 end
 
+-- Unselected tabs each get their own colour; the open one is gold.
+local TAB_COLORS = {
+	Color3.fromRGB(150, 70, 235),
+	Color3.fromRGB(40, 170, 90),
+	Color3.fromRGB(40, 140, 255),
+	Color3.fromRGB(255, 110, 60),
+	Color3.fromRGB(230, 70, 160),
+	Color3.fromRGB(20, 170, 190),
+}
+
 local function drawTabs()
 	Kit.Clear(tabRow)
 	local tabs = TABS[openKind or "Shop"]
@@ -1186,7 +1198,7 @@ local function drawTabs()
 	end
 	for i, tab in tabs do
 		local selected = tab == openTab
-		local b = Kit.Button(tabRow, TAB_NAMES[tab] or tab, if selected then K.Gold else K.CardDark, UDim2.fromOffset(if #tabs > 6 then 96 elseif #tabs > 4 then 112 else 150, 38), function()
+		local b = Kit.Button(tabRow, TAB_NAMES[tab] or tab, if selected then K.Gold else TAB_COLORS[(i - 1) % #TAB_COLORS + 1], UDim2.fromOffset(if #tabs > 6 then 96 elseif #tabs > 4 then 112 else 150, 38), function()
 			openTab = tab
 			content.CanvasPosition = Vector2.zero
 			drawTabs()
@@ -1244,8 +1256,20 @@ local function buildWindow(gui: ScreenGui)
 	Kit.Stroke(window, 4, K.Stroke, true)
 	local g = Instance.new("UIGradient")
 	g.Rotation = 90
-	g.Color = ColorSequence.new(Color3.fromRGB(60, 84, 140), K.Panel)
+	g.Color = ColorSequence.new(Color3.fromRGB(60, 130, 255), Color3.fromRGB(30, 60, 170))
 	g.Parent = window
+	window.BackgroundColor3 = Color3.new(1, 1, 1)
+
+	-- A red header band across the top, behind the title.
+	local header = Kit.Frame(window, Color3.new(1, 1, 1), 22)
+	header.Name = "Header"
+	header.Size = UDim2.new(1, 0, 0, 40)
+	header.ZIndex = 5
+	Kit.Stroke(header, 4, K.Stroke, true)
+	local hg = Instance.new("UIGradient")
+	hg.Rotation = 90
+	hg.Color = ColorSequence.new(Color3.fromRGB(255, 92, 92), Color3.fromRGB(196, 30, 52))
+	hg.Parent = header
 
 	-- The title sits on the top edge, half outside the window, with a big
 	-- picture hanging over the corner (like a sticker on the panel).
@@ -1285,10 +1309,10 @@ local function buildWindow(gui: ScreenGui)
 	local tl = Kit.List(tabRow, 6, true)
 	tl.HorizontalAlignment = Enum.HorizontalAlignment.Center
 
-	local inner = Kit.Frame(window, K.CardDark, 16)
+	local inner = Kit.Frame(window, Color3.fromRGB(16, 40, 120), 16)
 	inner.Size = UDim2.new(1, -24, 1, -98)
 	inner.Position = UDim2.fromOffset(12, 88)
-	inner.BackgroundTransparency = 0.3
+	inner.BackgroundTransparency = 0.45
 	content = Kit.Scroller(inner)
 	content.Size = UDim2.new(1, -8, 1, -12)
 	content.Position = UDim2.fromOffset(4, 6)
@@ -1446,7 +1470,7 @@ local function buildButtons(gui: ScreenGui): Frame
 		icon.Position = UDim2.fromScale(0.5, 0.45)
 	end
 	gear.AnchorPoint = Vector2.new(0, 1)
-	gear.Position = UDim2.new(0, 16, 0.5, -268)
+	gear.Position = UDim2.new(0, 16, 0.5, -284) -- a clear gap above the SHOP button
 	return holder
 end
 

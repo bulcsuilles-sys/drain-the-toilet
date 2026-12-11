@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Style = require(ReplicatedStorage.Shared.Style)
 local Build = require(script.Parent.Build)
+local SellStall = require(script.Parent.SellStall)
 
 local ExtrasBuilder = {}
 
@@ -17,8 +18,6 @@ local W = Config.World
 local GOLD = Color3.fromRGB(255, 200, 70)
 local VELVET = Color3.fromRGB(120, 24, 52)
 local PURPLE = Color3.fromRGB(70, 22, 110)
-local BIN_GREEN = Color3.fromRGB(46, 120, 84)
-local BIN_DARK = Color3.fromRGB(30, 70, 52)
 
 local SEAT_TOP = W.BowlCenter.Y + W.RimTubeRadius + W.SeatThickness - 1
 local SEAT_MID = (W.SeatInnerRadius + W.SeatOuterRadius) / 2
@@ -35,45 +34,9 @@ local BIN_SPOTS: { { Name: string, Position: Vector3, Yaw: number } } = {
 }
 
 local function scrapBin(spot: { Name: string, Position: Vector3, Yaw: number }, parent: Instance)
-	local model = Instance.new("Model")
-	model.Name = "ScrapBin_" .. spot.Name
-	local base = CFrame.new(spot.Position) * CFrame.Angles(0, spot.Yaw, 0)
-	local body = Build.Part({
-		Name = "Body",
-		Size = Vector3.new(9, 6, 5.5),
-		CFrame = base * CFrame.new(0, 3, 0),
-		Color = BIN_GREEN,
-		Material = Enum.Material.DiamondPlate,
-		Parent = model,
-	})
-	body:SetAttribute("ScrapBin", true)
-	Build.Part({ Name = "Rim", Size = Vector3.new(9.6, 0.6, 6.1), CFrame = base * CFrame.new(0, 6.1, 0), Color = BIN_DARK, Material = Enum.Material.Metal, Parent = model })
-	-- Lid propped open at the back.
-	Build.Part({ Name = "Lid", Size = Vector3.new(9.4, 0.4, 5.6), CFrame = base * CFrame.new(0, 7.6, 3.2) * CFrame.Angles(math.rad(-65), 0, 0), Color = BIN_DARK, Material = Enum.Material.Metal, Parent = model })
-	-- A heap of junk peeking out.
-	local junk = { Color3.fromRGB(200, 170, 90), Color3.fromRGB(150, 150, 160), Color3.fromRGB(190, 90, 70), Color3.fromRGB(90, 140, 200) }
-	for i = 1, 5 do
-		Build.Part({
-			Name = "Junk",
-			Shape = if i % 2 == 0 then Enum.PartType.Ball else Enum.PartType.Block,
-			Size = Vector3.one * (1.2 + (i % 3) * 0.5),
-			CFrame = base * CFrame.new(-3 + i * 1.2, 6.3, (i % 2) * 1.2 - 0.6) * CFrame.Angles(i, i * 2, 0),
-			Color = junk[(i % #junk) + 1],
-			Material = Enum.Material.SmoothPlastic,
-			CanCollide = false,
-			Parent = model,
-		})
-	end
-	-- Glowing stripe and a sign so it reads in the dark.
-	local stripe = Build.Part({ Name = "Stripe", Size = Vector3.new(9.1, 0.5, 5.6), CFrame = base * CFrame.new(0, 1.2, 0), Color = Color3.fromRGB(255, 210, 80), Material = Enum.Material.Neon, CanCollide = false, Parent = model })
-	local light = Instance.new("PointLight")
-	light.Color = Color3.fromRGB(255, 220, 140)
-	light.Range = 14
-	light.Brightness = 0.8
-	light.Parent = stripe
-	Build.Sign("\u{1F4B0} SELL", base * CFrame.new(0, 10, -0.2) * CFrame.Angles(0, math.pi, 0), Vector2.new(10, 2.6), Color3.fromRGB(24, 40, 34), Color3.fromRGB(255, 220, 110), model)
-	Build.Part({ Name = "Post", Size = Vector3.new(0.4, 2.6, 0.4), CFrame = base * CFrame.new(0, 7.6, 0), Color = BIN_DARK, Material = Enum.Material.Metal, CanCollide = false, Parent = model })
-	model.Parent = parent
+	-- The stall's front faces +Z of the spot, like the old bins did.
+	local base = CFrame.new(spot.Position) * CFrame.Angles(0, spot.Yaw + math.pi, 0)
+	SellStall.Build(base, parent, "ScrapBin_" .. spot.Name)
 end
 
 -- A fancy VIP sign: purple velvet board, gold frame, gold gradient text and
