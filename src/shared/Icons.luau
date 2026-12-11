@@ -104,6 +104,12 @@ Icons.Upgrades = {
 	Bag = id("88259826567769"),
 }
 
+-- Gear pictures, by gear id in Economy.Gear. Missing ones show their emoji.
+Icons.Gear = {
+	Boots = id("75570540001103"),
+	Gloves = id("119068389610816"),
+}
+
 function Icons.Get(name: string): string
 	return (Icons.UI :: any)[name] or ""
 end

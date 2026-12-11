@@ -561,7 +561,14 @@ local function drawGear(p: any)
 	local slots = Economy.GearSlots + (if p.Passes.ExtraSlot then Economy.ExtraGearSlots else 0)
 	for i, def in Economy.Gear do
 		local f = card(K.Good, i)
-		cardHeader(f, def.Icon, def.Name, def.Description)
+		local gearArt = (Icons.Gear :: any)[def.Id] or ""
+		if gearArt ~= "" then
+			local icon = Kit.Icon(f, gearArt, "", 66)
+			icon.AnchorPoint = Vector2.new(0.5, 0)
+			icon.Position = UDim2.new(0.5, 0, 0, -4)
+			icon.ZIndex = 2
+		end
+		cardHeader(f, if gearArt ~= "" then "" else def.Icon, def.Name, def.Description)
 		if p.Gear[def.Id] then
 			local on = table.find(p.EquippedGear, def.Id) ~= nil
 			cardButton(f, if on then "UNEQUIP" else "EQUIP", if on then K.Grey else K.Blue, function()
