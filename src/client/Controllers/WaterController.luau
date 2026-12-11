@@ -203,7 +203,9 @@ local function slab(part: Part, y: number, halfZ: number, thickness: number, ins
 end
 
 local function spiralPoint(arm: number, t: number, radius: number, y: number): Vector3
-	local r = radius * (0.12 + 0.8 * t)
+	-- Arms start just outside the vortex so they never overlap its disks
+	-- (overlapping see-through parts flickered in the middle of the water).
+	local r = radius * (0.19 + 0.73 * t)
 	local theta = (arm / ARMS) * math.pi * 2 - t * 2.8 + rotation
 	return Vector3.new(center.X + math.cos(theta) * r, y, center.Z + math.sin(theta) * r)
 end
@@ -295,7 +297,7 @@ local function applyZone(zone: DrainMath.Zone)
 	end
 	local round = zone.Kind ~= "Box"
 	vortexOuter.Transparency = if round then 0.55 else 1
-	vortexInner.Transparency = if round then 0.4 else 1
+	vortexInner.Transparency = if round then 0 else 1 -- solid, so it never sorts against the see-through disk under it
 	-- Flowing streaks in the tunnel are fainter than the swirl arms.
 	for i, part in armParts do
 		local t = ((i - 1) % ARM_SEGMENTS) / ARM_SEGMENTS
@@ -314,8 +316,10 @@ local function placeRound(zone: DrainMath.Zone, y: number, resize: boolean)
 		local floorY = y - WaterCfg.WadeDepth - 1
 		disk(floorPart, floorY, math.max(DrainMath.RadiusAt(zone, floorY) - 0.6, 1), 2)
 	end
-	disk(vortexOuter, y + 0.12, radius * 0.17, 0.2)
-	disk(vortexInner, y + 0.16, radius * 0.08, 0.2)
+	-- Clear gaps between the layers' top faces (surface top is y + 0.2), so
+	-- they don't fight over which one is drawn on top.
+	disk(vortexOuter, y + 0.28, radius * 0.17, 0.06)
+	disk(vortexInner, y + 0.37, radius * 0.08, 0.06)
 
 	-- Spiral foam arms.
 	local foamY = y + 0.25

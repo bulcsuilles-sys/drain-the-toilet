@@ -398,6 +398,35 @@ local function today(): number
 	return math.floor(os.time() / 86400)
 end
 
+actions.ClaimPlaytime = function(player)
+	local d = PlayerDataService.Get(player)
+	if not d then
+		return false, "Still loading..."
+	end
+	local pt = d.Playtime
+	local gift = Economy.PlaytimeRewards[pt.Claimed + 1]
+	if not gift then
+		return false, "You've opened every gift today. More tomorrow!"
+	end
+	local left = gift.Minutes * 60 - pt.Seconds
+	if left > 0 then
+		return false, `Next gift in {math.floor(left / 60)}:{string.format("%02d", math.ceil(left) % 60)}`
+	end
+	pt.Claimed += 1
+	local coins = math.floor(gift.Coins * Economy.StageScale(maxStage(d)))
+	PlayerDataService.AddCoins(player, coins)
+	d.DailyBank = (d.DailyBank or 0) + coins
+	local extra = ""
+	if gift.Boost then
+		PlayerDataService.AddBoost(player, gift.Boost, gift.BoostMinutes * 60)
+		local item = Shop.Get(gift.Boost)
+		extra = ` and {gift.BoostMinutes} min of {item and item.Name or gift.Boost}`
+	end
+	player:SetAttribute("PlayClaimed", pt.Claimed)
+	PlayerDataService.Changed(player)
+	return true, `Playtime gift: +{Economy.Short(coins)} coins{extra}!`
+end
+
 actions.ClaimDaily = function(player)
 	local d = PlayerDataService.Get(player)
 	if not d then
@@ -524,11 +553,25 @@ function EconomyService.Init()
 	-- The bag's size in litres depends on the plunger in hand, upgrades and
 	-- boosts, so the server works it out and the HUD reads it.
 	task.spawn(function()
+		local last = os.clock()
 		while true do
 			task.wait(0.5)
+			local now = os.clock()
+			local dt = now - last
+			last = now
+			local day = today()
 			for _, player in Players:GetPlayers() do
-				if PlayerDataService.Get(player) then
+				local d = PlayerDataService.Get(player)
+				if d then
 					player:SetAttribute("BagCap", math.floor(EconomyService.Stats(player).BagSize))
+					-- Count playtime for the playtime gifts (starts over each day).
+					local pt = d.Playtime
+					if pt.Day ~= day then
+						pt.Day, pt.Seconds, pt.Claimed = day, 0, 0
+					end
+					pt.Seconds += dt
+					player:SetAttribute("PlaySeconds", math.floor(pt.Seconds))
+					player:SetAttribute("PlayClaimed", pt.Claimed)
 				end
 			end
 		end

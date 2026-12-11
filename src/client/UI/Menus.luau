@@ -1526,6 +1526,63 @@ local function buildButtons(gui: ScreenGui): Frame
 		end
 	end)
 
+	-- Playtime gifts: a gold button above FREE PLUNGER with a countdown to
+	-- the next gift. It bounces when one is ready; click to open it.
+	local player = Players.LocalPlayer
+	local gb = Kit.Button(gui, "", K.Gold, UDim2.fromOffset(128, 70), function()
+		Profile.Action("ClaimPlaytime")
+	end)
+	gb.Name = "PlaytimeButton"
+	gb.AnchorPoint = Vector2.new(1, 0.5)
+	gb.Position = UDim2.new(1, -16, 0.5, -246)
+	local gicon = Kit.Label(gb, "\u{1F381}", 34)
+	gicon.Size = UDim2.fromOffset(40, 40)
+	gicon.AnchorPoint = Vector2.new(0.5, 0.5)
+	gicon.Position = UDim2.new(0, 4, 0, 6)
+	gicon.Rotation = -12
+	gicon.ZIndex = 4
+	local gtitle = Kit.Label(gb, "GIFT", 16, K.Text)
+	gtitle.Size = UDim2.new(1, -8, 0, 22)
+	gtitle.Position = UDim2.fromOffset(4, 6)
+	gtitle.ZIndex = 3
+	local gtime = Kit.Label(gb, "", 26, K.Text)
+	gtime.Name = "Timer"
+	gtime.Size = UDim2.new(1, -8, 0, 32)
+	gtime.Position = UDim2.fromOffset(4, 28)
+	gtime.ZIndex = 3
+	local gscale = Instance.new("UIScale")
+	gscale.Parent = gb
+	task.spawn(function()
+		local tick = 0
+		while gb.Parent do
+			local claimed = player:GetAttribute("PlayClaimed") or 0
+			local played = player:GetAttribute("PlaySeconds") or 0
+			local nextGift = Economy.PlaytimeRewards[claimed + 1]
+			if not nextGift then
+				gtitle.Text = "GIFTS"
+				gtime.Text = "Tomorrow!"
+				gtime.TextSize = 20
+			else
+				local left = math.max(0, nextGift.Minutes * 60 - played)
+				gtitle.Text = `GIFT {claimed + 1}/{#Economy.PlaytimeRewards}`
+				gtime.TextSize = 26
+				if left <= 0 then
+					gtime.Text = "OPEN!"
+					tick += 1
+					if tick % 3 == 0 and not Comfort.ReducedMotion() then
+						TweenService:Create(gscale, TweenInfo.new(0.18, Enum.EasingStyle.Quad), { Scale = 1.12 }):Play()
+						task.delay(0.18, function()
+							TweenService:Create(gscale, TweenInfo.new(0.4, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+						end)
+					end
+				else
+					gtime.Text = string.format("%d:%02d", left // 60, left % 60)
+				end
+			end
+			task.wait(1)
+		end
+	end)
+
 	-- Comfort settings: a small gear above the buttons.
 	local gear = Kit.Button(gui, "\u{2699}", K.CardDark, UDim2.fromOffset(46, 46), function()
 		Menus.Open("Settings")

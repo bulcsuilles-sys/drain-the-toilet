@@ -297,6 +297,20 @@ Economy.Achievements = {
 -- stage. Day 7 also gives a free Lucky Discovery boost.
 ---------------------------------------------------------------------------
 Economy.DailyCoins = { 100, 200, 300, 500, 750, 1000, 2500 }
+-- Playtime gifts: one after each of these many minutes played today
+-- (counted across every server, starts over each day). Coins grow with your
+-- deepest stage like the daily reward, and carry into your next game if
+-- you don't spend them.
+Economy.PlaytimeRewards = {
+	{ Minutes = 5, Coins = 150 },
+	{ Minutes = 10, Coins = 300 },
+	{ Minutes = 15, Coins = 500 },
+	{ Minutes = 20, Coins = 750 },
+	{ Minutes = 30, Coins = 1200 },
+	{ Minutes = 45, Coins = 2000, Boost = "LuckyBoost", BoostMinutes = 10 },
+	{ Minutes = 60, Coins = 3500, Boost = "CoinsBoost", BoostMinutes = 10 },
+}
+
 Economy.DailyBoostDay = 7
 Economy.DailyBoostMinutes = 15
 Economy.VIPDailyMultiplier = 1.5

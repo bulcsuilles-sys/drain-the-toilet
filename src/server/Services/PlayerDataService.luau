@@ -60,7 +60,8 @@ export type PlayerData = {
 	Flags: { [string]: boolean },
 	RunId: string, -- which game (toilet owner + round) the coins/upgrades below belong to
 	KingRun: string, -- the game the King Plunger was last claimed in (once per game)
-	DailyBank: number, -- daily reward coins not spent yet: they carry into the next game
+	DailyBank: number, -- daily and playtime gift coins not spent yet: they carry into the next game
+	Playtime: { Day: number, Seconds: number, Claimed: number }, -- today's playtime gifts
 	Lock: { Job: string, Time: number }?,
 }
 
@@ -135,6 +136,7 @@ local function defaultData(): PlayerData
 		RunId = "",
 		KingRun = "",
 		DailyBank = 0,
+		Playtime = { Day = 0, Seconds = 0, Claimed = 0 },
 	}
 end
 
