@@ -362,6 +362,8 @@ Style.PackVariants.CaveRockHD = { Name = "DTT_CaveRockHD", Base = Enum.Material.
 Style.PackVariants.HubMarble = { Name = "DTT_HubMarble", Base = Enum.Material.Marble, StudsPerTile = 24, Pattern = Enum.MaterialPattern.Organic, Color = "rbxassetid://91599228703206", Normal = "rbxassetid://120795487547693", Roughness = "rbxassetid://128472317523636", Metalness = "" }
 -- Hub: small glossy bevelled wall tiles (made for this game). White, so
 -- each wall's colour tints them.
+-- VIP lounge: purple velvet carpet with a gold fleur pattern (made for this game).
+Style.PackVariants.VIPCarpet = { Name = "DTT_VIPCarpet", Base = Enum.Material.Fabric, StudsPerTile = 10, Pattern = Enum.MaterialPattern.Regular, Color = "rbxassetid://97372305874363", Normal = "rbxassetid://139510366401515", Roughness = "rbxassetid://108055229282262", Metalness = "" }
 Style.PackVariants.HubWallTile = { Name = "DTT_HubWallTile", Base = Enum.Material.CeramicTiles, StudsPerTile = 12, Pattern = Enum.MaterialPattern.Regular, Color = "rbxassetid://107507337674507", Normal = "rbxassetid://130365409686304", Roughness = "rbxassetid://100677165954273", Metalness = "" }
 -- Level 6: a mosaic floor for the royal vault.
 Style.PackVariants.VaultStoneHD = { Name = "DTT_VaultStoneHD", Base = Enum.Material.Sandstone, StudsPerTile = 16, Pattern = Enum.MaterialPattern.Regular, Color = "rbxassetid://112303314138487", Normal = "rbxassetid://95600331923543", Roughness = "", Metalness = "" }

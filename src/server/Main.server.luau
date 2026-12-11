@@ -32,6 +32,7 @@ local HubService = require(Services.HubService)
 local LeaderboardService = require(Services.LeaderboardService)
 local HubBuilder = require(World.HubBuilder)
 local LobbyStyleService = require(Services.LobbyStyleService)
+local VIPLoungeService = require(Services.VIPLoungeService)
 
 -- Hold characters back until the toilet exists, so nobody falls into the void.
 Players.CharacterAutoLoads = false
@@ -116,6 +117,7 @@ TreasureService.Init()
 FinaleService.Init()
 PartyService.Init()
 LobbyStyleService.Init(extras.VIPPad, extras.LoungeCFrame, spawnCFrame)
+VIPLoungeService.Init()
 if studioHub then
 	HubService.Init(studioHub, spawnCFrame)
 	LeaderboardService.Drive(studioHub.BoardRows, studioHub.BoardNote)

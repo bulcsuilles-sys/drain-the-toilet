@@ -32,6 +32,17 @@
           "RoughnessMap": "rbxassetid://128472317523636"
         }
       },
+      "DTT_VIPCarpet": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Fabric",
+          "StudsPerTile": 10,
+          "MaterialPattern": "Regular",
+          "ColorMap": "rbxassetid://97372305874363",
+          "NormalMap": "rbxassetid://139510366401515",
+          "RoughnessMap": "rbxassetid://108055229282262"
+        }
+      },
       "DTT_HubWallTile": {
         "$className": "MaterialVariant",
         "$properties": {

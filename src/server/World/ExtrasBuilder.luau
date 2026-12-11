@@ -16,6 +16,7 @@ local ExtrasBuilder = {}
 local W = Config.World
 local GOLD = Color3.fromRGB(255, 200, 70)
 local VELVET = Color3.fromRGB(120, 24, 52)
+local PURPLE = Color3.fromRGB(70, 22, 110)
 local BIN_GREEN = Color3.fromRGB(46, 120, 84)
 local BIN_DARK = Color3.fromRGB(30, 70, 52)
 
@@ -77,7 +78,6 @@ end
 
 -- A fancy VIP sign: purple velvet board, gold frame, gold gradient text and
 -- a soft glow, so it reads as premium instead of a flat yellow block.
-local PURPLE = Color3.fromRGB(70, 22, 110)
 local function vipSign(text: string, cf: CFrame, size: Vector2, parent: Instance): Part
 	local board = Build.Part({ Name = "VIPSign", Size = Vector3.new(size.X, size.Y, 0.8), CFrame = cf, Color = PURPLE, Material = Enum.Material.Fabric, CastShadow = false, Parent = parent })
 	local t = 0.5
@@ -146,6 +146,221 @@ local function vipSign(text: string, cf: CFrame, size: Vector2, parent: Instance
 	return board
 end
 
+-- Lounge look: marble pillars with warm shadow-casting lamps at the corners,
+-- and glowing strips along both long edges that the DJ booth recolours.
+local function loungeDecor(center: Vector3, model: Model)
+	for _, sx in { -1, 1 } do
+		for _, sz in { -1, 1 } do
+			local p = center + Vector3.new(sx * 72, 0, sz * 23)
+			Build.UprightCylinder("PillarBase", p + Vector3.new(0, 0.8, 0), 2.4, 1.6, GOLD, model, Enum.Material.Foil)
+			Build.UprightCylinder("Pillar", p + Vector3.new(0, 8, 0), 1.5, 13, Color3.fromRGB(245, 240, 250), model, Enum.Material.Marble)
+			local lamp = Build.Part({ Name = "PillarLamp", Shape = Enum.PartType.Ball, Size = Vector3.one * 3.4, CFrame = CFrame.new(p + Vector3.new(0, 16.2, 0)), Color = Color3.fromRGB(255, 226, 170), Material = Enum.Material.Neon, CastShadow = false, Parent = model })
+			local light = Instance.new("PointLight")
+			light.Color = Color3.fromRGB(255, 214, 160)
+			light.Range = 34
+			light.Brightness = 1.6
+			light.Shadows = true
+			light.Parent = lamp
+		end
+	end
+	for _, sz in { -1, 1 } do
+		local strip = Build.Part({ Name = "MoodStrip", Size = Vector3.new(146, 0.3, 0.6), CFrame = CFrame.new(center + Vector3.new(0, 0.45, sz * 28.4)), Color = Color3.fromRGB(190, 110, 255), Material = Enum.Material.Neon, CanCollide = false, CastShadow = false, Parent = model })
+		for i = -2, 2 do
+			local a = Instance.new("Attachment")
+			a.Position = Vector3.new(i * 30, 1, 0)
+			a.Parent = strip
+			local glow = Instance.new("PointLight")
+			glow.Name = "MoodLight"
+			glow.Color = strip.Color
+			glow.Range = 18
+			glow.Brightness = 1.4
+			glow.Parent = a
+		end
+	end
+end
+
+-- A DJ booth: desk with two spinning decks, speaker stacks and a disco ball.
+-- VIPLoungeService gives the desk its "change the vibe" prompt.
+local function djBooth(pos: Vector3, model: Model)
+	local booth = Instance.new("Model")
+	booth.Name = "DJBooth"
+	local base = CFrame.new(pos)
+	local desk = Build.Part({ Name = "Desk", Size = Vector3.new(12, 3.6, 4.6), CFrame = base * CFrame.new(0, 1.8, 0), Color = Color3.fromRGB(28, 22, 40), Parent = booth })
+	Build.Part({ Name = "MoodStrip", Size = Vector3.new(12.2, 1, 0.3), CFrame = base * CFrame.new(0, 2.6, 2.4), Color = Color3.fromRGB(190, 110, 255), Material = Enum.Material.Neon, CanCollide = false, Parent = booth })
+	Build.Part({ Name = "DeskTop", Size = Vector3.new(12.4, 0.3, 5), CFrame = base * CFrame.new(0, 3.75, 0), Color = GOLD, Material = Enum.Material.Foil, Parent = booth })
+	for _, dx in { -3, 3 } do
+		local deck = Build.Part({ Name = "Deck", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 3.2, 3.2), CFrame = base * CFrame.new(dx, 4.05, 0) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(20, 20, 24), CanCollide = false, Parent = booth })
+		Build.Part({ Name = "DeckLabel", Size = Vector3.new(0.35, 0.25, 2.4), CFrame = deck.CFrame * CFrame.new(0.05, 0, 0), Color = GOLD, Material = Enum.Material.Neon, CanCollide = false, Parent = deck })
+	end
+	for _, dx in { -8.5, 8.5 } do
+		Build.Part({ Name = "Speaker", Size = Vector3.new(4, 8, 4), CFrame = base * CFrame.new(dx, 4, 0), Color = Color3.fromRGB(24, 24, 30), Parent = booth })
+		for _, dy in { 2.2, 5.8 } do
+			Build.Part({ Name = "Cone", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.3, 2.8, 2.8), CFrame = base * CFrame.new(dx, dy, 2.05) * CFrame.Angles(0, math.pi / 2, 0), Color = Color3.fromRGB(60, 60, 70), Material = Enum.Material.Metal, CanCollide = false, Parent = booth })
+		end
+	end
+	local ball = Build.Part({ Name = "DiscoBall", Shape = Enum.PartType.Ball, Size = Vector3.one * 3.6, CFrame = base * CFrame.new(0, 15, 6), Color = Color3.fromRGB(220, 225, 235), Material = Enum.Material.Foil, Reflectance = 0.5, CanCollide = false, Parent = booth })
+	Build.Part({ Name = "DiscoString", Size = Vector3.new(0.15, 6, 0.15), CFrame = base * CFrame.new(0, 19.8, 6), Color = Color3.fromRGB(60, 60, 60), CanCollide = false, Parent = booth })
+	local spot = Instance.new("SpotLight")
+	spot.Name = "MoodLight"
+	spot.Face = Enum.NormalId.Bottom
+	spot.Angle = 80
+	spot.Range = 30
+	spot.Brightness = 2
+	spot.Color = Color3.fromRGB(190, 110, 255)
+	spot.Parent = ball
+	local glitter = Instance.new("Sparkles")
+	glitter.SparkleColor = Color3.fromRGB(255, 255, 255)
+	glitter.Parent = ball
+	local sign = Build.Sign("\u{1F3A7} DJ BOOTH", base * CFrame.new(0, 6.4, -2) * CFrame.Angles(0, math.pi, 0), Vector2.new(9, 2.2), Color3.fromRGB(40, 16, 64), Color3.fromRGB(255, 220, 120), booth)
+	sign.Name = "VibeSign"
+	desk:SetAttribute("VIPToy", "DJ")
+	booth.Parent = model
+end
+
+-- A bubbling hot tub with four seats and a jets button.
+local function hotTub(pos: Vector3, model: Model)
+	local tub = Instance.new("Model")
+	tub.Name = "HotTub"
+	Build.FlatRing("TubRim", pos + Vector3.new(0, 1.6, 0), 6.6, 8.4, 3.2, 24, Color3.fromRGB(245, 242, 248), tub, Enum.Material.Marble)
+	Build.UprightCylinder("TubFloor", pos + Vector3.new(0, 0.5, 0), 6.8, 0.6, Color3.fromRGB(90, 200, 230), tub, Enum.Material.CeramicTiles)
+	local water = Build.UprightCylinder("TubWater", pos + Vector3.new(0, 2.4, 0), 6.7, 0.3, Color3.fromRGB(80, 200, 255), tub, Enum.Material.Glass)
+	water.Transparency = 0.35
+	water.CanCollide = false
+	local glow = Instance.new("PointLight")
+	glow.Color = Color3.fromRGB(110, 220, 255)
+	glow.Range = 16
+	glow.Brightness = 1.6
+	glow.Parent = water
+	local source = Build.Part({ Name = "BubbleSource", Size = Vector3.new(11, 0.2, 11), CFrame = CFrame.new(pos + Vector3.new(0, 2.3, 0)), Color = Color3.new(1, 1, 1), Transparency = 1, CanCollide = false, CastShadow = false, Parent = tub })
+	local bubbles = Instance.new("ParticleEmitter")
+	bubbles.Name = "Bubbles"
+	bubbles.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	bubbles.Color = ColorSequence.new(Color3.fromRGB(230, 250, 255))
+	bubbles.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 1.1) })
+	bubbles.LightEmission = 0.6
+	bubbles.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) })
+	bubbles.Lifetime = NumberRange.new(0.6, 1.2)
+	bubbles.Rate = 8
+	bubbles.Speed = NumberRange.new(1.5, 3)
+	bubbles.SpreadAngle = Vector2.new(10, 10)
+	bubbles.EmissionDirection = Enum.NormalId.Top
+	bubbles.Parent = source
+	local steam = Instance.new("ParticleEmitter")
+	steam.Name = "Steam"
+	steam.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	steam.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255))
+	steam.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2), NumberSequenceKeypoint.new(1, 5) })
+	steam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.8), NumberSequenceKeypoint.new(1, 1) })
+	steam.Lifetime = NumberRange.new(2, 3)
+	steam.Rate = 3
+	steam.Speed = NumberRange.new(1, 2)
+	steam.EmissionDirection = Enum.NormalId.Top
+	steam.Parent = source
+	for i = 0, 3 do
+		local a = math.rad(45 + i * 90)
+		local p = pos + Vector3.new(math.cos(a) * 5, 1.1, math.sin(a) * 5)
+		local seat = Instance.new("Seat")
+		seat.Name = "TubSeat"
+		seat.Anchored = true
+		seat.Size = Vector3.new(2.4, 0.4, 2.4)
+		seat.Transparency = 1
+		seat.CFrame = CFrame.lookAt(p, Vector3.new(pos.X, p.Y, pos.Z))
+		seat.Parent = tub
+	end
+	local button = Build.Part({ Name = "JetsButton", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.5, 1.6, 1.6), CFrame = CFrame.new(pos + Vector3.new(0, 3.45, -7.5)) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(80, 230, 140), Material = Enum.Material.Neon, CanCollide = false, Parent = tub })
+	button:SetAttribute("VIPToy", "HotTub")
+	tub.Parent = model
+end
+
+-- A gold confetti cannon on a velvet base.
+local function confettiCannon(pos: Vector3, model: Model)
+	local cannon = Instance.new("Model")
+	cannon.Name = "ConfettiCannon"
+	local base = Build.Part({ Name = "CannonBase", Size = Vector3.new(4, 2, 4), CFrame = CFrame.new(pos + Vector3.new(0, 1, 0)), Color = PURPLE, Material = Enum.Material.Fabric, Parent = cannon })
+	Build.Part({ Name = "CannonTrim", Size = Vector3.new(4.3, 0.3, 4.3), CFrame = CFrame.new(pos + Vector3.new(0, 2.1, 0)), Color = GOLD, Material = Enum.Material.Foil, Parent = cannon })
+	-- Points up and forward (+Z, into the lounge).
+	local aim = CFrame.lookAt(pos + Vector3.new(0, 3.6, 0), pos + Vector3.new(0, 3.6, 0) + Vector3.new(0, 2.6, 1))
+	local barrel = Build.Part({ Name = "Barrel", Shape = Enum.PartType.Cylinder, Size = Vector3.new(5, 1.8, 1.8), CFrame = aim * CFrame.new(0, 0, -1.6) * CFrame.Angles(0, math.pi / 2, 0), Color = GOLD, Material = Enum.Material.Foil, Parent = cannon })
+	local muzzle = Build.Part({ Name = "Muzzle", Size = Vector3.new(1.4, 1.4, 0.2), CFrame = aim * CFrame.new(0, 0, -4.15), Color = Color3.fromRGB(255, 120, 200), Material = Enum.Material.Neon, CanCollide = false, Parent = cannon })
+	local confetti = Instance.new("ParticleEmitter")
+	confetti.Name = "Confetti"
+	confetti.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 80, 120)),
+		ColorSequenceKeypoint.new(0.25, Color3.fromRGB(255, 210, 70)),
+		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(90, 220, 140)),
+		ColorSequenceKeypoint.new(0.75, Color3.fromRGB(90, 170, 255)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(200, 110, 255)),
+	})
+	confetti.Size = NumberSequence.new(1.4)
+	confetti.LightEmission = 0.4
+	confetti.Lifetime = NumberRange.new(2.5, 4)
+	confetti.Rate = 0
+	confetti.Speed = NumberRange.new(16, 26)
+	confetti.SpreadAngle = Vector2.new(30, 30)
+	confetti.Acceleration = Vector3.new(0, -9, 0)
+	confetti.Drag = 1.6
+	confetti.Rotation = NumberRange.new(0, 360)
+	confetti.RotSpeed = NumberRange.new(-300, 300)
+	confetti.EmissionDirection = Enum.NormalId.Front
+	confetti.Parent = muzzle
+	Build.Sign("\u{1F389} CONFETTI!", CFrame.new(pos + Vector3.new(0, 1, 2.05)) * CFrame.Angles(0, math.pi, 0), Vector2.new(3.8, 1.2), PURPLE, Color3.fromRGB(255, 220, 120), cannon)
+	base:SetAttribute("VIPToy", "Confetti")
+	cannon.Parent = model
+end
+
+-- A golden throne with a spotlight that switches on when someone sits.
+local function throne(pos: Vector3, model: Model)
+	local t = Instance.new("Model")
+	t.Name = "Throne"
+	-- Faces +Z, into the lounge; its back is towards -Z.
+	local face = CFrame.lookAt(pos, pos + Vector3.new(0, 0, 1))
+	Build.Part({ Name = "Dais", Size = Vector3.new(11, 0.8, 7), CFrame = face * CFrame.new(0, 0.4, 0), Color = GOLD, Material = Enum.Material.Foil, Parent = t })
+	Build.Part({ Name = "DaisTop", Size = Vector3.new(9, 0.6, 5.6), CFrame = face * CFrame.new(0, 1.1, 0), Color = PURPLE, Material = Enum.Material.Fabric, Parent = t })
+	Build.Part({ Name = "ThroneBase", Size = Vector3.new(5, 2.4, 4), CFrame = face * CFrame.new(0, 2.6, 0), Color = GOLD, Material = Enum.Material.Foil, Parent = t })
+	Build.Part({ Name = "Cushion", Size = Vector3.new(4.4, 0.6, 3.6), CFrame = face * CFrame.new(0, 4.1, -0.1), Color = PURPLE, Material = Enum.Material.Fabric, Parent = t })
+	Build.Part({ Name = "ThroneBack", Size = Vector3.new(5, 9, 0.8), CFrame = face * CFrame.new(0, 7.8, 2.1), Color = GOLD, Material = Enum.Material.Foil, Parent = t })
+	Build.Part({ Name = "BackPad", Size = Vector3.new(3.8, 7, 0.3), CFrame = face * CFrame.new(0, 7.6, 1.6), Color = PURPLE, Material = Enum.Material.Fabric, Parent = t })
+	for _, dx in { -2.8, 2.8 } do
+		Build.Part({ Name = "Armrest", Size = Vector3.new(0.8, 1.6, 4), CFrame = face * CFrame.new(dx, 4.6, 0), Color = GOLD, Material = Enum.Material.Foil, Parent = t })
+	end
+	for i, dx in { -1.8, 0, 1.8 } do
+		local mid = i == 2
+		Build.Part({ Name = "CrownJewel", Shape = Enum.PartType.Ball, Size = Vector3.one * (if mid then 1.6 else 1.1), CFrame = face * CFrame.new(dx, if mid then 13.1 else 12.7, 2.1), Color = if mid then Color3.fromRGB(255, 80, 120) else GOLD, Material = if mid then Enum.Material.Neon else Enum.Material.Foil, Parent = t })
+	end
+	local seat = Instance.new("Seat")
+	seat.Name = "ThroneSeat"
+	seat.Anchored = true
+	seat.Size = Vector3.new(3.4, 0.4, 3)
+	seat.Transparency = 1
+	seat.CFrame = face * CFrame.new(0, 4.4, -0.2)
+	seat.Parent = t
+	local lampPos = pos + Vector3.new(0, 20, 10)
+	local lamp = Build.Part({ Name = "ThroneSpot", Size = Vector3.one, CFrame = CFrame.lookAt(lampPos, pos + Vector3.new(0, 5, 0)), Color = Color3.new(1, 1, 1), Transparency = 1, CanCollide = false, CastShadow = false, Parent = t })
+	local spot = Instance.new("SpotLight")
+	spot.Face = Enum.NormalId.Front
+	spot.Angle = 35
+	spot.Range = 32
+	spot.Brightness = 5
+	spot.Color = Color3.fromRGB(255, 230, 170)
+	spot.Shadows = true
+	spot.Enabled = false
+	spot.Parent = lamp
+	local shine = Instance.new("ParticleEmitter")
+	shine.Name = "Shine"
+	shine.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	shine.Color = ColorSequence.new(Color3.fromRGB(255, 220, 120))
+	shine.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.8), NumberSequenceKeypoint.new(1, 0) })
+	shine.Lifetime = NumberRange.new(1, 1.6)
+	shine.Rate = 18
+	shine.Speed = NumberRange.new(2, 4)
+	shine.SpreadAngle = Vector2.new(180, 180)
+	shine.LightEmission = 1
+	shine.Enabled = false
+	shine.Parent = seat
+	Build.Sign("\u{1F451} SIT FOR A PHOTO", face * CFrame.new(0, 0.6, -3.55), Vector2.new(8, 1.1), PURPLE, Color3.fromRGB(255, 220, 120), t)
+	t.Parent = model
+end
+
 -- VIP lounge on the tank lid.
 local function vipLounge(parent: Instance): CFrame
 	local model = Instance.new("Model")
@@ -156,7 +371,8 @@ local function vipLounge(parent: Instance): CFrame
 	local cf = CFrame.new(center)
 
 	-- Red carpet, gold rope posts, sofas, a gold plunger statue.
-	Build.Part({ Name = "Carpet", Size = Vector3.new(150, 0.4, 56), CFrame = cf * CFrame.new(0, 0.2, 0), Color = VELVET, Material = Enum.Material.Fabric, Parent = model })
+	local carpet = Build.Part({ Name = "Carpet", Size = Vector3.new(150, 0.4, 56), CFrame = cf * CFrame.new(0, 0.2, 0), Color = Color3.new(1, 1, 1), Material = Enum.Material.Fabric, Parent = model })
+	carpet.MaterialVariant = Style.PackVariants.VIPCarpet.Name
 	Build.Part({ Name = "CarpetTrim", Size = Vector3.new(152, 0.3, 58), CFrame = cf * CFrame.new(0, 0.1, 0), Color = GOLD, Material = Enum.Material.Foil, Parent = model })
 	for i = -3, 3 do
 		for _, z in { -27, 27 } do
@@ -196,6 +412,12 @@ local function vipLounge(parent: Instance): CFrame
 	glow.Brightness = 1.2
 	glow.Parent = cup
 	vipSign("\u{1F451} VIP", cf * CFrame.new(0, 16, 26) * CFrame.Angles(0, math.pi, 0), Vector2.new(30, 9), model)
+
+	loungeDecor(center, model)
+	djBooth(center + Vector3.new(-60, 0, -14), model)
+	hotTub(center + Vector3.new(58, 0, -12), model)
+	confettiCannon(center + Vector3.new(14, 0, -22), model)
+	throne(center + Vector3.new(0, 0, -22), model)
 
 	-- Pad back down to the seat.
 	local back = Build.Part({ Name = "ReturnPad", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.6, 10, 10), CFrame = CFrame.new(center + Vector3.new(-30, 0.6, -16)) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(110, 200, 255), Material = Enum.Material.Neon, CanCollide = false, Parent = model })
