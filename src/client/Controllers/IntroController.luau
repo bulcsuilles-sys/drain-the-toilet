@@ -63,6 +63,21 @@ local function ceilingFor(zone: DrainMath.Zone): number
 	return math.huge
 end
 
+-- The floor of the room the water is in (-math.huge for shafts).
+local function floorFor(zone: DrainMath.Zone): number
+	local n = zone.Name
+	if n == "Bottom" then
+		return U.Bottom.FloorY
+	elseif n == "Deep" then
+		return U.Deep.FloorY
+	elseif n == "Caverns" then
+		return U.Caverns.FloorY
+	elseif n == "Junction" then
+		return U.Junction.FloorY
+	end
+	return -math.huge
+end
+
 local LIFT = 16 -- the camera always rides this far above the water
 
 -- Where the camera sits for water at height y, slowly turning (angle) so
@@ -76,7 +91,10 @@ local function cameraFor(y: number, angle: number): (Vector3, Vector3)
 	local back, lift = 7, LIFT
 	if zone.Kind == "Circle" then
 		local r = DrainMath.RadiusAt(zone, y)
-		local room = math.clamp((ceilingFor(zone) - 6 - (y + LIFT)) / 40, 0, 1)
+		-- Ease out towards the wall after coming up out of the shaft below,
+		-- and back to the middle before going up the shaft above.
+		local room = math.clamp((ceilingFor(zone) - 6 - (y + LIFT)) / 60, 0, 1)
+			* math.clamp((y - floorFor(zone)) / 50, 0, 1)
 		back = math.max(r * 0.6 * room, 4)
 	elseif y > U.DrainPipeTopY then
 		local k = math.clamp((y - U.DrainPipeTopY) / (BOWL_TOP - U.DrainPipeTopY), 0, 1)
@@ -278,18 +296,28 @@ function IntroController.Play(setWaterY: (number?) -> ())
 	local y = START_Y
 	local zone = DrainMath.ZoneAt(y)
 	local angle = 0
-	local speed = riseSpeed(zone)
+	local speed = 0 -- eases up from still, so the start doesn't lurch
 	local pos, look = cameraFor(y, angle)
 	local camPos, camLook = pos, look
 	camera.CFrame = CFrame.lookAt(camPos, camLook)
 	setWaterY(y)
-	pcall(function()
-		player:RequestStreamAroundAsync(camPos)
-	end)
-	task.wait(0.3)
+	-- Load the first rooms around the camera while the loading screen is
+	-- still up (with streaming on they would otherwise pop in on screen),
+	-- give them a moment to draw, then fade in on a still shot.
+	local startStream = os.clock()
+	for _, ahead in { 0, 90, 180 } do
+		pcall(function()
+			player:RequestStreamAroundAsync(Vector3.new(camPos.X, camPos.Y + ahead, camPos.Z), 4)
+		end)
+		if os.clock() - startStream > 6 then
+			break
+		end
+	end
+	task.wait(0.6)
 	local Loading = require(ReplicatedFirst:WaitForChild("LoadingScreen")) :: any
 	Loading.Hide(0.8)
 	player:SetAttribute("IntroPending", nil)
+	task.wait(0.7)
 
 	-- Ride the water up.
 	local captioned: { [number]: boolean } = {}
@@ -305,7 +333,7 @@ function IntroController.Play(setWaterY: (number?) -> ())
 		angle += dt * 0.22
 		setWaterY(y)
 		pos, look = cameraFor(y, angle)
-		local a = 1 - math.exp(-5 * dt)
+		local a = 1 - math.exp(-3.5 * dt)
 		-- Smooth sideways moves only: the height follows the water exactly,
 		-- so the camera always stays clearly above the surface (lagging
 		-- behind fast-rising water used to drag it down into the waterline).
@@ -323,7 +351,7 @@ function IntroController.Play(setWaterY: (number?) -> ())
 			streamAt = os.clock()
 			task.spawn(function()
 				pcall(function()
-					player:RequestStreamAroundAsync(camPos + Vector3.new(0, 80, 0))
+					player:RequestStreamAroundAsync((cameraFor(math.min(y + 100, BOWL_TOP), angle)))
 				end)
 			end)
 		end
