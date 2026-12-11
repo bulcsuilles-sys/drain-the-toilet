@@ -27,9 +27,20 @@
           "BaseMaterial": "Marble",
           "StudsPerTile": 24,
           "MaterialPattern": "Organic",
-          "ColorMap": "rbxassetid://120947600660414",
-          "NormalMap": "rbxassetid://115731666781628",
+          "ColorMap": "rbxassetid://91599228703206",
+          "NormalMap": "rbxassetid://120795487547693",
           "RoughnessMap": "rbxassetid://128472317523636"
+        }
+      },
+      "DTT_HubWallTile": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "CeramicTiles",
+          "StudsPerTile": 12,
+          "MaterialPattern": "Regular",
+          "ColorMap": "rbxassetid://107507337674507",
+          "NormalMap": "rbxassetid://130365409686304",
+          "RoughnessMap": "rbxassetid://100677165954273"
         }
       },
       "DTT_CaveRockHD": {

@@ -72,6 +72,7 @@ end
 
 local function tiles(p: BasePart, color: Color3)
 	p.Material = Enum.Material.CeramicTiles
+	p.MaterialVariant = Style.PackVariants.HubWallTile.Name
 	p.Color = color
 	p:SetAttribute("NoDress", true)
 end
