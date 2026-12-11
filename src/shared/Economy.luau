@@ -90,7 +90,7 @@ end
 
 ---------------------------------------------------------------------------
 -- Gear: useful items you equip in a slot (1 slot, 2 with the Extra
--- Equipment Slot pass). Bought once with coins.
+-- Gear Slot pass). Bought once with coins.
 ---------------------------------------------------------------------------
 export type GearDef = {
 	Id: string,
@@ -122,7 +122,7 @@ function Economy.GetGear(id: string): GearDef?
 end
 
 Economy.GearSlots = 1
-Economy.ExtraGearSlots = 1 -- with the Extra Equipment Slot pass
+Economy.ExtraGearSlots = 1 -- with the Extra Gear Slot pass
 
 ---------------------------------------------------------------------------
 -- Finds: little things dredged up by plunging. They go in your bag (it
@@ -280,6 +280,7 @@ Economy.Achievements = {
 	{ Id = "Find50", Name = "Mudlark", Description = "Dredge up 50 finds", Stat = "Finds", Target = 50, Coins = 1000 },
 	{ Id = "Collect5", Name = "Collector", Description = "Discover 5 kinds of finds", Stat = "Discovered", Target = 5, Coins = 1500 },
 	{ Id = "CollectAll", Name = "Complete Collection", Description = "Discover every kind of find (wins the Rubber Duck Plunger)", Stat = "Discovered", Target = #Economy.Finds, Coins = 50000, Title = "Collector" },
+	{ Id = "King", Name = "The King Plunger", Description = "Finish the game 3 times and claim the King Plunger at the Throne 3 times. Then it's yours forever, in its own slot", Stat = "KingPickups", Target = 3, Coins = 0, Title = "Toilet King" },
 	{ Id = "Legendary", Name = "Jackpot!", Description = "Dredge up a Legendary find", Stat = "LegendaryFinds", Target = 1, Coins = 5000 },
 	{ Id = "Mega100", Name = "MEGA!", Description = "Land 100 MEGA plunges", Stat = "Megas", Target = 100, Coins = 20000 },
 	{ Id = "Golden", Name = "Golden Touch", Description = "Own the Golden Plunger", Stat = "PlungerOrder", Target = 4, Coins = 10000 },
@@ -310,6 +311,7 @@ end
 ---------------------------------------------------------------------------
 export type StatsInput = {
 	Plunger: string,
+	BagPlunger: string?, -- the bag's size follows this plunger (the strongest one they carry), so switching plungers doesn't change it
 	Upgrades: { [string]: number },
 	Gear: { string }, -- equipped
 	HasPower2x: boolean, -- gamepass
@@ -328,8 +330,9 @@ export type Stats = {
 	FindChance: number,
 	RareBoost: number,
 	BagSize: number, -- litres of water
-	Liters: number, -- litres scooped per plunge
+	Liters: number, -- litres drained per plunge (follows the drain power)
 	LiterBonus: number, -- multiplier on what each litre sells for (2x Coins, boosts, rounds)
+	LiterScale: number, -- coins per litre shrink as litres per plunge grow (see below)
 	CritChance: number,
 	CritPower: number,
 	WalkSpeed: number,
@@ -391,15 +394,29 @@ function Economy.Stats(input: StatsInput): Stats
 		chance *= Economy.LuckyBoostChance
 		rare = Economy.LuckyBoostRare
 	end
+	-- Litres follow the drain power, so a plunger that drops the water 10x
+	-- faster also shows 10x the litres (Basic: 5 L a plunge). The bag and
+	-- the price per litre scale the other way, so a full bag still takes
+	-- the same number of plunges and pays the same as before.
+	local litres = Economy.LitersPerPlunge * power
+	local scale = scoop / math.max(power, 0.001)
+	local bagScale = scale
+	local bagPlunger = input.BagPlunger and Config.Plungers[input.BagPlunger]
+	if bagPlunger then
+		-- Same upgrades, gear and boosts: only the plunger's own numbers differ.
+		local ratio = (bagPlunger.Power / plunger.Power) / (bagPlunger.CoinMultiplier / plunger.CoinMultiplier)
+		bagScale = scale / ratio
+	end
 	return {
 		Power = power,
 		Cooldown = Economy.Cooldown(plunger.Cooldown, level("Speed")),
 		CoinMultiplier = coins,
 		FindChance = math.min(chance, 0.5),
 		RareBoost = rare,
-		BagSize = Economy.BagCapacity(level("Bag"), input.HasVIP == true, input.HasUnlimitedBag),
-		Liters = Economy.LitersPerPlunge * scoop,
+		BagSize = math.floor(Economy.BagCapacity(level("Bag"), input.HasVIP == true, input.HasUnlimitedBag) / bagScale / 5 + 0.5) * 5,
+		Liters = litres,
 		LiterBonus = coins / math.max(scoop, 0.001),
+		LiterScale = scale,
 		CritChance = plunger.CritChance or 0,
 		CritPower = plunger.CritPower or 1,
 		WalkSpeed = walk,

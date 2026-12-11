@@ -40,8 +40,8 @@ local function grant(player: Player, item: Shop.ItemDef): boolean
 	if item.Kind == "Pass" then
 		d.Passes[item.Key] = true
 		if item.Key == "VIP" then
-			-- VIP comes with a skin and a trail; put them on if nothing is.
-			d.Equipped.Skin = d.Equipped.Skin or "SkinVIP"
+			-- VIP comes with the VIP plunger (its own hotbar slot) and a
+			-- trail; put the trail on if nothing is.
 			d.Equipped.Trail = d.Equipped.Trail or "TrailVIP"
 		end
 	elseif item.Key == "StarterPack" then
@@ -63,10 +63,9 @@ local function grant(player: Player, item: Shop.ItemDef): boolean
 				d.Plungers[id] = true
 			end
 		end
-		local current = Config.Plungers[d.EquippedPlunger]
-		if not current or not current.Order or (current.Order :: number) < (start.Order :: number) then
-			d.EquippedPlunger = Shop.StartPlungers[item.Key]
-		end
+		-- A plunger you buy goes straight into your hand, as it looks.
+		d.EquippedPlunger = Shop.StartPlungers[item.Key]
+		d.Equipped.Skin = nil
 	elseif item.Kind == "Unlock" then
 		d.Unlocks[item.Key] = true
 		if item.Slot and not d.Equipped[item.Slot] then
@@ -98,7 +97,7 @@ local function thanks(player: Player, item: Shop.ItemDef)
 		text = "Use it from the boosts bar while you're in the water."
 	elseif item.Key == "StarterPack" then
 		local pack = Shop.StarterPack
-		text = `+{Economy.Short(pack.Coins * EconomyService.StageScale(player))} coins, 2x Coins for {pack.BoostSeconds // 60} min, a Super Plunge and the Sparkle Trail!`
+		text = `+{Economy.Short(pack.Coins * EconomyService.StageScale(player))} coins now and +{Economy.Short(pack.StartCoins)} at the start of every game, 2x Coins for {pack.BoostSeconds // 60} min, a Super Plunge and the Sparkle Trail!`
 	end
 	notify(player, `Thank you! {item.Name}`, text)
 end
@@ -170,7 +169,7 @@ function ShopService.Prompt(player: Player, key: string): (boolean, string?)
 		return false, "Unknown item"
 	end
 	if Shop.GameOnly(key) and (player:GetAttribute("InHub") == true or Remotes.GetStateFolder():GetAttribute("Mode") == "Hub") then
-		return false, "Coins are sold during a game. Jump into a flush pipe first!"
+		return false, "This is for one game, so it's sold during a game. Jump into a flush pipe first!"
 	end
 	local d = PlayerDataService.Get(player)
 	if not d then

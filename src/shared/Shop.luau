@@ -59,11 +59,11 @@ Shop.Items = {
 	{ Key = "UnlimitedBag", Name = "Mega Tank", Description = "Triple bag space: carry 3x the water, so you sell less often.", Category = "Gamepasses", Kind = "Pass", Id = 0, Price = 99, Icon = "\u{1F392}", Color = GREEN },
 	{ Key = "AutoPlunge", Name = "Auto Plunge", Description = "Plunges for you while you stand in the water (at 60% of your normal speed), so you can look around. Toggle it on the HUD.", Category = "Gamepasses", Kind = "Pass", Id = 0, Price = 299, Icon = "\u{1F916}", Color = BLUE },
 	{ Key = "PremiumPlungers", Name = "Premium Plunger Collection", Description = "Three exclusive plunger skins with their own effects: Toxic, Lava and Frost. Looks only, no extra power.", Category = "Gamepasses", Kind = "Pass", Id = 0, Price = 199, Icon = "\u{2728}", Color = PURPLE },
-	{ Key = "ExtraSlot", Name = "Extra Equipment Slot", Description = "Equip a second piece of gear at the same time.", Category = "Gamepasses", Kind = "Pass", Id = 0, Price = 149, Icon = "\u{2795}", Color = TEAL },
+	{ Key = "ExtraSlot", Name = "Extra Gear Slot", Description = "Equip a second piece of gear at the same time.", Category = "Gamepasses", Kind = "Pass", Id = 0, Price = 149, Icon = "\u{2795}", Color = TEAL },
 
 	-- B. Boosts (repeatable). Timed boosts stack: buying again adds time.
-	{ Key = "CoinsBoost", Name = "2x Coins Boost", Description = "Water and finds sell for double for 15 minutes. Follows you to any lobby.", Category = "Boosts", Kind = "Product", Id = 0, Price = 49, Icon = "\u{1F4B0}", Color = GOLD, Duration = 15 * 60 },
-	{ Key = "PowerBoost", Name = "2x Power Boost", Description = "Double plunging power for 15 minutes. Follows you to any lobby.", Category = "Boosts", Kind = "Product", Id = 0, Price = 79, Icon = "\u{1F4AA}", Color = ORANGE, Duration = 15 * 60 },
+	{ Key = "CoinsBoost", Name = "2x Coins Boost", Description = "Water and finds sell for double for 15 minutes, in the game you are in.", Category = "Boosts", Kind = "Product", Id = 0, Price = 49, Icon = "\u{1F4B0}", Color = GOLD, Duration = 15 * 60 },
+	{ Key = "PowerBoost", Name = "2x Power Boost", Description = "Double plunging power for 15 minutes, in the game you are in.", Category = "Boosts", Kind = "Product", Id = 0, Price = 79, Icon = "\u{1F4AA}", Color = ORANGE, Duration = 15 * 60 },
 	{ Key = "LuckyBoost", Name = "Lucky Discovery", Description = "For 15 minutes: twice as many finds, and rare ones are 3x as likely.", Category = "Boosts", Kind = "Product", Id = 0, Price = 39, Icon = "\u{1F340}", Color = GREEN, Duration = 15 * 60 },
 	{ Key = "SuperPlunge", Name = "Super Plunge", Description = "A giant golden plunger SLAM that drains 3% of the current stage at once. Saved until you use it.", Category = "Boosts", Kind = "Product", Id = 0, Price = 99, Icon = "\u{1F4A5}", Color = GOLD },
 	{ Key = "EmergencyDrain", Name = "Emergency Drain", Description = "Instantly clears 10% of what's left of the current blockage. Saved until you use it.", Category = "Boosts", Kind = "Product", Id = 0, Price = 149, Icon = "\u{1F6A8}", Color = Color3.fromRGB(255, 80, 80) },
@@ -135,7 +135,6 @@ Shop.StartPlungers = {
 -- Free cosmetics that come with something else (not sold on their own).
 --   Source: the pass key that gives it, or "Achievement".
 Shop.Bonus = {
-	{ Key = "SkinVIP", Name = "VIP Velvet Skin", Slot = "Skin", Source = "VIP" },
 	{ Key = "TrailVIP", Name = "VIP Trail", Slot = "Trail", Source = "VIP" },
 	{ Key = "SkinToxic", Name = "Toxic Skin", Slot = "Skin", Source = "PremiumPlungers" },
 	{ Key = "SkinLava", Name = "Lava Skin", Slot = "Skin", Source = "PremiumPlungers" },
@@ -185,13 +184,16 @@ Shop.VIPColor = Color3.fromRGB(255, 206, 64)
 -- Each rung must give more coins per Robux than the one below it (checked
 -- by Shop.CheckLadder when the server starts); the "+X% bonus" and
 -- "BEST VALUE" labels are worked out from these numbers, never typed.
-Shop.CoinPacks = { CoinsSmall = 2500, CoinsMedium = 12000, CoinsLarge = 40000, CoinsHuge = 100000 }
+Shop.CoinPacks = { CoinsSmall = 6000, CoinsMedium = 30000, CoinsLarge = 100000, CoinsHuge = 250000 }
 Shop.CoinLadder = { "CoinsSmall", "CoinsMedium", "CoinsLarge", "CoinsHuge" }
 
 -- What's in the Starter Pack (coins grow with your deepest stage, like
 -- the coin packs).
+-- It's permanent: after buying it you also start every game with
+-- StartCoins.
 Shop.StarterPack = {
 	Coins = 6000,
+	StartCoins = 6000,
 	Boost = "CoinsBoost",
 	BoostSeconds = 15 * 60,
 	SuperPlunges = 1,
@@ -282,7 +284,16 @@ end
 -- during a game: every game starts with 0 coins, so coins bought in the hub
 -- would be gone before they could be spent.
 function Shop.GameOnly(key: string): boolean
-	return Shop.CoinPacks[key] ~= nil or key == "StarterPack"
+	local item = byKey[key]
+	return Shop.CoinPacks[key] ~= nil or key == "StarterPack" or (item ~= nil and item.Kind == "Product")
+end
+
+-- Permanent (passes, cosmetics, lobby items, the Starter Pack, the
+-- Plunger Booth) or only for the game you're in (boosts, Super Plunges,
+-- Emergency Drains and coin packs: every game starts fresh).
+function Shop.Permanent(key: string): boolean
+	local item = byKey[key]
+	return item ~= nil and item.Kind ~= "Product"
 end
 
 function Shop.Get(key: string): ItemDef?

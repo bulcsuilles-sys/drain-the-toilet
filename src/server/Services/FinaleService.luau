@@ -190,13 +190,27 @@ local function onRewardTouched(hit: BasePart)
 	if not player then
 		return
 	end
-	if not PlayerDataService.SetFlag(player, "Finale") then
-		return -- already claimed
+	-- Once per game. Each claim counts towards the King Plunger, which is
+	-- kept forever after Config.King.Pickups claims and Finishes drains.
+	local d = PlayerDataService.Get(player)
+	if not d or d.KingRun == d.RunId then
+		return -- already claimed in this game
+	end
+	d.KingRun = d.RunId
+	PlayerDataService.SetFlag(player, "Finale") -- the Golden Crown
+	PlayerDataService.AddStat(player, "KingPickups", 1)
+	local king = Config.King
+	local pickups = d.Stats.KingPickups or 0
+	local finishes = d.Stats.Drains or 0
+	local unlocked = false
+	if not d.Plungers[king.Plunger] and pickups >= king.Pickups and finishes >= king.Finishes then
+		PlayerDataService.GrantPlunger(player, king.Plunger)
+		unlocked = true
 	end
 	local coins = Config.Rewards.FinaleCoins
 	PlayerDataService.AddCoins(player, coins)
-	PlayerDataService.GrantPlunger(player, Config.FinalePlunger)
-	Remotes.Get("FinalReward"):FireClient(player, coins, Config.FinalePlunger)
+	PlayerDataService.Changed(player)
+	Remotes.Get("FinalReward"):FireClient(player, coins, if unlocked then king.Plunger else "", nil, math.min(pickups, king.Pickups), king.Pickups, math.min(finishes, king.Finishes), king.Finishes, d.Plungers[king.Plunger] == true)
 	if player.Character then
 		giveCrown(player.Character)
 	end

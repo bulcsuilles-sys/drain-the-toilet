@@ -553,7 +553,7 @@ function EffectsController.Start(hud: any, water: any)
 		Juice.Confetti(120)
 	end)
 
-	Remotes.Get("FinalReward").OnClientEvent:Connect(function(coins: number, plunger: string, kingName: string?)
+	Remotes.Get("FinalReward").OnClientEvent:Connect(function(coins: number, plunger: string, kingName: string?, pickups: number?, needPickups: number?, finishes: number?, needFinishes: number?, ownsKing: boolean?)
 		if kingName then
 			-- Someone else in the server claimed it.
 			HUD.Banner("\u{1F451} A NEW TOILET KING!", `{kingName} claimed the Throne`)
@@ -568,7 +568,15 @@ function EffectsController.Start(hud: any, water: any)
 		EffectsController.Shake(1, 0.6)
 		Juice.Flash(Style.UI.Gold, 0.8)
 		Juice.Confetti(150)
-		HUD.Banner("\u{1F451} YOU ARE THE TOILET KING!", `{if def then def.DisplayName else plunger} unlocked   +{coins} coins   Golden Crown earned`)
+		local line: string
+		if def then
+			line = `{def.DisplayName} is yours forever! It has its own hotbar slot.   +{coins} coins`
+		elseif ownsKing then
+			line = `+{coins} coins`
+		else
+			line = `King Plunger: {pickups or 0}/{needPickups or 3} claims, {finishes or 0}/{needFinishes or 3} games finished   +{coins} coins`
+		end
+		HUD.Banner("\u{1F451} YOU ARE THE TOILET KING!", line)
 		-- A slow victory sweep in front of the throne, then back to the
 		-- player. The throne hall is only 56 studs wide, so the camera stays
 		-- in a front arc well inside its walls and under its roof.

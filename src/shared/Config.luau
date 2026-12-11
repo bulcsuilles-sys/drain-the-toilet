@@ -295,11 +295,15 @@ Config.Plungers = {
 		StickColor = Color3.fromRGB(255, 255, 255), CupColor = Color3.fromRGB(255, 70, 160), StickMaterial = Enum.Material.SmoothPlastic,
 		Glow = Color3.fromRGB(255, 140, 210),
 	},
+	-- The King Plunger: claim it at the Throne in 3 finished games and it's
+	-- yours forever, in its own hotbar slot (see Config.King). A free
+	-- player's best plunger in one game is the Legendary (Power 100,
+	-- 0.37 s, x2 coins, 8% MEGA x5), so the King is only a bit better.
 	Royal = {
-		DisplayName = "Royal Plunger",
-		Description = "Special: the prize of the Throne Vault. 10% MEGA plunges (x6).",
-		Power = 120, Cooldown = 0.34, CoinMultiplier = 2.5, Cost = 0,
-		CritChance = 0.1, CritPower = 6, Luck = 0.25,
+		DisplayName = "King Plunger",
+		Description = "Special: claimed at the Throne in 3 finished games. Yours forever, in its own slot. 9% MEGA plunges (x5).",
+		Power = 110, Cooldown = 0.35, CoinMultiplier = 2.2, Cost = 0,
+		CritChance = 0.09, CritPower = 5, Luck = 0.3,
 		StickColor = Color3.fromRGB(255, 196, 60), CupColor = Color3.fromRGB(150, 40, 200), StickMaterial = Enum.Material.Foil,
 		Glow = Color3.fromRGB(255, 210, 100),
 	},
@@ -321,6 +325,12 @@ Config.Rewards = {
 
 -- The plunger you win at the very bottom.
 Config.FinalePlunger = "Royal"
+
+-- The King Plunger quest: finish the game (drain it all) this many times
+-- and claim the plunger at the Throne this many times (once per game).
+-- Then it's kept forever in its own hotbar slot: slot 2, or 3 for VIPs
+-- (the VIP plunger has slot 2).
+Config.King = { Plunger = "Royal", Finishes = 3, Pickups = 3 }
 
 -- Lost things that went down the toilet. Touch one to keep it forever
 -- (saved per player once saving arrives in Phase 3). Each only becomes

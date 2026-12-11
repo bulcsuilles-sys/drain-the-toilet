@@ -50,7 +50,7 @@ local function updateBag()
 	if not p or not bagLabel then
 		return
 	end
-	local cap = Economy.BagCapacity(p.Upgrades.Bag or 0, p.Passes.VIP == true, p.Passes.UnlimitedBag == true)
+	local cap = (player:GetAttribute("BagCap") :: number?) or Economy.BagCapacity(p.Upgrades.Bag or 0, p.Passes.VIP == true, p.Passes.UnlimitedBag == true)
 	local water = (player:GetAttribute("BagWater") :: number?) or 0
 	local full = water >= cap
 	bagLabel.Text = (if hasBagIcon then "" else "\u{1F392} ") .. `{Economy.Short(water)} / {Economy.Short(cap)} L` .. (if (p.BagCount or 0) > 0 then `  +{p.BagCount}\u{1F48E}` else "")
@@ -288,6 +288,7 @@ function BoostBar.Start(gui: ScreenGui, profile: any, menus: any)
 		Menus.Open("Shop")
 	end)
 	player:GetAttributeChangedSignal("BagWater"):Connect(updateBag)
+	player:GetAttributeChangedSignal("BagCap"):Connect(updateBag)
 	HUD.BumpBag = function()
 		bagScale.Scale = 1.08
 		TweenService:Create(bagScale, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()

@@ -35,8 +35,16 @@ function EconomyService.Stats(player: Player): Economy.Stats
 	if not d then
 		return Economy.Stats({ Plunger = Config.DefaultPlunger, Upgrades = {}, Gear = {}, HasPower2x = false, HasCoins2x = false, HasUnlimitedBag = false, PowerBoost = false, CoinsBoost = false, LuckyBoost = false, Round = 1 })
 	end
+	-- The bag follows the strongest plunger in their hotbar.
+	local bag = d.EquippedPlunger
+	local king = Config.King.Plunger
+	local main = Config.Plungers[bag]
+	if d.Plungers[king] and main and Config.Plungers[king].Power > main.Power then
+		bag = king
+	end
 	return Economy.Stats({
-		Plunger = d.EquippedPlunger,
+		Plunger = PlayerDataService.ActivePlunger(player),
+		BagPlunger = bag,
 		Upgrades = d.Upgrades,
 		Gear = d.EquippedGear,
 		HasPower2x = d.Passes.Power2x == true,
@@ -181,8 +189,8 @@ function EconomyService.OnPlunge(player: Player, stats: Economy.Stats, mega: boo
 	-- add up the same (fractions made them drift apart).
 	d.BagWater = math.floor((d.BagWater or 0) + 0.5)
 	local space = math.max(0, math.floor(stats.BagSize) - d.BagWater)
-	local liters = math.min(space, math.max(1, math.floor(stats.Liters * (if mega then 2 else 1) + 0.5)))
-	local value = liters * Economy.LiterValue(stage) * stats.LiterBonus
+	local liters = math.min(space, math.max(1, math.floor(stats.Liters * (if mega then stats.CritPower else 1) + 0.5)))
+	local value = liters * Economy.LiterValue(stage) * stats.LiterBonus * stats.LiterScale
 	d.BagWater = (d.BagWater or 0) + liters
 	d.BagValue += value
 	PlayerDataService.AddPlunge(player)
@@ -298,6 +306,9 @@ actions.EquipPlunger = function(player, id)
 	local d = PlayerDataService.Get(player)
 	if not d or typeof(id) ~= "string" or not d.Plungers[id] or not Config.Plungers[id] then
 		return false, "You don't own that plunger"
+	end
+	if id == Config.King.Plunger then
+		return false, "The King Plunger has its own slot in your hotbar"
 	end
 	d.EquippedPlunger = id
 	PlayerDataService.Changed(player)
@@ -509,6 +520,18 @@ function EconomyService.ApplyCharacter(player: Player)
 end
 
 function EconomyService.Init()
+	-- The bag's size in litres depends on the plunger in hand, upgrades and
+	-- boosts, so the server works it out and the HUD reads it.
+	task.spawn(function()
+		while true do
+			task.wait(0.5)
+			for _, player in Players:GetPlayers() do
+				if PlayerDataService.Get(player) then
+					player:SetAttribute("BagCap", math.floor(EconomyService.Stats(player).BagSize))
+				end
+			end
+		end
+	end)
 	Remotes.GetFunction("Action").OnServerInvoke = function(player: Player, name: any, ...: any)
 		if typeof(name) ~= "string" then
 			return false, "Bad request"

@@ -1,7 +1,7 @@
 --!strict
 -- The VIP lounge toys on the tank lid. Only VIPs can reach the lounge, but
 -- every toy checks again and offers the pass to anyone else.
---   * DJ booth: changes the lounge's light colour for everyone
+--   * DJ booth: changes the song and the lounge's light colour for everyone
 --   * Hot tub: a button that turns the bubble jets up for a while
 --   * Confetti cannon: fires a burst of confetti
 --   * Golden throne: a spotlight and sparkles while someone sits on it
@@ -14,13 +14,15 @@ local ShopService = require(script.Parent.ShopService)
 
 local VIPLoungeService = {}
 
-local VIBES: { { Name: string, Color: Color3 } } = {
-	{ Name = "ROYAL PURPLE", Color = Color3.fromRGB(190, 110, 255) },
-	{ Name = "PARTY PINK", Color = Color3.fromRGB(255, 90, 180) },
-	{ Name = "OCEAN BLUE", Color = Color3.fromRGB(70, 170, 255) },
-	{ Name = "GOLDEN HOUR", Color = Color3.fromRGB(255, 190, 70) },
-	{ Name = "TOXIC GREEN", Color = Color3.fromRGB(90, 255, 120) },
-	{ Name = "FIRE RED", Color = Color3.fromRGB(255, 70, 60) },
+-- Each vibe is a song and a light colour. Songs are free Creator Store
+-- audio (DistroKid), playable in any experience.
+local VIBES: { { Name: string, Color: Color3, Song: string } } = {
+	{ Name = "ROYAL PURPLE", Color = Color3.fromRGB(190, 110, 255), Song = "rbxassetid://76934375776609" }, -- Midnight Mirror Glow
+	{ Name = "PARTY PINK", Color = Color3.fromRGB(255, 90, 180), Song = "rbxassetid://76319745186597" }, -- Open the Mind (Club 54 Remix)
+	{ Name = "OCEAN BLUE", Color = Color3.fromRGB(70, 170, 255), Song = "rbxassetid://106177149119412" }, -- Midnight Roller Rink
+	{ Name = "GOLDEN HOUR", Color = Color3.fromRGB(255, 190, 70), Song = "rbxassetid://108714286388114" }, -- Sunrise Skating Rink
+	{ Name = "TOXIC GREEN", Color = Color3.fromRGB(90, 255, 120), Song = "rbxassetid://135655070026997" }, -- Mirrorball Skyline
+	{ Name = "FIRE RED", Color = Color3.fromRGB(255, 70, 60), Song = "rbxassetid://121387717334627" }, -- Cosmic Lady (Club 54 Remix)
 }
 
 local function allowed(player: Player): boolean
@@ -75,6 +77,17 @@ local function setupDJ(lounge: Model, booth: Model)
 	local label = sign and sign:FindFirstChildWhichIsA("TextLabel", true)
 	local index = 1
 	local last = 0
+	-- The lounge's music, heard only up on the lounge.
+	local music = Instance.new("Sound")
+	music.Name = "LoungeMusic"
+	music.SoundId = VIBES[1].Song
+	music.Looped = true
+	music.Volume = 0.55
+	music.RollOffMode = Enum.RollOffMode.InverseTapered
+	music.RollOffMinDistance = 25
+	music.RollOffMaxDistance = 70
+	music.Parent = desk
+	music:Play()
 	prompt(desk, "Change the vibe", "\u{1F3A7} DJ Booth").Triggered:Connect(function(player)
 		if not allowed(player) or os.clock() - last < 1 then
 			return
@@ -92,6 +105,10 @@ local function setupDJ(lounge: Model, booth: Model)
 		if label then
 			label.Text = `\u{1F3A7} {vibe.Name}`
 		end
+		music:Stop()
+		music.SoundId = vibe.Song
+		music.TimePosition = 0
+		music:Play()
 		ping(desk, 0.8 + index * 0.1)
 	end)
 end

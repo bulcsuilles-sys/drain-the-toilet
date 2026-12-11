@@ -152,11 +152,33 @@ function ToolService.BuildPlunger(def: Config.PlungerDef, skinKey: string?): Too
 	return tool
 end
 
-local function equipPlunger(player: Player, character: Model)
+-- The plungers in a player's hotbar, in slot order:
+--   1  Main: the plunger they bought or picked, with their skin on
+--   2  VIP: the same plunger in VIP Velvet (VIP pass owners)
+--   2/3 King: the King Plunger once it's theirs (slot 3 for VIPs)
+local function slotsFor(player: Player): { { Slot: string, Id: string, Skin: string? } }
+	local d = PlayerDataService.Get(player)
+	local main = if d then d.EquippedPlunger else Config.DefaultPlunger
+	local skin = player:GetAttribute("PlungerSkin")
+	local list = { { Slot = "Main", Id = main, Skin = if type(skin) == "string" and skin ~= "" then skin else nil } }
+	if d and d.Passes.VIP then
+		table.insert(list, { Slot = "VIP", Id = main, Skin = "SkinVIP" })
+	end
+	if d and d.Plungers[Config.King.Plunger] then
+		table.insert(list, { Slot = "King", Id = Config.King.Plunger, Skin = nil })
+	end
+	return list
+end
+
+-- Rebuilds the hotbar plungers. hold: which slot to put in their hand
+-- ("Main" after buying a plunger; nil keeps whatever they were holding).
+local function equipPlunger(player: Player, character: Model, hold: string?)
 	local backpack = player:WaitForChild("Backpack", 10)
 	if not backpack then
 		return
 	end
+	local held = character:FindFirstChild(TOOL_NAME)
+	local heldSlot = if held then held:GetAttribute("Slot") else nil
 	for _, container in { backpack, character } do
 		for _, existing in container:GetChildren() do
 			if existing.Name == TOOL_NAME and existing:IsA("Tool") then
@@ -164,16 +186,28 @@ local function equipPlunger(player: Player, character: Model)
 			end
 		end
 	end
-	local skin = player:GetAttribute("PlungerSkin")
-	local tool = ToolService.BuildPlunger(PlayerDataService.GetPlunger(player), if type(skin) == "string" and skin ~= "" then skin else nil)
-	tool.Parent = backpack
-
-	-- Put it straight in their hand so new players can start right away.
+	local want = hold or (if type(heldSlot) == "string" then heldSlot else "Main")
+	local toHold: Tool? = nil
+	for _, slot in slotsFor(player) do
+		local def = Config.Plungers[slot.Id] or Config.Plungers[Config.DefaultPlunger]
+		local tool = ToolService.BuildPlunger(def, slot.Skin)
+		tool:SetAttribute("Slot", slot.Slot)
+		tool:SetAttribute("PlungerId", slot.Id)
+		if slot.Slot == "VIP" then
+			tool.ToolTip = `VIP {def.DisplayName}: click or tap to plunge`
+			tool.TextureId = Icons.Shop.VIP or tool.TextureId
+		end
+		tool.Parent = backpack
+		if slot.Slot == want then
+			toHold = tool
+		end
+	end
+	-- Put it straight in their hand so they can start right away.
 	local humanoid = character:WaitForChild("Humanoid", 10) :: Humanoid?
-	if humanoid then
-		task.wait(0.5)
-		if tool.Parent == backpack and humanoid.Health > 0 then
-			humanoid:EquipTool(tool)
+	if humanoid and toHold then
+		task.wait(0.3)
+		if toHold.Parent == backpack and humanoid.Health > 0 then
+			humanoid:EquipTool(toHold)
 		end
 	end
 end
@@ -195,8 +229,14 @@ function ToolService.Init()
 		player.CharacterAdded:Connect(function(character)
 			equipPlunger(player, character)
 		end)
-		-- A new plunger (bought, won or picked): swap the one in their hands.
-		for _, attr in { "EquippedPlunger", "PlungerSkin" } do
+		-- A new plunger (bought, won or picked): it goes in their hand.
+		player:GetAttributeChangedSignal("EquippedPlunger"):Connect(function()
+			if player.Character then
+				task.spawn(equipPlunger, player, player.Character, "Main")
+			end
+		end)
+		-- A new skin, VIP or the King Plunger: rebuild, keep what's held.
+		for _, attr in { "PlungerSkin", "IsVIP", "HasKing" } do
 			player:GetAttributeChangedSignal(attr):Connect(function()
 				if player.Character then
 					task.spawn(equipPlunger, player, player.Character)

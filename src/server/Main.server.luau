@@ -236,6 +236,23 @@ if game:GetService("RunService"):IsStudio() then
 		EconomyService.ApplyCharacter(player)
 		return true, nil
 	end)
+	-- Studio only: pretend this player has finished and claimed the King
+	-- Plunger enough times (n claims and n finished games).
+	EconomyService.RegisterAction("AuditKing", function(player, n)
+		local d = PlayerDataService.Get(player)
+		if not d or typeof(n) ~= "number" then
+			return false, nil
+		end
+		d.Stats.KingPickups = n
+		d.Stats.Drains = n
+		if n >= Config.King.Pickups then
+			PlayerDataService.GrantPlunger(player, Config.King.Plunger)
+		else
+			d.Plungers[Config.King.Plunger] = nil
+		end
+		PlayerDataService.Changed(player)
+		return true, nil
+	end)
 	EconomyService.RegisterAction("AuditState", function(player)
 		local d = PlayerDataService.Get(player)
 		if not d then

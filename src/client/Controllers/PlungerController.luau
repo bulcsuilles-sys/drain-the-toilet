@@ -31,7 +31,9 @@ local strokeStart = -1
 local strokeHit = true -- false when plunging thin air (smaller, limp stroke)
 
 local function cooldown(): number
-	local id = player:GetAttribute("EquippedPlunger") :: string?
+	-- The plunger in hand (the King Plunger has its own slot).
+	local held = equippedTool and equippedTool:GetAttribute("PlungerId")
+	local id = if type(held) == "string" then held else player:GetAttribute("EquippedPlunger") :: string?
 	local def = Config.Plungers[id or Config.DefaultPlunger] or Config.Plungers[Config.DefaultPlunger]
 	-- The Plunge Speed upgrade makes it quicker (same maths as the server).
 	local profile = Profile.Get()
@@ -243,7 +245,7 @@ local function tryPlunge()
 	-- Bag full: no scoop. The server says so too (and won't count it).
 	local p = Profile.Get()
 	if p then
-		local cap = Economy.BagCapacity(p.Upgrades and p.Upgrades.Bag or 0, p.Passes and p.Passes.VIP == true, p.Passes and p.Passes.UnlimitedBag == true)
+		local cap = (player:GetAttribute("BagCap") :: number?) or Economy.BagCapacity(p.Upgrades and p.Upgrades.Bag or 0, p.Passes and p.Passes.VIP == true, p.Passes and p.Passes.UnlimitedBag == true)
 		if ((player:GetAttribute("BagWater") :: number?) or 0) >= cap then
 			strokeHit = false
 			Remotes.Get("Plunge"):FireServer() -- lets the server tell us, rate-limited

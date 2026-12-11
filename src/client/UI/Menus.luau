@@ -182,6 +182,21 @@ local function ribbon(f: Frame, text: string, color: Color3)
 	l.ZIndex = 4
 end
 
+-- Top-left pill: is this kept forever or only for the game you're in?
+local function lifetimePill(f: Frame, item: Shop.ItemDef)
+	local permanent = Shop.Permanent(item.Key)
+	local text = if not permanent then "1 GAME" else "FOREVER"
+	local r = Kit.Frame(f, if permanent then Color3.fromRGB(40, 190, 100) else Color3.fromRGB(255, 120, 30), 8)
+	r.Size = UDim2.fromOffset(76, 22)
+	r.Position = UDim2.fromOffset(6, 8)
+	r.Rotation = -6
+	r.ZIndex = 3
+	Kit.Stroke(r, 2, K.Stroke, true)
+	local l = Kit.Label(r, text, 14)
+	l.Size = UDim2.fromScale(1, 1)
+	l.ZIndex = 4
+end
+
 -- What the buy button says and does, in one place, so every card shows
 -- the same states: BUY / OWNED / EQUIP / COMING SOON (vault: "Pricing and
 -- Store Design", card states).
@@ -192,7 +207,7 @@ local function buyButton(f: Frame, item: Shop.ItemDef, p: any)
 	elseif item.Kind == "Unlock" and owned and item.Slot then
 		local slot = item.Slot :: string
 		local equipped = p.Equipped[slot] == item.Key
-		cardButton(f, if equipped then "EQUIPPED" else "EQUIP", if equipped then K.Grey else K.Blue, function()
+		cardButton(f, if equipped then "UNEQUIP" else "EQUIP", if equipped then K.Grey else K.Blue, function()
 			Profile.Action("Equip", slot, if equipped then "" else item.Key)
 		end)
 	elseif item.Id == 0 and not IS_STUDIO then
@@ -220,7 +235,7 @@ local function shopCard(item: Shop.ItemDef, p: any, order: number, parent: Insta
 		end
 	elseif item.Key == "StarterPack" then
 		local pack = Shop.StarterPack
-		description = `+{short(pack.Coins * scale)} coins, 2x Coins for {pack.BoostSeconds // 60} min, 1 Super Plunge and the Sparkle Trail. Once per player!`
+		description = `+{short(pack.Coins * scale)} coins now and +{short(pack.StartCoins)} at the start of every game, 2x Coins for {pack.BoostSeconds // 60} min, 1 Super Plunge and the Sparkle Trail.`
 		ribbon(f, "ONCE ONLY", K.Pink)
 	end
 	local art = (Icons.Shop :: any)[item.Key] or ""
@@ -236,6 +251,7 @@ local function shopCard(item: Shop.ItemDef, p: any, order: number, parent: Insta
 		icon.ZIndex = 2
 	end
 	cardHeader(f, if art ~= "" then "" else item.Icon, item.Name, description)
+	lifetimePill(f, item)
 	buyButton(f, item, p)
 	-- Live state for boosts: a running timer or how many you have.
 	local extra: string? = nil
@@ -260,9 +276,9 @@ end
 
 -- The promise at the bottom of every shop tab.
 local function fairPlay(order: number)
-	local note = Kit.Label(content, "\u{2696} Fair play: everything in the game can be earned by playing. Skins, trails and lobby styles never change your power.", 14, K.Sub, Enum.Font.GothamMedium)
+	local note = Kit.Label(content, "FOREVER: kept in every game (lobby items show in your own 1-4 player lobby).  1 GAME: only for the game you're in.  \u{2696} Everything can be earned by playing; looks never change your power.", 14, K.Sub, Enum.Font.GothamMedium)
 	note.LayoutOrder = order
-	note.Size = UDim2.new(1, -20, 0, 36)
+	note.Size = UDim2.new(1, -20, 0, 50)
 end
 
 -- Featured: a short, curated first page instead of 40 cards (vault:
@@ -370,10 +386,10 @@ local function drawShop(tab: string, p: any)
 			order += 1
 			local f = card(K.Gold, order)
 			local source = Shop.Get(b.Source)
-			cardHeader(f, "\u{1F381}", b.Name, `Comes with {if source then source.Name else b.Source}.`)
+			cardHeader(f, "\u{1F381}", b.Name, `Comes with {if source then source.Name else b.Source}. Fits any plunger you own.`)
 			if owns(p, b.Key) then
 				local equipped = p.Equipped.Skin == b.Key
-				cardButton(f, if equipped then "EQUIPPED" else "EQUIP", if equipped then K.Grey else K.Blue, function()
+				cardButton(f, if equipped then "UNEQUIP" else "EQUIP", if equipped then K.Grey else K.Blue, function()
 					Profile.Action("Equip", "Skin", if equipped then "" else b.Key)
 				end)
 			else
@@ -457,7 +473,16 @@ local function drawPlungers(p: any)
 			icon.Rotation = -8
 		end
 		cardHeader(f, if image and image ~= "" then "" else "\u{1F6BD}", def.DisplayName, `Power {def.Power}  \u{2022}  {string.format("%.1f", 1 / def.Cooldown)}/s  \u{2022}  {def.Description or ""}`)
-		if p.Plungers[id] then
+		if id == Config.King.Plunger then
+			-- Never the main plunger: it has its own hotbar slot.
+			local king = Config.King
+			local s = p.Stats or {}
+			if p.Plungers[id] then
+				cardButton(f, if p.Passes.VIP then "IN HOTBAR SLOT 3" else "IN HOTBAR SLOT 2", K.Grey)
+			else
+				cardButton(f, `\u{1F451} {math.min(s.KingPickups or 0, king.Pickups)}/{king.Pickups} claims  {math.min(s.Drains or 0, king.Finishes)}/{king.Finishes} wins`, K.Grey)
+			end
+		elseif p.Plungers[id] then
 			local equipped = p.EquippedPlunger == id
 			cardButton(f, if equipped then "EQUIPPED" else "EQUIP", if equipped then K.Grey else K.Blue, if equipped then nil else function()
 				Profile.Action("EquipPlunger", id)
@@ -580,7 +605,7 @@ local function drawGear(p: any)
 			end)
 		end
 	end
-	local note = Kit.Label(content, `Gear slots: {#p.EquippedGear}/{slots}` .. (if p.Passes.ExtraSlot then "" else "   (get a 2nd slot with the Extra Equipment Slot pass)"), 15, K.Sub, Enum.Font.GothamBold)
+	local note = Kit.Label(content, `Gear slots: {#p.EquippedGear}/{slots}` .. (if p.Passes.ExtraSlot then "" else "   (get a 2nd slot with the Extra Gear Slot pass)"), 15, K.Sub, Enum.Font.GothamBold)
 	note.LayoutOrder = 100
 	note.Size = UDim2.new(0, 650, 0, 24)
 end
@@ -1264,7 +1289,7 @@ end
 local function buildWindow(gui: ScreenGui)
 	window = Kit.Frame(gui, K.Panel, 22)
 	window.Name = "MenuWindow"
-	window.Size = UDim2.fromOffset(740, 500)
+	window.Size = UDim2.fromOffset(740, 512)
 	window.Position = UDim2.fromScale(0.5, 0.52)
 	window.AnchorPoint = Vector2.new(0.5, 0.5)
 	window.Visible = false
@@ -1320,14 +1345,14 @@ local function buildWindow(gui: ScreenGui)
 	tabRow = Instance.new("Frame")
 	tabRow.BackgroundTransparency = 1
 	tabRow.Size = UDim2.new(1, -24, 0, 42)
-	tabRow.Position = UDim2.fromOffset(12, 40)
+	tabRow.Position = UDim2.fromOffset(12, 54) -- a clear gap under the red header
 	tabRow.Parent = window
 	local tl = Kit.List(tabRow, 6, true)
 	tl.HorizontalAlignment = Enum.HorizontalAlignment.Center
 
 	local inner = Kit.Frame(window, Color3.fromRGB(16, 40, 120), 16)
-	inner.Size = UDim2.new(1, -24, 1, -98)
-	inner.Position = UDim2.fromOffset(12, 88)
+	inner.Size = UDim2.new(1, -24, 1, -112)
+	inner.Position = UDim2.fromOffset(12, 102)
 	inner.BackgroundTransparency = 0.45
 	content = Kit.Scroller(inner)
 	content.Size = UDim2.new(1, -8, 1, -12)

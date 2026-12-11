@@ -59,6 +59,7 @@ export type PlayerData = {
 	Titles: { [string]: boolean },
 	Flags: { [string]: boolean },
 	RunId: string, -- which game (toilet owner + round) the coins/upgrades below belong to
+	KingRun: string, -- the game the King Plunger was last claimed in (once per game)
 	Lock: { Job: string, Time: number }?,
 }
 
@@ -131,6 +132,7 @@ local function defaultData(): PlayerData
 		Titles = {},
 		Flags = {},
 		RunId = "",
+		KingRun = "",
 	}
 end
 
@@ -146,7 +148,21 @@ local function reconcile(d: any): PlayerData
 		end
 	end
 	d.Plungers[Config.DefaultPlunger] = true
-	if not Config.Plungers[d.EquippedPlunger] then
+	-- The VIP Velvet look is now the VIP plunger in its own slot, not a skin.
+	if d.Equipped.Skin == "SkinVIP" then
+		d.Equipped.Skin = nil
+	end
+	-- The King Plunger used to be given on the first claim; now it takes
+	-- 3 finished games and 3 claims. Count an old claim as one.
+	if d.Flags.Finale and (d.Stats.KingPickups or 0) < 1 then
+		d.Stats.KingPickups = 1
+	end
+	local king = Config.King
+	if d.Plungers[king.Plunger] and ((d.Stats.KingPickups or 0) < king.Pickups or (d.Stats.Drains or 0) < king.Finishes) then
+		d.Plungers[king.Plunger] = nil
+	end
+	-- The King lives in its own slot, never as the main plunger.
+	if not Config.Plungers[d.EquippedPlunger] or d.EquippedPlunger == king.Plunger then
 		d.EquippedPlunger = Config.DefaultPlunger
 	end
 	-- Keep three quests going.
@@ -186,6 +202,7 @@ local function sync(player: Player)
 	player:SetAttribute("BagCount", d.BagCount)
 	player:SetAttribute("BagWater", math.floor(d.BagWater + 0.5))
 	player:SetAttribute("Title", d.Title)
+	player:SetAttribute("HasKing", d.Plungers[Config.King.Plunger] == true)
 	local found = {}
 	for id in d.Treasures do
 		if treasureIds[id] then -- only treasures that still exist
@@ -434,6 +451,13 @@ function PlayerDataService.StartRun(player: Player, runId: string): boolean
 		d.EquippedPlunger = best
 	end
 	d.Coins = if d.Unlocks[Config.Supporter.Unlock] then Config.Supporter.StartCoins else 0
+	-- The Starter Pack is permanent: its coins at the start of every game.
+	if d.Unlocks.StarterPack then
+		d.Coins += Shop.StarterPack.StartCoins
+	end
+	-- Boosts, Super Plunges and Emergency Drains are for one game only.
+	d.Boosts = {}
+	d.Charges = {}
 	-- Group supporters start on the Supporter Plunger if nothing better.
 	if d.Plungers[Config.Supporter.Plunger] and d.EquippedPlunger == Config.DefaultPlunger then
 		d.EquippedPlunger = Config.Supporter.Plunger
@@ -472,7 +496,28 @@ end
 -- Small helpers used everywhere
 ---------------------------------------------------------------------------
 
+-- The plunger a player is plunging with right now: the one in their hand
+-- (the King Plunger has its own slot), else their main plunger.
+function PlayerDataService.ActivePlunger(player: Player): string
+	local d = data[player]
+	if not d then
+		return Config.DefaultPlunger
+	end
+	local character = player.Character
+	local tool = character and character:FindFirstChild("Plunger")
+	local held = tool and tool:GetAttribute("PlungerId")
+	if type(held) == "string" and d.Plungers[held] and Config.Plungers[held] then
+		return held
+	end
+	return d.EquippedPlunger
+end
+
 function PlayerDataService.GetPlunger(player: Player): Config.PlungerDef
+	return Config.Plungers[PlayerDataService.ActivePlunger(player)] or Config.Plungers[Config.DefaultPlunger]
+end
+
+-- The main plunger (hotbar slot 1), whatever is in their hand.
+function PlayerDataService.MainPlunger(player: Player): Config.PlungerDef
 	local d = data[player]
 	local id = if d then d.EquippedPlunger else Config.DefaultPlunger
 	return Config.Plungers[id] or Config.Plungers[Config.DefaultPlunger]
@@ -568,7 +613,12 @@ function PlayerDataService.GrantPlunger(player: Player, id: string)
 		return
 	end
 	d.Plungers[id] = true
-	d.EquippedPlunger = id
+	if id ~= Config.King.Plunger then
+		d.EquippedPlunger = id
+		-- Show the new plunger as it is: take any skin off (it can be put
+		-- back on from the shop's Plungers tab).
+		d.Equipped.Skin = nil
+	end
 	PlayerDataService.Changed(player)
 end
 
